@@ -9425,9 +9425,14 @@ async def widget_html():
     return HTMLResponse("<h1>widget.html manquant</h1>", status_code=503)
 
 
-if __name__ == "__main__":
+def main():
+    """Point d'entree console (`grist-coder`) : memes variables que le lancement direct."""
     import uvicorn
     uvicorn.run("grist_coder:app",
                 host=os.getenv("HOST", "0.0.0.0"),
                 port=int(os.getenv("PORT", "8742")),
                 reload=os.getenv("RELOAD", "true").lower() == "true")
+
+
+if __name__ == "__main__":
+    main()
