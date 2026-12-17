@@ -1879,6 +1879,18 @@ def _coder_widget_url(avec_token=False):
     return base
 
 
+def _coder_widget_url_defaut():
+    """URL par defaut du widget Coder pour une page creee par un outil.
+
+    Elle porte le jeton d'application quand la garde du pod est active. Sans lui,
+    POST /register et GET /llm-config repondent 401 : le widget s'affiche, reste
+    « Deconnecte » et n'affiche jamais les cards du wizard. Constate en test sur un
+    document jetable : grist_view_create posait HOST_URL/ nue.
+    """
+    u = _coder_widget_url(avec_token=True)
+    return u if "?" in u else u.rstrip("/") + "/"
+
+
 async def _provision_workspaces(c, base, phdr, org_hint=""):
     """Enumere les workspaces visibles par la cle, toutes orgs confondues.
     Retourne [{id, name, org, org_name, docs}]. Ne leve pas."""
@@ -7756,7 +7768,7 @@ async def call_tool(uid_key, mcp_sid, name, args):
     if name in ("grist_section_configure", "grist_view_add_widget"):
         def _make_widget_options(artefact, widget_url):
             """Genere le JSON options/customView correctement echappe."""
-            url = widget_url or (HOST_URL + "/")
+            url = widget_url or _coder_widget_url_defaut()
             if artefact:
                 sep = "&" if "?" in url else "?"
                 url = url + sep + "a=" + artefact
@@ -7855,7 +7867,7 @@ async def call_tool(uid_key, mcp_sid, name, args):
     if name == "grist_view_create":
         table_id   = args.get("table_id")
         page_name  = args.get("page_name") or table_id
-        widget_url = args.get("widget_url", HOST_URL + "/")
+        widget_url = args.get("widget_url") or _coder_widget_url_defaut()
         artefact   = args.get("artefact")
         # Page widget-seul (dashboard/fiche) : pas de grille native Grist a cote du widget.
         widget_only = bool(args.get("widget_only")) or args.get("layout") == "widget_only"
