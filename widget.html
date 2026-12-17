@@ -1201,7 +1201,7 @@ async function applyFromServer(actions, token) {
 // ── MCP TOOL CALL ────────────────────────────────────────────────────────────
 async function tool(name, args) {
   if (!_token) throw new Error('Widget non connecte');
-  var _toolHeaders = {'Content-Type':'application/json','Authorization':'Bearer '+_token};
+  var _toolHeaders = {'Content-Type':'application/json','Accept':'application/json, text/event-stream','Authorization':'Bearer '+_token};
   if (APP_TOKEN) _toolHeaders['X-App-Token'] = APP_TOKEN;
   var r = await fetch(BASE+'/mcp', {method:'POST',
     headers:_toolHeaders,

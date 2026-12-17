@@ -420,7 +420,7 @@
     var token = window._token;
     var base = window.BASE || (window.location && window.location.origin) || '';
     if (!token) return Promise.resolve(null);
-    var h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+    var h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token };
     if (window.__APP_TOKEN__) h['X-App-Token'] = window.__APP_TOKEN__;
     return fetch(base + '/mcp', {
       method: 'POST', headers: h,
@@ -462,7 +462,7 @@
     var token = window._token;
     var base = window.BASE || (window.location && window.location.origin) || '';
     if (!token) return Promise.resolve(null);
-    var _ctxHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+    var _ctxHeaders = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token };
     if (window.__APP_TOKEN__) _ctxHeaders['X-App-Token'] = window.__APP_TOKEN__;
     return fetch(base + '/mcp', {
       method: 'POST',

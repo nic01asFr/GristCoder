@@ -156,7 +156,7 @@
 
     var resp;
     try {
-      var _h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+      var _h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token };
       if (window.__APP_TOKEN__) _h['X-App-Token'] = window.__APP_TOKEN__;
       resp = await fetch(base + '/mcp', {
         method: 'POST',
