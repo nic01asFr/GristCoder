@@ -212,7 +212,9 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
 .wz-hint{font-size:.7rem;color:var(--text2);margin-top:1px}
 /* toggle — label inline seulement, pas de label extérieur */
 .wz-toggle{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;padding:2px 0}
-.wz-toggle input{display:none}
+.wz-toggle{position:relative}
+.wz-toggle input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.wz-toggle input:focus-visible+.wz-toggle-track{outline:2px solid #3e5de7;outline-offset:2px}
 .wz-toggle-track{width:32px;height:17px;border-radius:9px;background:var(--border);
   position:relative;flex-shrink:0;transition:background .15s}
 .wz-toggle-track::after{content:'';position:absolute;top:2px;left:2px;
@@ -2270,7 +2272,7 @@ function _wzChamp(c, sid) {
           }).join('') + '</fieldset>';
       break;
     case 'checkbox':
-      corps = '<label class="wz-toggle"><input type="checkbox" id="'+fid+'" name="'+name+'"'+(def ? ' checked' : '')+aria+'>'
+      corps = '<label class="wz-toggle"><input type="checkbox" role="switch" id="'+fid+'" name="'+name+'"'+(def ? ' checked' : '')+aria+'>'
         + '<span class="wz-toggle-track"></span><span class="wz-toggle-label">'+e(c.label || c.colId)+'</span></label>';
       break;
     default:
@@ -2335,7 +2337,22 @@ function _wzBind(root) {
     var card = _wzCards[cid]; if (!card) return;
     var champs = _wzChamps(card.step);
     form.addEventListener('submit', function(ev){ wzSubmitForm(ev, cid); });
-    var maj = function(){ _wzConditions(form, champs); };
+    var maj = function(ev){
+      _wzConditions(form, champs);
+      // L'erreur d'un champ disparait des qu'on le corrige : elle ne doit pas
+      // contredire ce que l'utilisateur vient de saisir.
+      var bloc = ev && ev.target && ev.target.closest ? ev.target.closest('.wz-field') : null;
+      if (bloc) {
+        var slot = bloc.querySelector('.wz-err');
+        if (slot && slot.textContent) {
+          slot.textContent = '';
+          bloc.querySelectorAll('[aria-invalid]').forEach(function(x){ x.setAttribute('aria-invalid', 'false'); });
+          var reste = form.querySelectorAll('.wz-err:not(:empty)').length;
+          var resume = form.querySelector('.wz-form-error');
+          if (resume) resume.textContent = reste ? (reste === 1 ? '1 champ a corriger.' : reste + ' champs a corriger.') : '';
+        }
+      }
+    };
     form.addEventListener('input', maj);
     form.addEventListener('change', maj);
     maj();
