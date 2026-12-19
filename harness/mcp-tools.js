@@ -52,7 +52,12 @@
         'Carte BLOQUANTE. Formats de card selon le besoin :\n' +
         '  - choix : {"type":"choice","title":"...","choices":[{"id":"a","label":"Option A"},...]} -> reponse {selected:id}\n' +
         '  - confirmation : {"type":"confirm","title":"...","content":"markdown","actions":[{"id":"ok","label":"Valider"}]}\n' +
-        '  - formulaire : {"type":"form","title":"...","fields":[{"id":"nom","type":"text","label":"Nom"}]}\n' +
+        '  - formulaire : {"type":"form","title":"...","fields":[{"colId":"nom","widget":"text","label":"Nom","required":true}]}\n' +
+        '    widgets : text, textarea, number, integer, checkbox, date, select, radio, multiselect, email, url ;\n' +
+        '    select/radio/multiselect : "options":["A","B"] ; nombre : "min","max" ;\n' +
+        '    champ conditionnel : "condition":{"field":"autre","operator":"==","value":"A"}\n' +
+        '    (operateurs ==, !=, >, >=, <, <=, contains, in, notIn, truthy, empty, notEmpty ; {op:and|or|not, rules}).\n' +
+        '    Reponse typee : nombres en nombres, cases en booleens, multiselect en liste.\n' +
         '  - texte libre : {"type":"input","title":"...","placeholder":"..."} -> reponse {text}\n' +
         'Pour un choix, TOUJOURS fournir choices en tableau d\'objets {id,label}.',
       inputSchema: {
@@ -72,7 +77,12 @@
               },
               fields: {
                 type: 'array', description: 'form : champs',
-                items: { type: 'object', properties: { id: { type: 'string' }, type: { type: 'string' }, label: { type: 'string' } } }
+                items: { type: 'object', properties: {
+                  colId: { type: 'string' }, label: { type: 'string' },
+                  widget: { type: 'string', enum: ['text', 'textarea', 'number', 'integer', 'checkbox', 'date', 'select', 'radio', 'multiselect', 'email', 'url'] },
+                  required: { type: 'boolean' }, options: { type: 'array', items: { type: 'string' } },
+                  min: { type: 'number' }, max: { type: 'number' }, description: { type: 'string' },
+                  condition: { type: 'object' } } }
               },
               actions: {
                 type: 'array', description: 'confirm : boutons',
@@ -255,6 +265,15 @@
       var card = args.card || args; // tolere un appel a plat
       if (!card || typeof card !== 'object') {
         throw new Error('ask_user : argument "card" (objet) requis');
+      }
+      // Meme contrat que le serveur (wizard-contrat.js) : une carte fautive revient
+      // a l'agent avec ses fautes, au lieu de s'afficher de travers.
+      if (card.fields && global.WizardContrat) {
+        var ctl = global.WizardContrat.validerChamps(card.fields);
+        if (ctl.erreurs.length) {
+          throw new Error('ask_user : carte refusee — ' + ctl.erreurs.join(' ; '));
+        }
+        card.fields = ctl.champs;
       }
       var answer = await R.renderCard(card);
       // answer = { type, values }

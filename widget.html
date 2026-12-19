@@ -107,6 +107,30 @@ body{display:flex;flex-direction:column}
 @keyframes wz-fade-in{from{opacity:0}to{opacity:1}}
 #wizardModal{width:92%;max-width:480px;max-height:85%;overflow-y:auto;
   display:flex;flex-direction:column}
+/* Le travail reste visible : en largeur, la card bloquante s'ouvre en panneau
+   lateral sans voile sur l'apercu ; en etroit, en feuille basse pleine largeur. */
+@media (min-width:720px){
+  #wizardBackdrop{inset:0 0 0 auto;width:min(460px,46%);background:var(--bg2,#f8fafc);
+    backdrop-filter:none;border-left:1px solid var(--border);
+    box-shadow:-8px 0 24px rgba(15,23,42,.08);align-items:stretch;justify-content:stretch;
+    animation:wz-slide-in .2s ease}
+  #wizardModal{width:100%;max-width:none;max-height:none;height:100%;padding:12px;box-sizing:border-box}
+}
+@media (max-width:719px){
+  #wizardBackdrop{align-items:flex-end}
+  #wizardModal{width:100%;max-width:none;max-height:88%}
+}
+@keyframes wz-slide-in{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.wz-field[hidden]{display:none}
+.wz-group{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.wz-group legend{padding:0;margin-bottom:2px}
+.wz-opt{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.wz-err{color:#b91c1c;font-size:12px;min-height:0}
+.wz-err:empty{display:none}
+.wz-input[aria-invalid="true"]{border-color:#ef4444}
+.wz-form-error{color:#b91c1c;font-size:12px}
+.wz-form-error:empty{display:none}
+@media (prefers-reduced-motion:reduce){#wizardBackdrop{animation:none}}
 /* ── ZONE 3 — STATUS PANEL + CHAT ─────────────────────────────────── */
 #statusPanel{flex-shrink:0;border-top:1px solid var(--border);background:var(--bg2);
   z-index:60;max-height:40%;overflow-y:auto;position:relative}
@@ -336,6 +360,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
     </div>
   </div>
 </div>
+<script src="/harness/wizard-contrat.js"></script>
 <script>
 // ── GRIST BRIDGE SCRIPT (injecte dans les iframes srcdoc) ──────────────────
 const GRIST_BRIDGE_SCRIPT =
@@ -1933,6 +1958,17 @@ function _wzRenderModal() {
           + ' — les suivantes s\'afficheront apres celle-ci</div>';
   }
   modal.innerHTML = html;
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'wzt-' + _wzEsc(id));
+  _wzBind(modal);
+  // Focus sur le premier champ (ou bouton) de la card, sauf si l'utilisateur
+  // est deja dans la modale : un rendu ne doit pas lui voler le curseur.
+  if (!modal.contains(document.activeElement)) {
+    var premier = modal.querySelector('.wz-body input:not([type=hidden]):not([disabled]),'
+      + '.wz-body select,.wz-body textarea,.wz-body button');
+    if (premier) setTimeout(function(){ try { premier.focus(); } catch(e) {} }, 0);
+  }
   // Activate mermaid iframes if present
   modal.querySelectorAll('iframe[data-srcdoc-b64]').forEach(function(fr) {
     try { fr.srcdoc = decodeURIComponent(escape(atob(fr.getAttribute('data-srcdoc-b64')))); } catch(e) {}
@@ -1952,6 +1988,7 @@ function _rebuildStatusCards() {
     html += _wzBuildCard(id, c.step);
   });
   container.innerHTML = html;
+  _wzBind(container);
   // Show/hide status panel
   document.getElementById('statusPanel').style.display = html ? 'block' : 'none';
 }
@@ -2016,7 +2053,7 @@ function _wzBuildCard(id, step) {
     ? '<button class="wz-hd-x" onclick="wzCancel(\''+jid+'\')" title="Annuler">✕</button>'
     : '<button class="wz-hd-x" onclick="closeWizardCard(\''+jid+'\')" title="Fermer">✕</button>';
   var hd  = '<div class="wz-hd"><div class="wz-hd-l">'
-    + '<div class="wz-title">'+_wzEsc(step.title||'')+'</div>'
+    + '<div class="wz-title" id="wzt-'+esc+'">'+_wzEsc(step.title||'')+'</div>'
     + (step.subtitle?'<div class="wz-subtitle">'+_wzEsc(step.subtitle)+'</div>':'')
     + '</div>'
     + fermeture
@@ -2181,72 +2218,160 @@ function wzSubmitChoice(cid, multi, singleId) {
   wzPost(cid, 'choice', {selected: selected});
 }
 
+// ── FORMULAIRE — contrat unique : harness/wizard-contrat.js ─────────────────
+// Les champs arrivent sous forme canonique (le serveur les a valides) ; les
+// cards locales du harness passent par le meme normaliseur. Aucun gestionnaire
+// inline : _wzBind relie le formulaire apres insertion dans le DOM.
+function _wzChamps(step) {
+  var C = window.WizardContrat;
+  if (!step._champs) step._champs = C ? C.validerChamps(step.fields || []).champs : (step.fields || []);
+  return step._champs;
+}
+function _wzFid(sid, col) {
+  return 'wzf-' + String(sid).replace(/[^A-Za-z0-9_-]/g, '_') + '-' + String(col).replace(/[^A-Za-z0-9_-]/g, '_');
+}
+function _wzChamp(c, sid) {
+  var fid = _wzFid(sid, c.colId), e = _wzEsc, name = e(c.colId);
+  var desc = c.description ? '<div class="wz-hint" id="'+fid+'-d">'+e(c.description)+'</div>' : '';
+  var aria = ' aria-describedby="'+fid+'-e'+(c.description ? ' '+fid+'-d' : '')+'"';
+  var req = c.required ? ' required aria-required="true"' : '';
+  var etoile = c.required ? '<span class="wz-required" aria-hidden="true"> *</span>' : '';
+  var lab = '<label class="wz-label" for="'+fid+'">'+e(c.label || c.colId)+etoile+'</label>';
+  var def = c['default'];
+  var val = (def != null && typeof def !== 'object') ? ' value="'+e(def)+'"' : '';
+  var ph = c.placeholder ? ' placeholder="'+e(c.placeholder)+'"' : '';
+  var corps = '';
+  switch (c.widget) {
+    case 'textarea':
+      corps = lab + '<textarea class="wz-input" id="'+fid+'" name="'+name+'" rows="4"'+ph+req+aria+'>'+(def != null ? e(def) : '')+'</textarea>';
+      break;
+    case 'number': case 'integer':
+      var lim = (c.min != null ? ' min="'+e(c.min)+'"' : '') + (c.max != null ? ' max="'+e(c.max)+'"' : '')
+              + ' step="'+(c.step != null ? e(c.step) : (c.widget === 'integer' ? '1' : 'any'))+'"';
+      corps = lab + '<input type="number" inputmode="'+(c.widget === 'integer' ? 'numeric' : 'decimal')+'" class="wz-input" id="'+fid+'" name="'+name+'"'+lim+val+ph+req+aria+'>';
+      break;
+    case 'date': case 'email': case 'url':
+      corps = lab + '<input type="'+c.widget+'" class="wz-input" id="'+fid+'" name="'+name+'"'+val+ph+req+aria+'>';
+      break;
+    case 'select':
+      corps = lab + '<select class="wz-input" id="'+fid+'" name="'+name+'"'+req+aria+'>'
+        + '<option value="">— choisir —</option>'
+        + (c.options || []).map(function(o){
+            return '<option value="'+e(o.id)+'"'+(String(def) === o.id ? ' selected' : '')+'>'+e(o.label)+'</option>';
+          }).join('') + '</select>';
+      break;
+    case 'radio': case 'multiselect':
+      var multi = c.widget === 'multiselect';
+      var defs = Array.isArray(def) ? def.map(String) : (def != null ? [String(def)] : []);
+      corps = '<fieldset class="wz-group" id="'+fid+'"'+aria+'><legend class="wz-label">'+e(c.label || c.colId)+etoile+'</legend>'
+        + (c.options || []).map(function(o, i){
+            return '<label class="wz-opt"><input type="'+(multi ? 'checkbox' : 'radio')+'" name="'+name+'" value="'+e(o.id)+'"'
+              + (defs.indexOf(o.id) !== -1 ? ' checked' : '')+'> '+e(o.label)+'</label>';
+          }).join('') + '</fieldset>';
+      break;
+    case 'checkbox':
+      corps = '<label class="wz-toggle"><input type="checkbox" id="'+fid+'" name="'+name+'"'+(def ? ' checked' : '')+aria+'>'
+        + '<span class="wz-toggle-track"></span><span class="wz-toggle-label">'+e(c.label || c.colId)+'</span></label>';
+      break;
+    default:
+      corps = lab + '<input type="text" class="wz-input" id="'+fid+'" name="'+name+'"'+val+ph+req+aria+'>';
+  }
+  return '<div class="wz-field" data-col="'+name+'">' + corps + desc
+    + '<div class="wz-err" id="'+fid+'-e" aria-live="polite"></div></div>';
+}
 function _wzForm(step, sid) {
-  var html = '<form class="wz-form" onsubmit="wzSubmitForm(event,\''+sid+'\');return false;">';
-  (step.fields||[]).forEach(function(f) {
-    var fid = _wzEsc(f.id||'');
-    html += '<div class="wz-field">';
-    if (f.type !== 'toggle') {
-      html += '<label class="wz-label" for="wzf-'+fid+'">'+_wzEsc(f.label||f.id)+(f.required?'<span class="wz-required"> *</span>':'')+'</label>';
-    }
-    var ph = _wzEsc(f.placeholder||'');
-    var req = f.required?' required':'';
-    switch (f.type) {
-      case 'textarea':
-        html += '<textarea class="wz-input" id="wzf-'+fid+'" name="'+fid+'" placeholder="'+ph+'" rows="4"'+req+'></textarea>';
-        break;
-      case 'number':
-        html += '<input type="number" class="wz-input" id="wzf-'+fid+'" name="'+fid+'" placeholder="'+ph+'"'+req+'>';
-        break;
-      case 'select':
-        html += '<select class="wz-input" id="wzf-'+fid+'" name="'+fid+'"'+req+'>';
-        (f.options||[]).forEach(function(o) {
-          var ov = (typeof o==='object')?_wzEsc(o.id||o.label||o):_wzEsc(o);
-          var ol = (typeof o==='object')?_wzEsc(o.label||o.id||o):_wzEsc(o);
-          html += '<option value="'+ov+'">'+ol+'</option>';
-        });
-        html += '</select>';
-        break;
-      case 'toggle':
-        html += '<label class="wz-toggle"><input type="checkbox" id="wzf-'+fid+'" name="'+fid+'">'
-          + '<span class="wz-toggle-track"></span>'
-          + '<span class="wz-toggle-label">'+_wzEsc(f.label||f.id)+'</span></label>';
-        break;
-      default: // text
-        html += '<input type="text" class="wz-input" id="wzf-'+fid+'" name="'+fid+'" placeholder="'+ph+'"'+req+'>';
-    }
-    if (f.hint) html += '<div class="wz-hint">'+_wzEsc(f.hint)+'</div>';
-    html += '</div>';
+  var champs = _wzChamps(step);
+  return '<form class="wz-form" novalidate data-wz-form="'+_wzEsc(sid)+'">'
+    + champs.map(function(c){ return _wzChamp(c, sid); }).join('')
+    + '<div class="wz-form-error" role="alert"></div>'
+    + '<div class="wz-actions"><button type="submit" class="wz-btn primary">Valider</button></div></form>';
+}
+// Valeurs brutes lues dans le DOM, une par champ du contrat.
+function _wzLire(form, champs) {
+  var v = {};
+  champs.forEach(function(c) {
+    var els = form.querySelectorAll('[name="'+c.colId.replace(/"/g, '\\"')+'"]');
+    if (!els.length) return;
+    if (c.widget === 'checkbox') v[c.colId] = !!els[0].checked;
+    else if (c.widget === 'multiselect') v[c.colId] = Array.prototype.filter.call(els, function(x){ return x.checked; }).map(function(x){ return x.value; });
+    else if (c.widget === 'radio') { var r = Array.prototype.filter.call(els, function(x){ return x.checked; })[0]; v[c.colId] = r ? r.value : ''; }
+    else v[c.colId] = els[0].value;
   });
-  html += '<div class="wz-actions"><button type="submit" class="wz-btn primary">Valider</button></div></form>';
-  return html;
+  return v;
+}
+// Champs conditionnels : masques (et desactives) tant que leur condition est fausse.
+function _wzConditions(form, champs) {
+  var C = window.WizardContrat; if (!C) return;
+  var v = _wzLire(form, champs);
+  champs.forEach(function(c) {
+    if (!c.condition) return;
+    var bloc = form.querySelector('.wz-field[data-col="'+c.colId.replace(/"/g, '\\"')+'"]');
+    if (!bloc) return;
+    var vis = true;
+    try { vis = C.evaluer(c.condition, v); } catch (e) { vis = true; }
+    bloc.hidden = !vis;
+    bloc.querySelectorAll('input,select,textarea').forEach(function(x){ x.disabled = !vis; });
+  });
+}
+function _wzErreurs(form, erreurs, sid) {
+  var premier = null, n = 0;
+  form.querySelectorAll('.wz-field').forEach(function(bloc) {
+    var col = bloc.getAttribute('data-col');
+    var msg = erreurs && erreurs[col];
+    var slot = bloc.querySelector('.wz-err');
+    if (slot) slot.textContent = msg || '';
+    bloc.querySelectorAll('.wz-input,fieldset').forEach(function(x){ x.setAttribute('aria-invalid', msg ? 'true' : 'false'); });
+    if (msg) { n++; if (!premier) premier = bloc.querySelector('input,select,textarea'); }
+  });
+  var resume = form.querySelector('.wz-form-error');
+  if (resume) resume.textContent = n ? (n === 1 ? '1 champ a corriger.' : n + ' champs a corriger.') : '';
+  if (premier) try { premier.focus(); } catch (e) {}
+  return n;
+}
+function _wzBind(root) {
+  root.querySelectorAll('form[data-wz-form]').forEach(function(form) {
+    if (form._wzLie) return; form._wzLie = true;
+    var cid = form.getAttribute('data-wz-form');
+    var card = _wzCards[cid]; if (!card) return;
+    var champs = _wzChamps(card.step);
+    form.addEventListener('submit', function(ev){ wzSubmitForm(ev, cid); });
+    var maj = function(){ _wzConditions(form, champs); };
+    form.addEventListener('input', maj);
+    form.addEventListener('change', maj);
+    maj();
+  });
 }
 
+// Clavier de la card bloquante : Echap l'annule (l'agent recoit l'annulation au
+// lieu d'attendre son delai), Tab reste dans le panneau tant qu'il est ouvert.
+document.addEventListener('keydown', function(ev) {
+  var bd = document.getElementById('wizardBackdrop');
+  if (!bd || bd.style.display === 'none') return;
+  var modal = document.getElementById('wizardModal');
+  var actives = _wzOrder.filter(function(x){ var c = _wzCards[x]; return c && _wzIsBlocking(c.step); });
+  if (!actives.length) return;
+  if (ev.key === 'Escape') { ev.preventDefault(); wzCancel(actives[0]); return; }
+  if (ev.key !== 'Tab') return;
+  var f = Array.prototype.filter.call(
+    modal.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])'),
+    function(x){ return !x.disabled && x.offsetParent !== null; });
+  if (!f.length) return;
+  var premier = f[0], dernier = f[f.length - 1];
+  if (!modal.contains(document.activeElement)) { ev.preventDefault(); premier.focus(); }
+  else if (ev.shiftKey && document.activeElement === premier) { ev.preventDefault(); dernier.focus(); }
+  else if (!ev.shiftKey && document.activeElement === dernier) { ev.preventDefault(); premier.focus(); }
+});
+
 function wzSubmitForm(event, cid) {
-  var vals = {};
-  var missing = [];
-  event.target.querySelectorAll('[name]').forEach(function(el) {
-    var v = (el.type==='checkbox') ? el.checked : el.value.trim();
-    if (el.required && !v && el.type !== 'checkbox') {
-      missing.push(el.name);
-      el.style.borderColor = '#ef4444';
-    } else {
-      el.style.borderColor = '';
-      vals[el.name] = (el.type==='checkbox') ? el.checked : el.value;
-    }
-  });
-  if (missing.length) {
-    var errEl = event.target.querySelector('.wz-form-error');
-    if (!errEl) {
-      errEl = document.createElement('div');
-      errEl.className = 'wz-form-error';
-      errEl.style.cssText = 'color:#ef4444;font-size:12px;margin-top:4px';
-      event.target.querySelector('.wz-actions').before(errEl);
-    }
-    errEl.textContent = 'Champs requis : ' + missing.join(', ');
-    return;
-  }
-  wzPost(cid, 'form', vals);
+  if (event && event.preventDefault) event.preventDefault();
+  var form = event.target.closest ? event.target.closest('form') : event.target;
+  var card = _wzCards[cid];
+  var champs = card ? _wzChamps(card.step) : [];
+  var C = window.WizardContrat;
+  var brut = _wzLire(form, champs);
+  var t = C ? C.typer(champs, brut) : { values: brut, erreurs: {} };
+  if (_wzErreurs(form, t.erreurs, cid)) return;
+  wzPost(cid, 'form', t.values);
 }
 
 function _wzConfirm(step, cid) {
@@ -2673,6 +2798,11 @@ async function wzPost(cid, type, values) {
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({step_id: cid, type: type, values: values})
     });
+    if (r.status === 422) {
+      var d = {}; try { d = await r.json(); } catch (e2) {}
+      var f = document.querySelector('form[data-wz-form="'+_wzEsc(cid)+'"]');
+      if (f && d.erreurs) { _wzErreurs(f, d.erreurs, cid); return; }
+    }
     if (!r.ok) throw new Error('HTTP '+r.status);
     closeWizardCard(cid);
   } catch(e) {
