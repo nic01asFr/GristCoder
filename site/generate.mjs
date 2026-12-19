@@ -751,3 +751,11 @@ if (estPrincipal) {
   console.log(`[site] ${r.inventaire.outils} outils, ${r.inventaire.prompts} prompts, ${r.inventaire.ressources} ressources (v${r.inventaire.version}), maj ${r.maj ?? "inconnue"}`);
   for (const f of r.ecrits) console.log(`[site] écrit ${path.relative(RACINE, f)}`);
 }
+
+// Référencement commun aux vitrines (site/seo.mjs, site/seo.json) : description
+// courte, hreflang, Open Graph, données structurées, sitemap, llms.txt.
+if (estPrincipal) {
+  const { completer } = await import("./seo.mjs");
+  completer(DIST, JSON.parse(fs.readFileSync(new URL("./seo.json", import.meta.url), "utf8")));
+  console.log("[site] référencement complété (seo.mjs)");
+}

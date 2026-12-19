@@ -1,0 +1,21 @@
+{
+  "nom": "Grist Coder",
+  "depot": "https://github.com/nic01asFr/GristCoder",
+  "base": "/GristCoder/",
+  "licence": "MIT",
+  "sitemap": false,
+  "pages": [
+    {
+      "lang": "fr",
+      "fichier": "index.html",
+      "chemin": "",
+      "description": "Un document Grist devient une application métier complète, construite par l’IA : tables, interfaces, logique, intégrations."
+    },
+    {
+      "lang": "en",
+      "fichier": "en/index.html",
+      "chemin": "en/",
+      "description": "A Grist document becomes a complete business application, built by AI: tables, interfaces, logic, integrations."
+    }
+  ]
+}

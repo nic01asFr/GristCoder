@@ -1,0 +1,12 @@
+# Grist Coder
+
+> Un document Grist devient une application métier complète, construite par l’IA : tables, interfaces, logique, intégrations.
+> A Grist document becomes a complete business application, built by AI: tables, interfaces, logic, integrations.
+
+- Dépôt / Repository: https://github.com/nic01asFr/GristCoder
+- Vitrine (fr): https://nic01asfr.github.io/GristCoder/
+- Vitrine (en): https://nic01asfr.github.io/GristCoder/en/
+- Licence: MIT
+- Hub: https://nic01asfr.github.io/ · https://nic01asfr.github.io/api/reseau.json
+
+La documentation technique est dans le README du dépôt. / The technical documentation is in the repository README.
