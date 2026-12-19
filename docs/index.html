@@ -316,7 +316,7 @@
       <li><b>Publier, c'est couper le cordon</b><span>Un artefact publié est figé dans le document, imports npm compilés. Il survit à l'arrêt du serveur qui l'a écrit — la publication refuse d'ailleurs tout artefact qui garderait un lien vers lui.</span></li>
       <li><b>L'outillage suit l'avancement</b><span>Les outils ne sont pas tous exposés d'emblée. Six phases dévoilent ce qui est pertinent au moment où ça l'est, ce qui empêche d'écrire du code avant d'avoir lu le schéma.</span></li>
       <li><b>L'utilisateur final ne voit jamais l'IA</b><span>Il ouvre une application et s'en sert. Le modèle, le code et les allers-retours restent du côté de celui qui construit.</span></li>
-      <li><b>Ton serveur, tes secrets</b><span>Un chart Helm déploie un serveur par utilisateur sur SSPCloud Onyxia. Chacun garde sa clé, et personne n'est dépositaire des documents des autres.</span></li>
+      <li><b>Un serveur à soi, ses propres secrets</b><span>Un chart Helm déploie un serveur par utilisateur sur SSPCloud Onyxia. Chacun garde sa clé, et personne n'est dépositaire des documents des autres.</span></li>
     </ul>
       </div>
     </section>
@@ -339,7 +339,7 @@
     <section class="bande" id="fonctionnalites">
   <div class="wrap">
     <p class="surtitre">Fonctionnalités</p>
-    <h2>Ce que tu peux faire</h2>
+    <h2>Ce qu’il permet</h2>
     <div class="feat-list">
       <article>
         <h3>Les quatre couches d'une application</h3>
@@ -354,7 +354,7 @@
       <article>
         <h3>Publication autonome</h3>
         <p>La publication fige l'artefact dans une section du document et compile ses imports npm. Le résultat est un widget ordinaire : il ne connaît plus le serveur, et continue de fonctionner si celui-ci disparaît.</p>
-        <p class="pour-qui">Pour livrer quelque chose qui ne dépend plus de toi.</p>
+        <p class="pour-qui">Pour livrer quelque chose qui ne dépend plus de qui l’a construit.</p>
       </article>
       <article>
         <h3>Un agent embarqué dans le widget</h3>
@@ -377,8 +377,8 @@
     <section class="bande" id="sspcloud">
   <div class="wrap">
     <p class="surtitre">SSPCloud Onyxia</p>
-    <h2>Installer ton serveur sur SSPCloud</h2>
-    <p class="accroche">Un pod Grist Coder par utilisateur, dans ton namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.</p>
+    <h2>Installer le serveur sur SSPCloud</h2>
+    <p class="accroche">Un pod Grist Coder par utilisateur, dans son namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.</p>
     <ol class="sequence">
       <li><span class="n">1</span><div><b>Préparer le profil IA</b><p>Sur datalab : Mon compte → Assistant IA — clé compatible OpenAI (llm.lab.sspcloud.fr), URL de base et modèle outillé (ex. qwen3-6-35b-moe).</p></div></li>
       <li><span class="n">2</span><div><b>Ouvrir un pod avec accès Kubernetes</b><p>Lance un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin (comme pour QGIS-sspcloud). Sans ce rôle, l'install Helm peut échouer ; fournis LLM_API_KEY à la main si besoin.</p></div></li>
@@ -398,11 +398,11 @@
     <p class="surtitre">Prise en main</p>
     <h2>Le parcours</h2>
     <ol class="sequence">
-      <li><span class="n">1</span><div><b>Tu ajoutes le widget</b><p>Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur et ouvre une session.</p></div></li>
-      <li><span class="n">2</span><div><b>Tu décris ce que tu veux</b><p>L'assistant qualifie le besoin avant de toucher à quoi que ce soit. À ce stade, il n'a même pas accès aux outils d'écriture.</p></div></li>
+      <li><span class="n">1</span><div><b>Ajouter le widget</b><p>Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur et ouvre une session.</p></div></li>
+      <li><span class="n">2</span><div><b>Décrire ce qu’il faut</b><p>L'assistant qualifie le besoin avant de toucher à quoi que ce soit. À ce stade, il n'a même pas accès aux outils d'écriture.</p></div></li>
       <li><span class="n">3</span><div><b>Le schéma d'abord</b><p>Tables, colonnes, relations. Les outils d'interface n'apparaissent qu'une fois les données posées.</p></div></li>
-      <li><span class="n">4</span><div><b>L'interface se construit sous tes yeux</b><p>Le code s'écrit dans l'éditeur et l'aperçu se rafraîchit. Ce qui ne va pas se corrige par retouches, pas par réécriture.</p></div></li>
-      <li><span class="n">5</span><div><b>Tu publies</b><p>L'artefact est figé dans le document. Il n'a plus besoin du serveur, et l'utilisateur final ne voit qu'une application.</p></div></li>
+      <li><span class="n">4</span><div><b>L'interface se construit sous les yeux</b><p>Le code s'écrit dans l'éditeur et l'aperçu se rafraîchit. Ce qui ne va pas se corrige par retouches, pas par réécriture.</p></div></li>
+      <li><span class="n">5</span><div><b>Publier</b><p>L'artefact est figé dans le document. Il n'a plus besoin du serveur, et l'utilisateur final ne voit qu'une application.</p></div></li>
     </ol>
   </div>
 </section>

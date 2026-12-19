@@ -98,8 +98,8 @@
         "lienSspcloud": "Mettre en ligne"
       },
       "sspcloud": {
-        "titre": "Installer ton serveur sur SSPCloud",
-        "chapo": "Un pod Grist Coder par utilisateur, dans ton namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.",
+        "titre": "Installer le serveur sur SSPCloud",
+        "chapo": "Un pod Grist Coder par utilisateur, dans son namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.",
         "commandeTitre": "Commande (terminal du pod)",
         "noteHelm": "Registre Helm (GitHub Pages) : ajouté automatiquement par install.sh.",
         "noteImage": "Image tirée à l'exécution :",
@@ -140,11 +140,11 @@
           "texte": "Il ouvre une application et s'en sert. Le modèle, le code et les allers-retours restent du côté de celui qui construit."
         },
         {
-          "titre": "Ton serveur, tes secrets",
+          "titre": "Un serveur à soi, ses propres secrets",
           "texte": "Un chart Helm déploie un serveur par utilisateur sur SSPCloud Onyxia. Chacun garde sa clé, et personne n'est dépositaire des documents des autres."
         }
       ],
-      "titreFonctionnalites": "Ce que tu peux faire",
+      "titreFonctionnalites": "Ce qu’il permet",
       "fonctionnalites": [
         {
           "titre": "Les quatre couches d'une application",
@@ -159,7 +159,7 @@
         {
           "titre": "Publication autonome",
           "texte": "La publication fige l'artefact dans une section du document et compile ses imports npm. Le résultat est un widget ordinaire : il ne connaît plus le serveur, et continue de fonctionner si celui-ci disparaît.",
-          "pourQui": "Pour livrer quelque chose qui ne dépend plus de toi."
+          "pourQui": "Pour livrer quelque chose qui ne dépend plus de qui l’a construit."
         },
         {
           "titre": "Un agent embarqué dans le widget",
@@ -221,11 +221,11 @@
         "titreSequence": "Le parcours",
         "sequence": [
           {
-            "titre": "Tu ajoutes le widget",
+            "titre": "Ajouter le widget",
             "texte": "Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur et ouvre une session."
           },
           {
-            "titre": "Tu décris ce que tu veux",
+            "titre": "Décrire ce qu’il faut",
             "texte": "L'assistant qualifie le besoin avant de toucher à quoi que ce soit. À ce stade, il n'a même pas accès aux outils d'écriture."
           },
           {
@@ -233,11 +233,11 @@
             "texte": "Tables, colonnes, relations. Les outils d'interface n'apparaissent qu'une fois les données posées."
           },
           {
-            "titre": "L'interface se construit sous tes yeux",
+            "titre": "L'interface se construit sous les yeux",
             "texte": "Le code s'écrit dans l'éditeur et l'aperçu se rafraîchit. Ce qui ne va pas se corrige par retouches, pas par réécriture."
           },
           {
-            "titre": "Tu publies",
+            "titre": "Publier",
             "texte": "L'artefact est figé dans le document. Il n'a plus besoin du serveur, et l'utilisateur final ne voit qu'une application."
           }
         ],
