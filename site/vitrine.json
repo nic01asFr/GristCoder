@@ -262,6 +262,10 @@
       },
       "journal": [
         {
+          "version": "6.0",
+          "texte": "Protocole MCP 2026-07-28 par le SDK officiel : les questions du wizard s'affichent aussi dans la conversation quand aucun widget n'est ouvert, avec des réponses typées."
+        },
+        {
           "version": "5.14",
           "texte": "Corpus de savoir-faire interrogeable par l'assistant, sans exiger de session ouverte."
         },
@@ -481,6 +485,10 @@
         ]
       },
       "journal": [
+        {
+          "version": "6.0",
+          "texte": "MCP protocol 2026-07-28 through the official SDK: wizard questions also show up in the conversation when no widget is open, with typed answers."
+        },
         {
           "version": "5.14",
           "texte": "Know-how corpus queryable by the assistant, with no open session required."

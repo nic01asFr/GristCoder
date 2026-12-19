@@ -420,12 +420,8 @@
     var token = window._token;
     var base = window.BASE || (window.location && window.location.origin) || '';
     if (!token) return Promise.resolve(null);
-    var h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token };
-    if (window.__APP_TOKEN__) h['X-App-Token'] = window.__APP_TOKEN__;
-    return fetch(base + '/mcp', {
-      method: 'POST', headers: h,
-      body: JSON.stringify({ jsonrpc: '2.0', id: 'harness-doc', method: 'resources/read', params: { uri: uri } })
-    }).then(function (r) { return r.json(); }).then(function (data) {
+    return window.mcpRequete('resources/read', { uri: uri })
+      .then(function (data) {
       var c = data && data.result && data.result.contents && data.result.contents[0];
       return (c && c.text) || null;
     }).catch(function () { return null; });
@@ -462,16 +458,8 @@
     var token = window._token;
     var base = window.BASE || (window.location && window.location.origin) || '';
     if (!token) return Promise.resolve(null);
-    var _ctxHeaders = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token };
-    if (window.__APP_TOKEN__) _ctxHeaders['X-App-Token'] = window.__APP_TOKEN__;
-    return fetch(base + '/mcp', {
-      method: 'POST',
-      headers: _ctxHeaders,
-      body: JSON.stringify({
-        jsonrpc: '2.0', id: 'harness-ctx', method: 'resources/read',
-        params: { uri: 'grist-coder://context/' + token }
-      })
-    }).then(function (r) { return r.json(); }).then(function (data) {
+    return window.mcpRequete('resources/read', { uri: 'grist-coder://context/' + token })
+      .then(function (data) {
       var c = data && data.result && data.result.contents && data.result.contents[0];
       if (!c || !c.text) return null;
       try { return JSON.parse(c.text); } catch (_) { return null; }

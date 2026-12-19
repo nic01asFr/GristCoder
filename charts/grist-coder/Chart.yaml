@@ -10,7 +10,7 @@ description: |
   du chart n'est depositaire d'aucun secret.
 type: application
 version: 0.5.1
-appVersion: "5.14"
+appVersion: "6.0"
 icon: https://grist.numerique.gouv.fr/favicon.ico
 keywords:
   - mcp

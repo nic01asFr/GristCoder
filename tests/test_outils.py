@@ -31,3 +31,16 @@ def test_le_nombre_annonce_est_le_nombre_reel():
 def test_les_prompts_sont_resolus():
     for p in g.PROMPTS:
         assert g._prompt_messages(p["name"], {}), p["name"]
+
+
+def test_versions_alignees():
+    """Meme controle que la CI GitLab : docstring, constante, chart, registre, paquet."""
+    import json
+    from pathlib import Path
+    racine = Path(__file__).resolve().parent.parent
+    doc = re.search(r"MCP Server v([\d.]+)", (racine / "grist_coder.py").read_text(encoding="utf-8")).group(1)
+    chart = re.search(r'^appVersion:\s*["\']?([\d.]+)',
+                      (racine / "charts/grist-coder/Chart.yaml").read_text(encoding="utf-8"), re.M).group(1)
+    oci = json.loads((racine / "server.json").read_text(encoding="utf-8"))["packages"][0]["version"]
+    paquet = re.search(r'^version = "([\d.]+)"', (racine / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)
+    assert doc == g.VERSION == chart == oci == paquet

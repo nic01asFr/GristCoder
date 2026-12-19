@@ -8,10 +8,11 @@ Everything is in two files:
 
 | File | Lines | Role |
 |------|-------|------|
-| `grist_coder.py` | ~5300 | MCP server (tools, resources, prompts, HTTP routes, Grist API) |
+| `grist_coder.py` | ~9300 | Business layer (tools, resources, prompts, widget routes, Grist API) |
+| `gristcoder/` | ~600 | MCP protocol on the official SDK, wizard contract, elicitation |
 | `widget.html` | ~2100 | Grist custom widget (editor, preview, wizard, SSE client) |
 
-**Do not split `grist_coder.py` into multiple files.** This is intentional — the single-file design keeps deployment simple (copy 2 files + pip install).
+**Split along seams, not by size.** Protocol, contracts and elicitation live in `gristcoder/`; the business layer stays in `grist_coder.py` until a clear seam justifies moving a part out. See `CLAUDE.md` › Extension rules.
 
 ## `grist_coder.py` — Map of sections
 

@@ -1,5 +1,5 @@
 """
-GRIST CODER · MCP Server v5.14 · streamable HTTP spec 2025-03-26
+GRIST CODER · MCP Server v6.0 · SDK MCP officiel : 2026-07-28 (sans etat) + versions anterieures
 ────────────────────────────────────────────────────────────────
 Document Grist = codebase du projet.
 Widget = split vertical Ace editor | iframe preview.
@@ -15,7 +15,7 @@ MCP   : sampling/createMessage (client capability) -> subagent_call + chat auto-
 """
 
 import unicodedata
-import asyncio, base64, contextvars, difflib, hashlib, hmac, io, json, os, re, secrets, shutil, subprocess, sys, tarfile, tempfile, time, uuid, urllib.parse, urllib.request, urllib.error
+import asyncio, base64, contextlib, contextvars, difflib, hashlib, hmac, io, json, os, re, secrets, shutil, subprocess, sys, tarfile, tempfile, time, uuid, urllib.parse, urllib.request, urllib.error
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,7 +35,7 @@ HOST_URL        = (os.getenv("HOST_URL", "").strip().rstrip("/")
                    or os.getenv("PUBLIC_URL", "").strip().rstrip("/")
                    or "http://localhost:8742")
 WEBHOOK_SECRET  = os.getenv("WEBHOOK_SECRET", "")
-MCP_VER  = "2025-03-26"
+VERSION  = "6.0"
 WIDGET_PATH = Path(__file__).parent / "widget.html"
 # Sessions in-memory : purge des sessions inactives au-dela de ce TTL (defaut 24h).
 SESSION_TTL     = int(os.getenv("SESSION_TTL", str(24 * 3600)))
@@ -581,7 +581,7 @@ def savoir_faire(besoin: str = "", code: str = "", limite: int = 2) -> dict:
 # ── SERVER INSTRUCTIONS ───────────────────────────────────────────────────────
 
 SERVER_INSTRUCTIONS = """
-Tu es Grist Coder MCP v5.14 — service de construction d apps Grist completes et guidees.
+Tu es Grist Coder MCP v6.0 — service de construction d apps Grist completes et guidees.
 
 MISSION
   Transformer le besoin utilisateur en une application Grist complete (donnees + UI + logique +
@@ -4385,7 +4385,7 @@ async function search(v) {
 B. CARTE AVEC FILTRES (Leaflet + OSM)
 canvas_wizard({"id":"map-filter","type":"preview","title":"Zone d intervention","height":380,"code":"""
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9/dist/leaflet.js"><\/script>
+<script src="https://unpkg.com/leaflet@1.9/dist/leaflet.js"><\\/script>
 <div id="map" style="height:300px;border-radius:8px"></div>
 <div style="padding:10px;display:flex;gap:8px">
   <button onclick="confirmZone()" style="flex:1;padding:9px;background:#3e5de7;color:#fff;border:none;border-radius:6px;cursor:pointer">Confirmer cette zone</button>
@@ -5866,259 +5866,27 @@ _UX_RESOURCES_BY_PHASE = {
     "done":       [],
 }
 
-# ── CONTRAT DES CHAMPS DU WIZARD ─────────────────────────────────────────────
-# Miroir Python de harness/wizard-contrat.js, qui est la reference : un champ est
-# un sous-ensemble de FormDef 1.0, les conditions suivent la grammaire fermee de
-# conditions.js. tests/test_wizard_contrat.py passe les memes cas dans les deux
-# implementations (Node + Python) : toute divergence casse le test.
-# Pourquoi cote serveur aussi : une carte invalide est refusee AVANT d'etre
-# affichee (l'agent recoit la faute), et une reponse est typee et controlee meme
-# si le widget qui l'envoie est ancien ou bricole.
-_WZ_WIDGETS = ["text", "textarea", "number", "integer", "checkbox", "date",
-               "select", "radio", "multiselect", "email", "url"]
-_WZ_ALIAS_WIDGETS = {"toggle": "checkbox", "bool": "checkbox", "boolean": "checkbox",
-                     "ouinon": "checkbox", "int": "integer", "entier": "integer",
-                     "decimal": "number", "nombre": "number", "choice": "select",
-                     "liste": "multiselect", "choicelist": "multiselect"}
-_WZ_WIDGET_DU_TYPE = {"Text": "text", "Numeric": "number", "Int": "integer", "Bool": "checkbox",
-                      "Date": "date", "Choice": "select", "ChoiceList": "multiselect"}
-_WZ_AVEC_OPTIONS = {"select", "radio", "multiselect"}
-_WZ_OPERATEURS = ["==", "!=", ">", ">=", "<", "<=",
-                  "contains", "in", "notIn", "truthy", "empty", "notEmpty"]
-_WZ_COMPOSES = ["and", "or", "not"]
-_WZ_ALIAS_OPERATEURS = {
-    "=": "==", "===": "==", "eq": "==", "equals": "==",
-    "<>": "!=", "!==": "!=", "ne": "!=", "neq": "!=",
-    "gt": ">", "gte": ">=", "lt": "<", "lte": "<=",
-    "includes": "contains", "not_in": "notIn", "notin": "notIn",
-    "is_empty": "empty", "not_empty": "notEmpty", "notempty": "notEmpty"}
-_WZ_RE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_WZ_RE_EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-_WZ_RE_URL = re.compile(r"^https?://\S+$")
-
-
-def _wz_vide(v) -> bool:
-    return v is None or v == "" or (isinstance(v, list) and not v)
-
-
-def _wz_txt(v) -> str:
-    """String(v) facon JavaScript : True -> 'true', 3.0 -> '3'."""
-    if v is True: return "true"
-    if v is False: return "false"
-    if v is None: return "null"
-    if isinstance(v, float) and v.is_integer(): return str(int(v))
-    return str(v)
-
-
-def _wz_options(opts) -> list:
-    if not isinstance(opts, list):
-        return []
-    out = []
-    for o in opts:
-        if isinstance(o, dict):
-            i = o.get("id") if o.get("id") is not None else (
-                o.get("value") if o.get("value") is not None else o.get("label"))
-            out.append({"id": _wz_txt(i), "label": _wz_txt(o.get("label") if o.get("label") is not None else i)})
-        else:
-            out.append({"id": _wz_txt(o), "label": _wz_txt(o)})
-    return out
-
-
-def _wz_normaliser_champ(f) -> dict:
-    f = f if isinstance(f, dict) else {}
-    brut = f.get("widget") or f.get("type") or "text"
-    w = _WZ_WIDGET_DU_TYPE.get(brut) or str(brut).lower()
-    w = _WZ_ALIAS_WIDGETS.get(w, w)
-    col = f.get("colId") if f.get("colId") is not None else f.get("id")
-    c = {"colId": "" if col is None else _wz_txt(col),
-         "label": _wz_txt(f["label"]) if f.get("label") is not None else (_wz_txt(f.get("colId") or f.get("id") or "")),
-         "widget": w, "required": bool(f.get("required"))}
-    opts = f.get("options")
-    if isinstance(opts, dict):
-        for k in ("min", "max", "step", "placeholder"):
-            if opts.get(k) is not None and f.get(k) is None:
-                c[k] = opts[k]
-        opts = opts.get("choices") or opts.get("choix")
-    if w in _WZ_AVEC_OPTIONS:
-        c["options"] = _wz_options(opts or f.get("choices"))
-    for k in ("placeholder", "min", "max", "step"):
-        if f.get(k) is not None:
-            c[k] = f[k]
-    if f.get("description") is not None or f.get("hint") is not None:
-        c["description"] = _wz_txt(f["description"] if f.get("description") is not None else f["hint"])
-    if "default" in f:
-        c["default"] = f["default"]
-    if f.get("condition") is not None:
-        c["condition"] = f["condition"]
-    return c
-
-
-def _wz_valider_condition(cond, chemin, ids, erreurs) -> None:
-    if cond is None:
-        return
-    if not isinstance(cond, dict):
-        erreurs.append(f"{chemin} : une condition est un objet {{ field, operator, value }} ou {{ op, rules }}.")
-        return
-    if "op" in cond or "rules" in cond:
-        if cond.get("op") not in _WZ_COMPOSES:
-            erreurs.append(f"{chemin}/op : « {_wz_txt(cond.get('op'))} » inconnu, ecrire and, or ou not.")
-            return
-        if not isinstance(cond.get("rules"), list):
-            erreurs.append(f"{chemin}/rules : liste attendue.")
-            return
-        if cond["op"] == "not" and len(cond["rules"]) != 1:
-            erreurs.append(f"{chemin} : not porte exactement une regle.")
-        for i, r in enumerate(cond["rules"]):
-            _wz_valider_condition(r, f"{chemin}/rules/{i}", ids, erreurs)
-        return
-    if cond.get("source") and cond.get("source") != "field":
-        erreurs.append(f"{chemin}/source : seul « field » est disponible dans le wizard.")
-    op = "==" if cond.get("operator") is None else cond.get("operator")
-    if op not in _WZ_OPERATEURS:
-        p = _WZ_ALIAS_OPERATEURS.get(_wz_txt(op).lower())
-        erreurs.append(f"{chemin}/operator : « {_wz_txt(op)} » inconnu"
-                       + (f", vouliez-vous dire « {p} » ?" if p else "")
-                       + " Ecrire l'un de " + ", ".join(_WZ_OPERATEURS) + ".")
-    cible = cond.get("field") if cond.get("field") is not None else cond.get("path")
-    if not cible:
-        erreurs.append(f"{chemin}/field : champ cible manquant.")
-    elif _wz_txt(cible) not in ids:
-        erreurs.append(f"{chemin}/field : « {_wz_txt(cible)} » n'est pas un champ de ce formulaire.")
-
-
-def _wz_valider_champs(fields) -> dict:
-    if not isinstance(fields, list) or not fields:
-        return {"champs": [], "erreurs": ["fields : liste non vide attendue."]}
-    champs = [_wz_normaliser_champ(f) for f in fields]
-    erreurs, ids = [], []
-    for i, c in enumerate(champs):
-        ch = f"fields/{i}"
-        if not c["colId"]:
-            erreurs.append(f"{ch} : colId (ou id) manquant.")
-        elif c["colId"] in ids:
-            erreurs.append(f"{ch} : colId « {c['colId']} » en double.")
-        ids.append(c["colId"])
-        if c["widget"] not in _WZ_WIDGETS:
-            erreurs.append(f"{ch}/widget : « {c['widget']} » inconnu, ecrire l'un de " + ", ".join(_WZ_WIDGETS) + ".")
-        if c["widget"] in _WZ_AVEC_OPTIONS and not c.get("options"):
-            erreurs.append(f"{ch}/options : {c['widget']} demande au moins une option.")
-    for i, c in enumerate(champs):
-        _wz_valider_condition(c.get("condition"), f"fields/{i}/condition", ids, erreurs)
-    return {"champs": champs, "erreurs": erreurs}
-
-
-def _wz_num(v):
-    try:
-        if isinstance(v, bool): return 1.0 if v else 0.0
-        if v is None or v == "": return 0.0
-        return float(str(v).strip().replace(",", ".")) if isinstance(v, str) else float(v)
-    except (TypeError, ValueError):
-        return float("nan")
-
-
-def _wz_egal_lache(a, b) -> bool:
-    """Egalite lache de JavaScript, sur les types que produit un formulaire."""
-    if a is None or b is None:
-        return a is None and b is None
-    # Deux listes : comparaison par reference en JS, donc jamais egales ici.
-    # Une liste face a une valeur : JS la convertit en chaine « a,b ».
-    if isinstance(a, list) and isinstance(b, list):
-        return False
-    if isinstance(a, list): a = ",".join(_wz_txt(x) for x in a)
-    if isinstance(b, list): b = ",".join(_wz_txt(x) for x in b)
-    if isinstance(a, dict) or isinstance(b, dict):
-        return False
-    if isinstance(a, str) and isinstance(b, str):
-        return a == b
-    na, nb = _wz_num(a), _wz_num(b)
-    return na == nb
-
-
-def _wz_comparer(a, op, b) -> bool:
-    if op == "==": return _wz_egal_lache(a, b)
-    if op == "!=": return not _wz_egal_lache(a, b)
-    if op in (">", ">=", "<", "<="):
-        na, nb = _wz_num(a), _wz_num(b)
-        if na != na or nb != nb: return False
-        return {">": na > nb, ">=": na >= nb, "<": na < nb, "<=": na <= nb}[op]
-    if op == "contains":
-        if isinstance(a, list): return b in a
-        return a is not None and _wz_txt(b) in _wz_txt(a)
-    if op in ("in", "notIn"):
-        liste = b if isinstance(b, list) else [b]
-        dedans = _wz_txt(a) in [_wz_txt(x) for x in liste]
-        return dedans if op == "in" else not dedans
-    if op == "truthy":
-        return bool(a) or (isinstance(a, list))  # une liste vide est vraie en JS
-    if op == "empty": return _wz_vide(a)
-    if op == "notEmpty": return not _wz_vide(a)
-    raise ValueError(f"operateur inconnu : {op}")
-
-
-def _wz_evaluer(cond, values) -> bool:
-    if not cond:
-        return True
-    if "op" in cond or "rules" in cond:
-        r = cond.get("rules") or []
-        if cond.get("op") == "not": return not _wz_evaluer(r[0], values)
-        if not r: return True
-        if cond.get("op") == "or": return any(_wz_evaluer(x, values) for x in r)
-        return all(_wz_evaluer(x, values) for x in r)
-    cible = cond.get("field") if cond.get("field") is not None else cond.get("path")
-    if not cible:
-        return True
-    return _wz_comparer((values or {}).get(cible), cond.get("operator") or "==", cond.get("value"))
-
-
-def _wz_typer(champs, brut) -> dict:
-    """Valeurs lues dans le formulaire -> valeurs typees + fautes par champ."""
-    brut = brut or {}
-    values, erreurs = {}, {}
-    for c in champs:
-        if not _wz_evaluer(c.get("condition"), brut):
-            continue
-        col, w = c["colId"], c["widget"]
-        v = brut.get(col)
-        if w == "checkbox":
-            values[col] = v is True or v in ("true", "on")
-            continue
-        if w == "multiselect":
-            v = v if isinstance(v, list) else ([] if _wz_vide(v) else [v])
-        elif isinstance(v, str):
-            v = v.strip()
-        if _wz_vide(v):
-            if c.get("required"):
-                erreurs[col] = "Champ requis."
-            values[col] = [] if w == "multiselect" else None
-            continue
-        if w in ("number", "integer"):
-            n = _wz_num(v) if not isinstance(v, bool) else float("nan")
-            if n != n or n in (float("inf"), float("-inf")):
-                erreurs[col] = "Nombre attendu."; continue
-            if w == "integer" and not n.is_integer():
-                erreurs[col] = "Nombre entier attendu."; continue
-            if c.get("min") is not None and n < _wz_num(c["min"]):
-                erreurs[col] = f"Minimum : {_wz_txt(c['min'])}."; continue
-            if c.get("max") is not None and n > _wz_num(c["max"]):
-                erreurs[col] = f"Maximum : {_wz_txt(c['max'])}."; continue
-            values[col] = int(n) if n.is_integer() else n
-            continue
-        if w == "date" and not _WZ_RE_DATE.match(_wz_txt(v)):
-            erreurs[col] = "Date attendue (AAAA-MM-JJ)."; continue
-        if w == "email" and not _WZ_RE_EMAIL.match(_wz_txt(v)):
-            erreurs[col] = "Adresse e-mail invalide."; continue
-        if w == "url" and not _WZ_RE_URL.match(_wz_txt(v)):
-            erreurs[col] = "URL http(s) attendue."; continue
-        if w in _WZ_AVEC_OPTIONS:
-            ids = [o["id"] for o in c.get("options") or []]
-            liste = v if isinstance(v, list) else [v]
-            inconnue = next((x for x in liste if _wz_txt(x) not in ids), None)
-            if inconnue is not None:
-                erreurs[col] = f"Option inconnue : {_wz_txt(inconnue)}."; continue
-            values[col] = [_wz_txt(x) for x in liste] if isinstance(v, list) else _wz_txt(v)
-            continue
-        values[col] = _wz_txt(v)
-    return {"values": values, "erreurs": erreurs}
+# Contrat des champs du wizard : voir gristcoder/contrats.py (reference JS :
+# harness/wizard-contrat.js).
+from gristcoder.contrats import (  # noqa: E402
+    _WZ_WIDGETS,
+    _WZ_ALIAS_WIDGETS,
+    _WZ_WIDGET_DU_TYPE,
+    _WZ_AVEC_OPTIONS,
+    _WZ_OPERATEURS,
+    _WZ_COMPOSES,
+    _WZ_ALIAS_OPERATEURS,
+    _wz_vide,
+    _wz_txt,
+    _wz_options,
+    _wz_normaliser_champ,
+    _wz_valider_condition,
+    _wz_valider_champs,
+    _wz_num,
+    _wz_egal_lache,
+    _wz_comparer,
+    _wz_evaluer,
+    _wz_typer)
 
 
 def _enrich_wizard_response(resp: dict, step_id: str, step_type: str, ctx) -> None:
@@ -7432,24 +7200,9 @@ async def call_tool(uid_key, mcp_sid, name, args):
         timeout  = float(step.get("timeout", 300))
         default  = step.get("default")  # valeur par défaut si timeout
         step_id  = step.get("id") or uuid.uuid4().hex[:8]
-        # Ne JAMAIS bloquer sans destinataire : sans widget ouvert sur CE document,
-        # personne ne peut repondre et l'appel gelait 300 s en silence.
-        if interactive and not is_async and not _has_live_widget(uid_key, ctx.token):
-            return {'error': ('Aucun widget Coder ouvert sur ce document : personne ne '
-                              'pourrait repondre a cette card.'),
-                    '_next': ('Ouvrir le widget Coder dans Grist puis relancer, ou utiliser '
-                              'une card non interactive (info/progress sans actions), qui '
-                              "s'affiche sans attendre de reponse.")}
-
-        # Un id deja actif ecraserait l'Event de la card en cours : celle-ci ne serait
-        # jamais debloquee, et le nettoyage de la nouvelle supprimerait l'ancienne.
-        if step_id in ctx._wizard_events:
-            return {'error': f"Une card '{step_id}' est deja en attente de reponse.",
-                    '_next': 'Utiliser un id different, ou canvas_wizard_close(card_id) avant.'}
-
         step = dict(step)
         # Contrat des champs (harness/wizard-contrat.js) : une carte fautive est
-        # refusee ICI, avec ses fautes, plutot qu'affichee de travers. Les champs
+        # refusee ICI, avant meme de choisir ou l afficher, avec ses fautes. Les champs
         # partent sous leur forme canonique ; le widget n'a plus a deviner.
         if step.get('fields'):
             controle = _wz_valider_champs(step['fields'])
@@ -7461,6 +7214,25 @@ async def call_tool(uid_key, mcp_sid, name, args):
                                   "ou {op: and|or|not, rules}. Operateurs : "
                                   + ', '.join(_WZ_OPERATEURS) + '.')}
             step['fields'] = controle['champs']
+        # Ne JAMAIS bloquer sans destinataire : sans widget ouvert sur CE document,
+        # personne ne peut repondre et l'appel gelait 300 s en silence.
+        if interactive and not is_async and not _has_live_widget(uid_key, ctx.token):
+            # _code et token : la couche protocole (gristcoder/protocole.py) s'en sert
+            # pour poser la carte dans le client MCP (elicitation) quand il le permet.
+            return {'error': ('Aucun widget Coder ouvert sur ce document : personne ne '
+                              'pourrait repondre a cette card.'),
+                    '_code': 'sans_widget', 'token': ctx.token,
+                    '_next': ('Ouvrir le widget Coder dans Grist puis relancer, ou utiliser '
+                              'une card non interactive (info/progress sans actions), qui '
+                              "s'affiche sans attendre de reponse.")}
+
+        # Un id deja actif ecraserait l'Event de la card en cours : celle-ci ne serait
+        # jamais debloquee, et le nettoyage de la nouvelle supprimerait l'ancienne.
+        if step_id in ctx._wizard_events:
+            return {'error': f"Une card '{step_id}' est deja en attente de reponse.",
+                    '_next': 'Utiliser un id different, ou canvas_wizard_close(card_id) avant.'}
+
+        step = dict(step)
         step['_blocking'] = bool(interactive and not is_async)
         ev = {"type": "wizard_step", "token": ctx.token, "step": step}
         ctx._active_wizard_cards[step_id] = {**ev, "_is_async": is_async}
@@ -8486,69 +8258,6 @@ async def call_tool(uid_key, mcp_sid, name, args):
 
 # ── DISPATCH ──────────────────────────────────────────────────────────────────
 
-async def dispatch(uid_key, mcp_sid, method, params):
-    if method == "initialize":
-        # Stocker les capabilities du client pour activer sampling si supporté
-        _client_capabilities[uid_key] = params.get("capabilities", {})
-        return {
-            "protocolVersion": MCP_VER,
-            "serverInfo": {"name": "grist-coder", "version": "5.14",
-                           "instructions": SERVER_INSTRUCTIONS},
-            "capabilities": {
-                "tools":     {"listChanged": True},
-                "resources": {"subscribe": True, "listChanged": True},
-                "prompts":   {"listChanged": False},
-                "logging":   {},
-            },
-        }
-    if method == "tools/list":
-        # Always return all tools — context-based filtering via notifications/tools/list_changed
-        # is not reliably acted upon by all MCP clients (e.g. Claude Code). Context is guidance only.
-        return {"tools": TOOLS}
-    if method == "tools/call":
-        name   = params["name"]
-        result = await call_tool(uid_key, mcp_sid, name, params.get("arguments", {}))
-        if name == "canvas_screenshot" and isinstance(result, dict) and result.get("ok") and "_image_b64" in result:
-            return {"content": [
-                {"type": "image", "data": result["_image_b64"], "mimeType": result.get("mime","image/jpeg")},
-                {"type": "text",  "text": json.dumps({
-                    "ok": True,
-                    "_next": "Rendu correct → grist_view_create pour publier la page si pas encore fait. "
-                             "Correction necessaire → canvas_patch pour ajuster."
-                }, ensure_ascii=False)},
-            ]}
-        return {"content": [{"type": "text",
-                             "text": _scrub_secrets(json.dumps(result, ensure_ascii=False, indent=2))}]}
-    if method == "prompts/list":
-        return {"prompts": PROMPTS}
-    if method == "prompts/get":
-        pname = params.get("name", "")
-        p = next((p for p in PROMPTS if p["name"] == pname), None)
-        if not p: raise ValueError(f"Prompt inconnu : {pname}")
-        return {"description": p["description"],
-                "messages":    _prompt_messages(pname, params.get("arguments", {}))}
-    if method == "resources/list":
-        return {"resources": _resources_list(uid_key),
-                "resourceTemplates": RESOURCE_TEMPLATES}
-    if method == "resources/read":
-        content = await _read_resource(uid_key, mcp_sid, params.get("uri", ""))
-        return {"contents": [content]}
-    if method == "resources/subscribe":
-        uri = params.get("uri", "")
-        if uri.startswith("grist-coder://context/"):
-            ctx = registry.resolve(uid_key, uri.split("/")[-1])
-            if ctx: ctx.subscribers.add(mcp_sid)
-        return {}
-    if method == "resources/unsubscribe":
-        uri = params.get("uri", "")
-        if uri.startswith("grist-coder://context/"):
-            ctx = registry.resolve(uid_key, uri.split("/")[-1])
-            if ctx: ctx.subscribers.discard(mcp_sid)
-        return {}
-    if method in ("logging/setLevel", "ping"):
-        return {}
-    raise ValueError(f"methode inconnue : {method}")
-
 # ── FASTAPI ───────────────────────────────────────────────────────────────────
 
 async def _purge_loop():
@@ -8572,16 +8281,22 @@ async def _purge_loop():
 
 @asynccontextmanager
 async def lifespan(app):
-    print(f"Grist Coder v5.14 · {HOST_URL}")
+    print(f"Grist Coder v{VERSION} · {HOST_URL}")
     print(f"  tools: {len(TOOLS)}  prompts: {len(PROMPTS)}")
     print(f"  resources: {len(STATIC_RESOURCES)} static + {len(RESOURCE_TEMPLATES)} templates")
     print(f"  widget: {'widget.html' if WIDGET_PATH.exists() else 'MANQUANT'}")
     purge_task = asyncio.create_task(_purge_loop())
     try:
-        yield
+        async with contextlib.AsyncExitStack() as pile:
+            # Couche protocole (gristcoder/protocole.py) : le SDK MCP a besoin que
+            # son gestionnaire de sessions tourne pendant toute la vie de l'app.
+            for vie in _VIES_EN_PLUS:
+                await pile.enter_async_context(vie())
+            yield
     finally:
         purge_task.cancel()
 
+_VIES_EN_PLUS: list = []   # gestionnaires de vie ajoutes par la couche protocole
 app = FastAPI(lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                    allow_headers=["*"], expose_headers=["Mcp-Session-Id"])
@@ -8994,76 +8709,7 @@ async def oauth_token(request: Request):
     return JSONResponse({"error": "unsupported_grant_type"}, status_code=400, headers=no_store)
 
 
-@app.post("/mcp")
-async def mcp_post(request: Request,
-                   authorization: str | None = Header(default=None),
-                   mcp_session_id: str | None = Header(default=None, alias="Mcp-Session-Id"),
-                   x_grist_site: str | None = Header(default=None, alias="X-Grist-Site")):
-    if _trop_d_echecs(request):
-        return _refus_debit()
-    raw_bearer = _auth(authorization)
-    if not raw_bearer:
-        hdrs = ({"WWW-Authenticate": f'Bearer resource_metadata="{PUBLIC_URL}'
-                 '/.well-known/oauth-protected-resource"'} if _oauth_enabled() else {})
-        return JSONResponse({"error": "Authorization: Bearer requis"}, status_code=401, headers=hdrs)
-    # Token OAuth (gco-) : la garde du pod est portee par le token lui-meme -> pas de X-App-Token.
-    if not raw_bearer.startswith("gco-") and not _check_app_token(request):
-        _noter_echec(request)
-        return JSONResponse({"error": "Garde du pod : en-tete X-App-Token manquant ou invalide."},
-                            status_code=401)
-    uid_key = await _resolve_uid_key(raw_bearer, x_grist_site)
-    if not uid_key:
-        # Un jeton gc- inconnu est le cas banal d'un widget apres redemarrage du pod :
-        # 128 bits ne se devinent pas, on ne le compte pas comme une tentative.
-        if not raw_bearer.startswith("gc-"):
-            _noter_echec(request)
-        return JSONResponse({"error": "Token inconnu ou expire. Rechargez le widget."}, status_code=401)
-    if not await _proprietaire_ok(uid_key):
-        return _refus_identite(request)
-    # Un jeton de widget n'agit que sur son document : la portee vaut pour toute
-    # cette requete, jusque dans call_tool et registry.resolve.
-    _portee_session.set(raw_bearer if raw_bearer.startswith("gc-") else None)
-    # Identite de connexion. Un uuid tire a chaque requete quand le client n'echo pas
-    # Mcp-Session-Id (cas des passerelles : connecteur claude.ai) rendait _active_tokens
-    # inutilisable — session_select ecrivait sous un sid jamais revu, donc la selection
-    # etait perdue des l'appel suivant. Repli deterministe sur le credential.
-    mcp_sid  = mcp_session_id or ("cred:" + hashlib.sha1(raw_bearer.encode()).hexdigest()[:12])
-    # Auto-epinglage : un bearer gc- EST le token de session du widget -> cette connexion
-    # est liee a SON doc, jamais routee vers "le plus recent" du compte. Idempotent.
-    if raw_bearer.startswith("gc-") and registry.resolve(uid_key, raw_bearer):
-        _active_tokens[mcp_sid] = raw_bearer
-    try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse(
-            {"jsonrpc": "2.0", "id": None,
-             "error": {"code": -32700, "message": "Parse error : corps JSON invalide"}},
-            status_code=400, headers={"Mcp-Session-Id": mcp_sid})
-    is_batch = isinstance(body, list)
-    reqs     = body if is_batch else [body]
-    responses = []
-    for req in reqs:
-        req_id = req.get("id")
-        # JSON-RPC response (no "method") = réponse du client à une sampling request
-        if "method" not in req:
-            if req_id and req_id in _sampling_waiters:
-                fut = _sampling_waiters.pop(req_id, None)
-                if fut and not fut.done():
-                    if "result" in req: fut.set_result(req["result"])
-                    else: fut.set_exception(Exception(str(req.get("error", "sampling error"))))
-            continue
-        if req_id is None: continue
-        try:
-            result = await dispatch(uid_key, mcp_sid, req.get("method",""), req.get("params",{}))
-            responses.append({"jsonrpc":"2.0","id":req_id,"result":result})
-        except Exception as e:
-            responses.append({"jsonrpc":"2.0","id":req_id,"error":{"code":-32603,"message":_scrub_secrets(str(e))}})
-    if not responses: return Response(status_code=202)
-    payload = responses if is_batch else responses[0]
-    return JSONResponse(payload, headers={"Mcp-Session-Id": mcp_sid})
-
-
-@app.get("/mcp")
+@app.get("/evenements")
 async def mcp_sse(request: Request,
                   authorization: str | None = Header(default=None),
                   mcp_session_id: str | None = Header(default=None, alias="Mcp-Session-Id")):
@@ -9459,7 +9105,7 @@ async def webhook_receive(doc_id: str, request: Request):
 @app.get("/health")
 async def health(request: Request):
     total = sum(len(u["sessions"]) for u in registry._users.values())
-    base = {"ok": True, "version": "5.14", "mcp_protocol": MCP_VER,
+    base = {"ok": True, "version": VERSION, "mcp_protocol": "2026-07-28 (+ anterieures)",
             "sessions": total, "users": len(registry._users),
             "tools": len(TOOLS), "prompts": len(PROMPTS),
             "resources": {"static": len(STATIC_RESOURCES), "templates": len(RESOURCE_TEMPLATES)},
@@ -9716,6 +9362,14 @@ async def widget_html():
     if WIDGET_PATH.exists():
         return HTMLResponse(WIDGET_PATH.read_text(encoding="utf-8"))
     return HTMLResponse("<h1>widget.html manquant</h1>", status_code=503)
+
+
+# ── POINT D'ENTREE ────────────────────────────────────────────────────────────
+# /mcp est servi par le SDK officiel (gristcoder/protocole.py) ; le reste par
+# l'application FastAPI ci-dessus. `app` est ce que lance uvicorn grist_coder:app.
+_app_metier = app
+from gristcoder.protocole import aiguiller as _aiguiller  # noqa: E402
+app = _aiguiller(_app_metier, sys.modules[__name__])
 
 
 def main():

@@ -26,6 +26,7 @@ print('esbuild binaire', len(b), 'o')" \
  && esbuild --version
 
 COPY grist_coder.py .
+COPY gristcoder/ ./gristcoder/
 COPY widget.html .
 COPY harness/ ./harness/
 # Le corpus de savoir doit etre dans l'image : un index qui n'existe qu'en dev ne

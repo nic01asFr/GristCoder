@@ -164,29 +164,12 @@
     var base = global.BASE || (global.location && global.location.origin) || '';
     if (!token) throw new Error('HarnessTools.load: widget non connecte (pas de _token)');
 
-    var resp;
-    try {
-      var _h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token };
-      if (window.__APP_TOKEN__) _h['X-App-Token'] = window.__APP_TOKEN__;
-      resp = await fetch(base + '/mcp', {
-        method: 'POST',
-        headers: _h,
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 'harness-tools-list',
-          method: 'tools/list',
-          params: {}
-        })
-      });
-    } catch (e) {
-      throw new Error('HarnessTools.load: echec reseau tools/list — ' + (e && e.message || e));
-    }
-
+    // Meme client MCP que le widget (mcpRequete, 2026-07-28 sans etat).
     var data;
     try {
-      data = await resp.json();
+      data = await global.mcpRequete('tools/list', {});
     } catch (e) {
-      throw new Error('HarnessTools.load: reponse tools/list non-JSON (HTTP ' + resp.status + ')');
+      throw new Error('HarnessTools.load: echec tools/list — ' + (e && e.message || e));
     }
     if (data && data.error) {
       throw new Error('HarnessTools.load: ' + (data.error.message || 'erreur tools/list'));

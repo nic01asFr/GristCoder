@@ -4,7 +4,7 @@ Instructions for AI assistants (Claude Code, Cursor, etc.) working on this codeb
 
 ## What this project is
 
-A single-file Python MCP server (`grist_coder.py`) + custom widget (`widget.html`) that turns a Grist document into a complete business application via AI. Alongside them, `harness/` (7 vanilla-JS modules, ~2700 lines) runs an LLM agent inside the widget so the document can build itself without an external MCP client. Its LLM config comes from the pod via `GET /llm-config` — the key stays server-side.
+A Python MCP server (`grist_coder.py` for the business layer, `gristcoder/` for protocol and contracts) + custom widget (`widget.html`) that turns a Grist document into a complete business application via AI. Alongside them, `harness/` (7 vanilla-JS modules, ~2700 lines) runs an LLM agent inside the widget so the document can build itself without an external MCP client. Its LLM config comes from the pod via `GET /llm-config` — the key stays server-side.
 
 **4-layer app architecture** (all buildable from this MCP):
 1. **Data** — Grist tables + column formulas
@@ -21,13 +21,22 @@ python -m venv .venv && source .venv/bin/activate  # or .venv\Scripts\activate o
 pip install -r requirements.txt
 cp .env.example .env
 uvicorn grist_coder:app --port 8742 --reload
+pytest -q            # needs Node for the JS/Python contract parity test
 ```
 
 Or with Docker: `docker compose up -d`
 
 ## Code structure
 
-Everything lives in `grist_coder.py` (~8200 lines). Key sections in order:
+| Path | Role |
+|------|------|
+| `gristcoder/protocole.py` | MCP protocol on the official SDK (`mcp` 2.x): `/mcp` entry, auth guard, tool/resource/prompt translation, `isError` + `structuredContent`, wizard cards asked in the client (elicitation) |
+| `gristcoder/contrats.py` | Wizard field contract (Python mirror of `harness/wizard-contrat.js`) |
+| `gristcoder/elicitation.py` | A wizard card as elicitation rounds (conditional fields → successive rounds) |
+| `grist_coder.py` | Business layer: tools, sessions, Grist helpers, widget routes (~9300 lines) |
+| `harness/wizard-contrat.js` | Reference implementation of the wizard field contract (widget + harness) |
+
+`grist_coder.py` key sections, in order:
 
 | Section | Role |
 |---------|------|
@@ -36,17 +45,27 @@ Everything lives in `grist_coder.py` (~8200 lines). Key sections in order:
 | `SessionCtx` / `UserRegistry` | In-memory session store, keyed by `uid:{grist_user_id}` |
 | SSE helpers (`_push`, `_notify_resource`) | Server-Sent Events fan-out to widget clients |
 | Grist HTTP helpers (`grist_get/post/patch/put/delete`) | Wrappers for Grist REST API |
-| `TOOLS` list | MCP tool definitions (34 tools) |
+| `TOOLS` list | MCP tool definitions (35 tools) |
 | `PROMPTS` list + `_prompt_messages()` | MCP prompts |
 | `STATIC_RESOURCES` / `RESOURCE_TEMPLATES` | MCP resources + inline docs |
 | `call_tool()` | Tool dispatch logic |
-| `dispatch()` | MCP method router |
-| FastAPI routes | `/mcp`, `/register`, `/webhook-receive/{docId}`, `/health`, `/` |
+| FastAPI routes | `/evenements` (widget event stream), `/register`, `/wizard/{token}`, `/webhook-receive/{docId}`, `/health`, `/` |
+| End of file | `app = aiguiller(...)` : `/mcp` → SDK, everything else → FastAPI |
 
 ## Extension rules
 
-- **Do not split** `grist_coder.py` into multiple files
-- **New tool**: add entry to `TOOLS[]` + handle in `call_tool()`
+- **Split along the seams, not by size.** Protocol concerns go in `gristcoder/protocole.py`,
+  contracts in `gristcoder/contrats.py`. A new cross-cutting module goes in `gristcoder/`
+  and receives the business module as a parameter (no circular import). `grist_coder.py`
+  stays the business layer until a seam justifies moving a part out.
+- **Never re-implement the MCP protocol by hand.** Versions, `server/discover`, sessions,
+  `requestState` sealing are the SDK's job. Pin the major version (`mcp>=2.4,<3`).
+- **Wizard contract changes** go in BOTH `harness/wizard-contrat.js` and
+  `gristcoder/contrats.py`; `tests/test_wizard_contrat.py` runs the same cases in Node
+  and Python and checks every advertised list matches.
+- **New tool**: add entry to `TOOLS[]` + handle in `call_tool()`. Return `{"error": ...}`
+  on failure — the protocol layer turns it into `isError: true`. Add an annotation in
+  `ANNOTATIONS_EN_PLUS` (protocole.py) if the tool writes or deletes.
 - **New prompt**: add entry to `PROMPTS[]` + handle in `_prompt_messages()`
 - **New resource**: add entry to `STATIC_RESOURCES[]` + handle in `_read_resource()`
 - **New HTTP helper**: add `async def grist_X(ctx, path, ...)` next to existing helpers
@@ -54,9 +73,32 @@ Everything lives in `grist_coder.py` (~8200 lines). Key sections in order:
 ## Auth model
 
 Identity is based on `uid:{grist_user_id}` — stable numeric ID shared between widget and Claude Desktop sessions.
+`gristcoder/protocole.Garde` authenticates every `/mcp` request (same checks as before:
+rate limit, Bearer, `X-App-Token`, owner lock, `gc-` scope) and stores the identity in
+`scope["gristcoder"]`; handlers read it back from `ctx.request`. Do not rely on a context
+variable set in the middleware: the SDK may run handlers in another task.
 
 - **Widget**: `grist.docApi.getAccessToken()` → `POST /register` → session token
 - **Claude Desktop**: `Authorization: Bearer <grist_key>` → `GET /api/profile/user` → same uid namespace
+
+## MCP protocol (learned the hard way)
+
+- **The widget and the harness are MCP clients too.** They call `/mcp` only through
+  `mcpRequete()` (widget.html), in 2026-07-28 stateless form: headers
+  `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` (tool name or resource URI) and the
+  same in `params._meta`. A raw JSON-RPC POST gets `Missing session ID`; a header that
+  does not match the body gets `-32020`.
+- **The widget event stream is `/evenements`, not `/mcp`.** `GET /mcp?token=` is still
+  routed there for widgets opened before the upgrade.
+- **Wizard surface order:** open widget → elicitation in the MCP client (if it declares
+  it) → `sans_widget` error. On 2026-07-28 a card is an `input_required` result, the
+  client calls the tool again with answers and the sealed state; older clients get a
+  direct `elicitation/create`. Validate the card BEFORE choosing the surface.
+- **Sampling is deprecated in 2026-07-28.** `subagent_call` runs in fallback mode
+  (role prompt returned to the calling model); do not build on sampling.
+- **`requestState` key:** set `GRIST_CODER_STATE_KEY` (≥ 32 chars) when several
+  replicas serve the same pod, otherwise a pending card answered on another replica
+  is rejected and asked again.
 
 ## Publishing rules (learned the hard way)
 
@@ -128,3 +170,5 @@ Identity is based on `uid:{grist_user_id}` — stable numeric ID shared between 
 | `403` on webhook create | accessToken insufficient | Use `grist_webhooks` via MCP with owner API key |
 | `Fragment introuvable` | `old_str` not exact in canvas_patch | Call `canvas_read()` first |
 | No sessions | Widget not loaded | Open widget in Grist and wait for registration |
+| `Missing session ID` on `/mcp` | Raw JSON-RPC without protocol headers | Use `mcpRequete()` (widget) or a real MCP client |
+| `-32020 header does not match` | `Mcp-Method` / `Mcp-Name` differ from the body | Set them from the same method/name/uri |

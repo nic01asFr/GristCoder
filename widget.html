@@ -1073,7 +1073,7 @@ function _armSSEWatchdog() {
 function listenSSE() {
   if (!_token) return;
   if (_es) { _es.close(); _es = null; }
-  var _sseUrl = BASE+'/mcp?token='+encodeURIComponent(_token)+(_DISPLAY_MODE?'&display=1':'')
+  var _sseUrl = BASE+'/evenements?token='+encodeURIComponent(_token)+(_DISPLAY_MODE?'&display=1':'')
     +(APP_TOKEN?'&app_token='+encodeURIComponent(APP_TOKEN):'');
   _es = new EventSource(_sseUrl);
   _armSSEWatchdog();
@@ -1226,15 +1226,40 @@ async function applyFromServer(actions, token) {
 }
 
 // ── MCP TOOL CALL ────────────────────────────────────────────────────────────
+// ── CLIENT MCP du widget (et du harness) ───────────────────────────────────────
+// Le serveur parle MCP par le SDK officiel. Le widget l'appelle en 2026-07-28,
+// sans etat : chaque requete porte sa version, sa methode et son nom en en-tetes
+// (MCP-Protocol-Version, Mcp-Method, Mcp-Name) et les memes dans params._meta.
+// Une requete brute sans ces marques est refusee (« Missing session ID »).
+var MCP_VERSION = '2026-07-28';
+async function mcpRequete(method, params) {
+  if (!_token) throw new Error('widget non connecte');
+  params = Object.assign({}, params || {});
+  params._meta = Object.assign({
+    'io.modelcontextprotocol/protocolVersion': MCP_VERSION,
+    'io.modelcontextprotocol/clientInfo': {name: 'grist-coder-widget', version: '6.0'},
+    'io.modelcontextprotocol/clientCapabilities': {}
+  }, params._meta || {});
+  var h = {'Content-Type':'application/json','Accept':'application/json, text/event-stream',
+           'Authorization':'Bearer '+_token,'MCP-Protocol-Version':MCP_VERSION,'Mcp-Method':method};
+  if (method === 'tools/call' || method === 'prompts/get') h['Mcp-Name'] = params.name;
+  else if (method === 'resources/read') h['Mcp-Name'] = params.uri;
+  if (APP_TOKEN) h['X-App-Token'] = APP_TOKEN;
+  var r = await fetch(BASE+'/mcp', {method:'POST', headers:h,
+    body: JSON.stringify({jsonrpc:'2.0', id:_mcpId++, method:method, params:params})});
+  var type = r.headers.get('content-type') || '';
+  if (type.indexOf('text/event-stream') !== -1) {
+    // Reponse en flux : la derniere ligne data: porte le message JSON-RPC.
+    var lignes = (await r.text()).split('\n').filter(function(l){ return l.indexOf('data:') === 0; });
+    return lignes.length ? JSON.parse(lignes[lignes.length - 1].slice(5)) : {};
+  }
+  return await r.json();
+}
+window.mcpRequete = mcpRequete;
+
 async function tool(name, args) {
   if (!_token) throw new Error('Widget non connecte');
-  var _toolHeaders = {'Content-Type':'application/json','Accept':'application/json, text/event-stream','Authorization':'Bearer '+_token};
-  if (APP_TOKEN) _toolHeaders['X-App-Token'] = APP_TOKEN;
-  var r = await fetch(BASE+'/mcp', {method:'POST',
-    headers:_toolHeaders,
-    body: JSON.stringify({jsonrpc:'2.0',id:_mcpId++,method:'tools/call',
-                          params:{name:name,arguments:args||{}}})});
-  var d = await r.json();
+  var d = await mcpRequete('tools/call', {name:name, arguments:args||{}});
   if (d.error) throw new Error(d.error.message);
   // Tout ne revient pas en JSON : un contenu non-texte (image de canvas_screenshot)
   // ou une reponse en texte simple faisait echouer JSON.parse sur un resultat

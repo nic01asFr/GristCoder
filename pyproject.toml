@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grist-coder"
-version = "5.14"
+version = "6.0"
 description = "Serveur MCP qui construit des applications Grist completes (donnees, interface, logique, integrations)."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { file = "LICENSE" }
 dependencies = [
     "fastapi>=0.104.0",
@@ -15,6 +15,7 @@ dependencies = [
     "httpx>=0.25.0",
     "python-dotenv>=1.0.0",
     "cryptography>=42.0.0",
+    "mcp>=2.4,<3",
 ]
 
 [project.optional-dependencies]
@@ -25,7 +26,8 @@ grist-coder = "grist_coder:main"
 
 [tool.setuptools]
 py-modules = ["grist_coder"]
+packages = ["gristcoder"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-filterwarnings = ["ignore::SyntaxWarning"]
+filterwarnings = ["ignore::DeprecationWarning"]
