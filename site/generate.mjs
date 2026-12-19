@@ -696,6 +696,7 @@ ${policeMarianne(t)}
       <p>${echapper(l.libelles.piedNote)}</p>
     </div>
   </footer>
+<script src="https://nic01asfr.github.io/reseau.js" data-projet="gristcoder" defer></script>
 </body>
 </html>
 `;
