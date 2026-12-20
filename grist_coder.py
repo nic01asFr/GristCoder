@@ -1353,8 +1353,17 @@ def _detect_type(code: str) -> str:
 # follow_redirects permet de resoudre le challenge une fois pour tout le process.
 _GRIST_COOKIES = httpx.Cookies()
 
+class _ClientGrist(httpx.AsyncClient):
+    """Suit les redirections SANS changer la méthode. httpx, comme les navigateurs, transforme
+    un POST redirigé (302, 301, 303) en GET et jette le corps. Devant le défi du WAF, une
+    écriture devenait ainsi une lecture : /sql répondait « q parameter is required », et un
+    ajout de lignes rendait les lignes existantes, compté comme fait sans rien écrire."""
+    def _redirect_method(self, request, response):
+        return request.method
+
+
 def _grist_client():
-    return httpx.AsyncClient(timeout=15, follow_redirects=True, cookies=_GRIST_COOKIES)
+    return _ClientGrist(timeout=15, follow_redirects=True, cookies=_GRIST_COOKIES)
 
 def _waf_json(obj) -> str:
     """Serialise en JSON en echappant < et > en \\u003c / \\u003e. Grist les redecode

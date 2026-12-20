@@ -80,3 +80,22 @@ def test_un_ajout_qui_revient_en_lecture_n_est_pas_compte_comme_fait(monkeypatch
     monkeypatch.setattr(g, "grist_post", vrai_post)
     r = asyncio.run(g._ecrire_donnees("uid:1", object(), "Batiments", [{"fields": {"Nom": "a"}}], mode="add"))
     assert r["records"] == [{"id": 5}]
+
+
+def test_une_ecriture_redirigee_reste_une_ecriture():
+    import asyncio
+    import httpx
+    vus = []
+
+    def gerer(req):
+        vus.append((req.method, str(req.url), req.content))
+        if req.url.path == "/defi":
+            return httpx.Response(302, headers={"Location": "/apply"})
+        return httpx.Response(200, json={"ok": True})
+
+    async def essai():
+        async with g._ClientGrist(transport=httpx.MockTransport(gerer), follow_redirects=True) as c:
+            return await c.post("https://grist.test/defi", content=b'{"sql":"SELECT 1"}')
+    r = asyncio.run(essai())
+    assert r.status_code == 200
+    assert vus[-1][0] == "POST" and vus[-1][2] == b'{"sql":"SELECT 1"}'
