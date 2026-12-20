@@ -1,6 +1,6 @@
 # Grist Coder
 
-> Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.
+> Un document Grist devient une application métier complète (tables, interfaces, logique, intégrations), construite par l'IA, et qui continue de tourner quand le serveur s'arrête.
 
 Version 6.0. 38 outils MCP, 8 prompts, 18 ressources, comptés dans le code à chaque génération de la page.
 
@@ -10,6 +10,7 @@ Version 6.0. 38 outils MCP, 8 prompts, 18 ressources, comptés dans le code à c
 - Authentification : en-tête Authorization: Bearer <clé API Grist> et X-Grist-Site, ou OAuth 2.1.
 - Installation sur SSPCloud : https://nic01asfr.github.io/GristCoder/install-grist-coder.sh ; image ghcr.io/nic01asfr/grist-coder ; chart Helm https://nic01asfr.github.io/GristCoder/helm.
 - Premier outil à appeler : `sessions_list`.
+- Consignes pour un client MCP : https://nic01asfr.github.io/GristCoder/SKILL.md ; fiche de capacités : https://nic01asfr.github.io/GristCoder/fiche-capacites.json.
 
 ## Outils
 

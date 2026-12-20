@@ -440,7 +440,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
   <span id="sbArts" hidden></span><span id="sbTables" hidden></span><span id="sbCanvas" hidden></span><span id="tokenBadge" hidden></span>
   <div class="fen-actions">
     <label class="gc-sr" for="artSelect">Artefact affiché</label>
-    <select id="artSelect" onchange="onArtSelect()"><option value="">— aucun —</option></select>
+    <select id="artSelect" onchange="onArtSelect()"><option value="">Aucun écran</option></select>
     <div class="gc-segment" role="radiogroup" aria-label="Affichage">
       <button type="button" role="radio" aria-checked="true" data-vue="rendu" onclick="choisirVue('rendu')">Rendu</button>
       <button type="button" role="radio" aria-checked="false" data-vue="code" onclick="choisirVue('code')">Code</button>
@@ -1910,7 +1910,7 @@ function listenSSE() {
             renderArt(_selArt);
             // NO saveArt() — this is read-only
             // Keep _canvasTargetArt locked — it will only be released when:
-            //   - User selects "— aucun —" in the dropdown
+            //   - User selects "Aucun écran" in the dropdown
             //   - A new canvas_updated/art_select SSE arrives for a different artefact
           }
         }
@@ -2131,7 +2131,7 @@ function typeIcon(t){ return ''; }
 function renderArtSelect() {
   var sel = document.getElementById('artSelect');
   var cur = sel.value;
-  sel.innerHTML = '<option value="">— aucun —</option>' +
+  sel.innerHTML = '<option value="">Aucun écran</option>' +
     '<option value="__new__">Nouvel artefact…</option>' +
     _artefacts.map(function(a) {
       return '<option value="'+_wzEsc(a.Nom)+'">'+_wzEsc(a.Nom)+' · '+typeNom(a.Type)+'</option>';
@@ -2893,7 +2893,7 @@ function updatePlanBanner(step) {
     secs = step.steps.map(function (s) { return {label: mots[s.status] || s.status || '', content: s.label || '', style: styles[s.status] || 'default'}; });
     var faits = step.steps.filter(function (s) { return s.status === 'done'; }).length;
     if (typeof step.progress !== 'number') step.progress = Math.round(faits * 100 / step.steps.length);
-    secs.unshift({label: step.title || 'Étapes', content: faits + '/' + step.steps.length, style: 'code'});
+    secs.unshift({label: 'étapes', content: faits + '/' + step.steps.length, style: 'code'});
   }
   // Phase explicite du step (pilotee par le harness/contexte) prioritaire sur _currentContext.
   var ctx = step.phase || _currentContext || 'qualifying';
@@ -2912,7 +2912,7 @@ function updatePlanBanner(step) {
   // Les chiffres du plan, avec leur nom : « 2 tables · 1 écran · 5 pages » plutôt que « 2 — Table1, Essai · 1 · 5 ».
   secs.forEach(function(s) {
     if (s.style !== 'code') return;
-    var m = /^(\d+)/.exec(String(s.content || ''));
+    var m = /^(\d+(?:\/\d+)?)/.exec(String(s.content || ''));
     parts.push(m && s.label ? m[1] + ' ' + String(s.label).toLowerCase() : s.content);
   });
   document.getElementById('pbStats').textContent = parts.join(' · ') || (pct + '%');

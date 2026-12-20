@@ -1,0 +1,101 @@
+{
+ "contrat": "fiche-capacites-0.1",
+ "widget": "gristcoder",
+ "version": "6.0",
+ "presentation": {
+  "titre": "Grist Coder",
+  "resume": "Un document Grist devient une application métier complète (tables, interfaces, logique, intégrations), construite par l'IA, et qui continue de tourner quand le serveur s'arrête."
+ },
+ "verbes": {
+  "configurer": [
+   "sessions_list",
+   "session_open",
+   "session_select",
+   "session_info",
+   "grist_webhooks"
+  ],
+  "creer": [
+   "grist_doc_create",
+   "artefact_init",
+   "canvas_select",
+   "canvas_write",
+   "canvas_type"
+  ],
+  "structurer": [
+   "grist_validate",
+   "grist_apply",
+   "grist_view_create",
+   "grist_view_add_widget",
+   "grist_section_configure",
+   "app_ranger_pages"
+  ],
+  "editer": [
+   "canvas_patch",
+   "grist_records_add",
+   "grist_records_patch",
+   "grist_upsert"
+  ],
+  "recolter": [
+   "canvas_wizard",
+   "canvas_wizard_close",
+   "wait_for_chat"
+  ],
+  "presenter": [
+   "chat_reply",
+   "plan_update",
+   "canvas_context_update"
+  ],
+  "exploiter": [
+   "savoir_faire",
+   "subagent_call",
+   "grist_schema",
+   "grist_records",
+   "grist_sql",
+   "grist_views_list",
+   "canvas_read",
+   "canvas_screenshot"
+  ],
+  "traiter": [
+   "canvas_exec",
+   "app_essai",
+   "app_check"
+  ],
+  "publier": [
+   "artefact_publish"
+  ]
+ },
+ "non_couverts": [
+  "personnaliser"
+ ],
+ "contrats": {
+  "produit": [],
+  "lit": [
+   {
+    "nom": "Kit Theme",
+    "version": "0.1",
+    "catalogue": true
+   }
+  ]
+ },
+ "prerequis": {
+  "acces_grist": "full"
+ },
+ "limites": [
+  "Chaque outil agit avec les droits de la personne : jeton du widget ouvert dans le document, ou clé API Grist du client MCP.",
+  "Un jeton de session (gc-) n'agit que sur son propre document ; avec plusieurs documents ouverts, passer token= à chaque appel.",
+  "Les outils d'écran (canvas_*, app_essai) demandent le widget ouvert sur le document : sans lui, ils répondent par une erreur.",
+  "L'apparence se règle dans Coder par la personne ; aucun outil ne la change."
+ ],
+ "exemples": [
+  "sessions_list",
+  "grist_schema",
+  "app_check"
+ ],
+ "interfaces": {
+  "skill": true,
+  "cli": false,
+  "mcp": true,
+  "webmcp": false,
+  "vitrine": true
+ }
+}

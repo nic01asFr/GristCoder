@@ -10,6 +10,7 @@
 ![Status: Exploratory](https://img.shields.io/badge/Status-Exploratory-orange)
 
 **[Product page](https://nic01asfr.github.io/GristCoder/en/)** · [en français](https://nic01asfr.github.io/GristCoder/) — what it does and who it is for, without the implementation details.
+For AI agents: [llms.txt](https://nic01asfr.github.io/GristCoder/en/llms.txt) · [SKILL.md](https://nic01asfr.github.io/GristCoder/SKILL.md) (instructions for an MCP client) · [fiche-capacites.json](https://nic01asfr.github.io/GristCoder/fiche-capacites.json).
 
 <!-- Identite MCP : ces valeurs sont celles de server.json, verifiees par site/generate.test.mjs. -->
 
@@ -264,7 +265,7 @@ The server is not localhost-only. **One pod per user** on [SSPCloud](https://dat
 curl -sL https://raw.githubusercontent.com/nic01asFr/GristCoder/master/charts/grist-coder/scripts/install.sh | bash
 ```
 
-The install script is served from **GitHub**; the container image is **`ghcr.io/nic01asfr/grist-coder`**; the Helm chart is pulled from the **CI registry** (anonymous, handled by the script). Full French walkthrough: [product page — SSPCloud section](https://nic01asfr.github.io/GristCoder/#sspcloud) · [charts/grist-coder/README.md](charts/grist-coder/README.md).
+The install script is served from **GitHub**; the container image is **`ghcr.io/nic01asfr/grist-coder`**; the Helm chart is served from **GitHub Pages** (`https://nic01asfr.github.io/GristCoder/helm`), with fallbacks handled by the script. Full French walkthrough: [product page — SSPCloud section](https://nic01asfr.github.io/GristCoder/#sspcloud) · [charts/grist-coder/README.md](charts/grist-coder/README.md).
 
 Online, the pod exposes the same MCP surface, with guards that do not depend on the client behaving:
 

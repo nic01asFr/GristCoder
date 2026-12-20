@@ -51,9 +51,9 @@
   "auteur": "Nicolas LAVAL",
   "captures": [
     {
-      "fichier": "screenshot-coder-agent.png",
-      "fr": "Dans Coder, l'agent intégré construit l'app, puis prouve chaque saisie par de vrais gestes dans l'écran avant d'annoncer qu'elle est finie.",
-      "en": "In Coder, the built-in agent builds the app, then proves every form with real gestures on screen before saying it is done."
+      "fichier": "screenshot-coder-accueil.png",
+      "fr": "Coder dans un document Grist : l'agent intégré demande ce qu'il faut construire, propose des points de départ, puis pose ses questions avant d'écrire quoi que ce soit.",
+      "en": "Coder in a Grist document: the built-in agent asks what to build, offers starting points, then asks its questions before writing anything."
     },
     {
       "fichier": "screenshot-app-tableau-de-bord.png",
@@ -104,8 +104,8 @@
     "fr": {
       "nom": "Grist Coder",
       "titreHero": "Un document Grist devient une application métier",
-      "titrePage": "Grist Coder — un document Grist devient une application métier",
-      "pitch": "Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.",
+      "titrePage": "Grist Coder : un document Grist devient une application métier",
+      "pitch": "Un document Grist devient une application métier complète (tables, interfaces, logique, intégrations), construite par l'IA, et qui continue de tourner quand le serveur s'arrête.",
       "tags": [
         "Serveur MCP",
         "Grist",
@@ -124,7 +124,7 @@
         "piedNote": "Serveur MCP auto-hébergé pour Grist. Cette page présente le produit ; la documentation technique vit dans le dépôt.",
         "majLe": "Dernière mise à jour",
         "inventaireTitre": "Ce que le serveur expose",
-        "inventaireNote": "Chiffres relus dans le code source à chaque génération de cette page — ils ne peuvent pas dériver de ce que le serveur expose réellement.",
+        "inventaireNote": "Chiffres relus dans le code source à chaque génération de cette page : ils ne peuvent pas dériver de ce que le serveur expose réellement.",
         "inventaireOutils": "outils MCP",
         "inventairePrompts": "prompts",
         "inventaireRessources": "ressources",
@@ -137,7 +137,15 @@
         "surtitreParcours": "Prise en main",
         "surtitreUsages": "Cas d'usage",
         "surtitreSspcloud": "SSPCloud Onyxia",
-        "lienSspcloud": "Mettre en ligne"
+        "lienSspcloud": "Mettre en ligne",
+        "precedent": "Étape précédente",
+        "suivant": "Étape suivante",
+        "etapes": "Étapes du parcours",
+        "precedentCourt": "Précédente",
+        "suivantCourt": "Suivante",
+        "ficheHub": "Fiche du projet sur le hub",
+        "tousProjets": "Tous les projets",
+        "retourHub": "Retour au hub nic01asFr"
       },
       "sspcloud": {
         "titre": "Installer le serveur sur SSPCloud",
@@ -148,7 +156,7 @@
         "etapes": [
           {
             "titre": "Préparer le profil IA",
-            "texte": "Sur datalab : Mon compte → Assistant IA — clé compatible OpenAI (llm.lab.sspcloud.fr), URL de base et modèle outillé (ex. qwen3-6-35b-moe)."
+            "texte": "Sur datalab : Mon compte, puis Assistant IA. Clé compatible OpenAI (llm.lab.sspcloud.fr), URL de base et modèle outillé (ex. qwen3-6-35b-moe)."
           },
           {
             "titre": "Ouvrir un pod avec accès Kubernetes",
@@ -171,7 +179,7 @@
         },
         {
           "titre": "Publier, c'est couper le cordon",
-          "texte": "Un artefact publié est figé dans le document, imports npm compilés. Il survit à l'arrêt du serveur qui l'a écrit — la publication refuse d'ailleurs tout artefact qui garderait un lien vers lui."
+          "texte": "Un artefact publié est figé dans le document, imports npm compilés. Il survit à l'arrêt du serveur qui l'a écrit ; la publication refuse d'ailleurs tout artefact qui garderait un lien vers lui."
         },
         {
           "titre": "L'outillage suit l'avancement",
@@ -195,7 +203,7 @@
         },
         {
           "titre": "Un IDE dans le document",
-          "texte": "Le widget est un écran coupé en deux : l'éditeur à gauche, l'aperçu à droite. L'écriture est incrémentale — on lit le code, on remplace un fragment, on regarde. Les erreurs de rendu remontent avec leur numéro de ligne au lieu d'un échec muet.",
+          "texte": "Le widget est un écran coupé en deux : l'éditeur à gauche, l'aperçu à droite. L'écriture est incrémentale : on lit le code, on remplace un fragment, on regarde. Les erreurs de rendu remontent avec leur numéro de ligne au lieu d'un échec muet.",
           "pourQui": "Pour corriger une interface sans jamais quitter Grist."
         },
         {
@@ -238,7 +246,7 @@
           },
           {
             "titre": "Le premier arrivé ferme la porte",
-            "texte": "Le premier compte Grist qui s'enregistre devient propriétaire du serveur ; tout autre compte est refusé. Une identité de repli, non résolue, n'épingle jamais rien — sinon elle verrouillerait le serveur sur personne."
+            "texte": "Le premier compte Grist qui s'enregistre devient propriétaire du serveur ; tout autre compte est refusé. Une identité de repli, non résolue, n'épingle jamais rien : elle verrouillerait sinon le serveur sur personne."
           },
           {
             "titre": "Le serveur est son propre fournisseur d'identité",
@@ -254,33 +262,43 @@
           },
           {
             "titre": "La clé du modèle ne descend jamais au navigateur",
-            "texte": "Le widget demande au serveur ce qu'il sait du modèle et reçoit une base, un nom et un booléen — jamais la clé. Les sessions inactives sont purgées, et la diffusion temps réel est routée par utilisateur."
+            "texte": "Le widget demande au serveur ce qu'il sait du modèle et reçoit une base, un nom et un booléen, jamais la clé. Les sessions inactives sont purgées, et la diffusion temps réel est routée par utilisateur."
           }
         ]
       },
       "produit": {
-        "accroche": "Un document Grist contient déjà les données, les droits et le partage. Ce qui lui manque pour être une application — des écrans, de la logique, des déclencheurs — se construit ici par la conversation, et reste rangé à l'intérieur du document.",
+        "accroche": "Un document Grist contient déjà les données, les droits et le partage. Ce qui lui manque pour être une application (des écrans, de la logique, des déclencheurs) se construit ici par la conversation, et reste rangé à l'intérieur du document.",
         "titreSequence": "Le parcours",
         "sequence": [
           {
             "titre": "Ajouter le widget",
-            "texte": "Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur et ouvre une session."
+            "texte": "Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur, puis l'agent demande ce qu'il faut construire et propose des points de départ.",
+            "image": "parcours-1-accueil.png"
           },
           {
             "titre": "Décrire le besoin",
-            "texte": "L'assistant qualifie le besoin avant de toucher à quoi que ce soit. À ce stade, il n'a même pas accès aux outils d'écriture."
+            "texte": "Une phrase suffit pour commencer. L'agent reprend ce que le document contient déjà, puis pose ses questions dans l'écran, une carte à la fois.",
+            "image": "parcours-2-questions.png"
           },
           {
-            "titre": "Le schéma d'abord",
-            "texte": "Tables, colonnes, relations. Les outils d'interface n'apparaissent qu'une fois les données posées."
+            "titre": "Valider ce qui sera construit",
+            "texte": "Avant d'écrire, l'agent dit ce qu'il a compris : les données, les écrans, les vérifications. Une réponse suffit pour lancer la construction ou la corriger.",
+            "image": "parcours-3-compris.png"
           },
           {
-            "titre": "L'interface se construit sous les yeux",
-            "texte": "Le code s'écrit dans l'éditeur et l'aperçu se rafraîchit. Ce qui ne va pas se corrige par retouches, pas par réécriture."
+            "titre": "Regarder l'app se construire",
+            "texte": "Le schéma d'abord, puis les écrans. Chaque outil appelé apparaît dans le fil, et le plan dit où en est la construction.",
+            "image": "parcours-4-construit.png"
+          },
+          {
+            "titre": "Laisser l'agent prouver",
+            "texte": "L'agent essaie chaque saisie par de vrais gestes dans l'écran, relit la base, puis contrôle l'app avant d'annoncer qu'elle est finie.",
+            "image": "parcours-5-verifie.png"
           },
           {
             "titre": "Publier",
-            "texte": "L'artefact est figé dans le document. Il n'a plus besoin du serveur, et l'utilisateur final ne voit qu'une application."
+            "texte": "L'app est figée dans le document. L'utilisateur final ne voit que ses écrans, et l'app tourne encore quand le serveur s'arrête.",
+            "image": "parcours-6-livre.png"
           }
         ],
         "titreContextes": "Quand ça compte",
@@ -323,13 +341,14 @@
           "version": "5.9",
           "texte": "Publication autonome des artefacts, et aller-retour par le navigateur pour passer le pare-feu applicatif."
         }
-      ]
+      ],
+      "description": "Grist Coder construit une application métier dans un document Grist : tables, écrans et logique, par un agent IA guidé. Serveur MCP libre, auto-hébergé."
     },
     "en": {
       "nom": "Grist Coder",
       "titreHero": "A Grist document becomes a business application",
-      "titrePage": "Grist Coder — turn a Grist document into a business application",
-      "pitch": "A Grist document becomes a complete business application — tables, interfaces, logic, integrations — built by AI, and still running once the server is gone.",
+      "titrePage": "Grist Coder: turn a Grist document into a business application",
+      "pitch": "A Grist document becomes a complete business application (tables, interfaces, logic, integrations), built by AI, and still running once the server is gone.",
       "tags": [
         "MCP server",
         "Grist",
@@ -361,7 +380,15 @@
         "surtitreParcours": "Getting started",
         "surtitreUsages": "Use cases",
         "surtitreSspcloud": "SSPCloud Onyxia",
-        "lienSspcloud": "Deploy online"
+        "lienSspcloud": "Deploy online",
+        "precedent": "Previous step",
+        "suivant": "Next step",
+        "etapes": "Steps of the walkthrough",
+        "precedentCourt": "Previous",
+        "suivantCourt": "Next",
+        "ficheHub": "Project page on the hub",
+        "tousProjets": "All projects",
+        "retourHub": "Back to the nic01asFr hub"
       },
       "sspcloud": {
         "titre": "Install the server on SSPCloud",
@@ -372,7 +399,7 @@
         "etapes": [
           {
             "titre": "Set up the AI profile",
-            "texte": "On datalab: My account → AI Assistant — OpenAI-compatible key (llm.lab.sspcloud.fr), base URL and a tool-capable model (e.g. qwen3-6-35b-moe)."
+            "texte": "On datalab: My account, then AI Assistant. OpenAI-compatible key (llm.lab.sspcloud.fr), base URL and a tool-capable model (e.g. qwen3-6-35b-moe)."
           },
           {
             "titre": "Open a pod with Kubernetes access",
@@ -395,7 +422,7 @@
         },
         {
           "titre": "Publishing cuts the cord",
-          "texte": "A published artefact is frozen into the document with its npm imports bundled. It outlives the server that wrote it — publishing in fact refuses any artefact that would still point back at it."
+          "texte": "A published artefact is frozen into the document with its npm imports bundled. It outlives the server that wrote it; publishing in fact refuses any artefact that would still point back at it."
         },
         {
           "titre": "Tooling follows the work",
@@ -419,7 +446,7 @@
         },
         {
           "titre": "An IDE inside the document",
-          "texte": "The widget is a split screen: editor on the left, live preview on the right. Writing is incremental — read the code, replace a fragment, look. Render errors come back with line numbers instead of a silent failure.",
+          "texte": "The widget is a split screen: editor on the left, live preview on the right. Writing is incremental: read the code, replace a fragment, look. Render errors come back with line numbers instead of a silent failure.",
           "pourQui": "To fix an interface without ever leaving Grist."
         },
         {
@@ -462,7 +489,7 @@
           },
           {
             "titre": "First in locks the door",
-            "texte": "The first Grist account to register becomes the server's owner; any other account is refused. An unresolved fallback identity never pins anything — it would lock the server to nobody."
+            "texte": "The first Grist account to register becomes the server's owner; any other account is refused. An unresolved fallback identity never pins anything, or it would lock the server to nobody."
           },
           {
             "titre": "The server is its own identity provider",
@@ -478,33 +505,43 @@
           },
           {
             "titre": "The model key never reaches the browser",
-            "texte": "The widget asks the server what it knows about the model and gets a base URL, a name and a boolean — never the key. Idle sessions are purged, and real-time fan-out is routed per user."
+            "texte": "The widget asks the server what it knows about the model and gets a base URL, a name and a boolean, never the key. Idle sessions are purged, and real-time fan-out is routed per user."
           }
         ]
       },
       "produit": {
-        "accroche": "A Grist document already holds the data, the permissions and the sharing. What it lacks to be an application — screens, logic, triggers — is built here through conversation, and stays stored inside the document.",
+        "accroche": "A Grist document already holds the data, the permissions and the sharing. What it lacks to be an application (screens, logic, triggers) is built here through conversation, and stays stored inside the document.",
         "titreSequence": "How it goes",
         "sequence": [
           {
             "titre": "Add the widget",
-            "texte": "Coder installs as a custom widget on a page of the document. It registers with the server and opens a session."
+            "texte": "Coder installs as a custom widget on a page of the document. It registers with the server, then the agent asks what to build and offers starting points.",
+            "image": "parcours-1-accueil.png"
           },
           {
             "titre": "Describe the need",
-            "texte": "The assistant qualifies the need before touching anything. At that stage it does not even have access to the writing tools."
+            "texte": "One sentence is enough to start. The agent takes what the document already holds, then asks its questions on screen, one card at a time.",
+            "image": "parcours-2-questions.png"
           },
           {
-            "titre": "Schema first",
-            "texte": "Tables, columns, relationships. Interface tools only appear once the data is in place."
+            "titre": "Confirm what will be built",
+            "texte": "Before writing anything, the agent states what it understood: the data, the screens, the checks. One answer starts the build or corrects it.",
+            "image": "parcours-3-compris.png"
           },
           {
-            "titre": "The interface builds on screen",
-            "texte": "Code is written in the editor and the preview refreshes. What is wrong gets patched, not rewritten."
+            "titre": "Watch the app being built",
+            "texte": "Schema first, then the screens. Every tool call shows in the thread, and the plan tells how far the build has gone.",
+            "image": "parcours-4-construit.png"
+          },
+          {
+            "titre": "Let the agent prove it",
+            "texte": "The agent tries every form with real gestures on screen, reads the data back, then checks the app before saying it is done.",
+            "image": "parcours-5-verifie.png"
           },
           {
             "titre": "Publish",
-            "texte": "The artefact is frozen into the document. It no longer needs the server, and the end user only sees an application."
+            "texte": "The app is frozen into the document. End users only see its screens, and the app keeps running when the server stops.",
+            "image": "parcours-6-livre.png"
           }
         ],
         "titreContextes": "When it matters",
@@ -547,7 +584,119 @@
           "version": "5.9",
           "texte": "Standalone artefact publishing, and a browser round-trip that gets past the application firewall."
         }
-      ]
+      ],
+      "description": "Grist Coder builds a business application inside a Grist document: tables, screens and logic, by a guided AI agent. Free, self-hosted MCP server."
     }
+  },
+  "hub": {
+    "url": "https://nic01asfr.github.io/",
+    "nom": "nic01asFr",
+    "famille": {
+      "nom": "Grist",
+      "chemin": "grist/"
+    },
+    "fiche": "projets/gristcoder/"
+  },
+  "capacites": {
+    "verbes": {
+      "configurer": [
+        "sessions_list",
+        "session_open",
+        "session_select",
+        "session_info",
+        "grist_webhooks"
+      ],
+      "creer": [
+        "grist_doc_create",
+        "artefact_init",
+        "canvas_select",
+        "canvas_write",
+        "canvas_type"
+      ],
+      "structurer": [
+        "grist_validate",
+        "grist_apply",
+        "grist_view_create",
+        "grist_view_add_widget",
+        "grist_section_configure",
+        "app_ranger_pages"
+      ],
+      "editer": [
+        "canvas_patch",
+        "grist_records_add",
+        "grist_records_patch",
+        "grist_upsert"
+      ],
+      "recolter": [
+        "canvas_wizard",
+        "canvas_wizard_close",
+        "wait_for_chat"
+      ],
+      "presenter": [
+        "chat_reply",
+        "plan_update",
+        "canvas_context_update"
+      ],
+      "exploiter": [
+        "savoir_faire",
+        "subagent_call",
+        "grist_schema",
+        "grist_records",
+        "grist_sql",
+        "grist_views_list",
+        "canvas_read",
+        "canvas_screenshot"
+      ],
+      "traiter": [
+        "canvas_exec",
+        "app_essai",
+        "app_check"
+      ],
+      "publier": [
+        "artefact_publish"
+      ]
+    },
+    "non_couverts": [
+      "personnaliser"
+    ],
+    "contrats": {
+      "produit": [],
+      "lit": [
+        {
+          "nom": "Kit Theme",
+          "version": "0.1",
+          "catalogue": true
+        }
+      ]
+    },
+    "interfaces": {
+      "skill": true,
+      "cli": false,
+      "mcp": true,
+      "webmcp": false,
+      "vitrine": true
+    },
+    "prerequis": {
+      "acces_grist": "full"
+    },
+    "limites": [
+      "Chaque outil agit avec les droits de la personne : jeton du widget ouvert dans le document, ou clé API Grist du client MCP.",
+      "Un jeton de session (gc-) n'agit que sur son propre document ; avec plusieurs documents ouverts, passer token= à chaque appel.",
+      "Les outils d'écran (canvas_*, app_essai) demandent le widget ouvert sur le document : sans lui, ils répondent par une erreur.",
+      "L'apparence se règle dans Coder par la personne ; aucun outil ne la change."
+    ],
+    "consignes": [
+      "Appeler d'abord sessions_list, puis lire la ressource ou le plan que sa réponse indique (_next).",
+      "Cadrer avant de construire : poser les questions par canvas_wizard, puis faire valider le plan par la personne (carte de confirmation) avant toute écriture.",
+      "Vérifier les actions Grist par grist_validate avant grist_apply ; les champs JSON des métadonnées restent des chaînes.",
+      "Avant d'annoncer une app finie : essayer chaque saisie par app_essai, puis appeler app_check.",
+      "Une suppression demande l'accord de la personne, qui voit la ligne visée.",
+      "Un écran publié par artefact_publish ne référence jamais le serveur : il doit tourner sans lui."
+    ],
+    "exemples": [
+      "sessions_list",
+      "grist_schema",
+      "app_check"
+    ]
   }
 }

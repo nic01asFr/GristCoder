@@ -82,6 +82,7 @@ test("chargerVitrine exige le français, page par défaut", () => {
       depot: "u",
       mcp: {},
       distribution: { installScript: "u", image: "i", helmRepo: "h" },
+      hub: { url: "u", nom: "n", famille: { nom: "f", chemin: "c/" }, fiche: "p/" },
       langues: { en: { sspcloud: { etapes: [{ titre: "a", texte: "b" }] } } },
     })
   );
@@ -99,6 +100,7 @@ test("chargerVitrine refuse une charte incomplète", () => {
       depot: "u",
       mcp: {},
       distribution: { installScript: "u", image: "i", helmRepo: "h" },
+      hub: { url: "u", nom: "n", famille: { nom: "f", chemin: "c/" }, fiche: "p/" },
       langues: { fr: { sspcloud: { etapes: [{ titre: "a", texte: "b" }] } } },
     })
   );
@@ -146,6 +148,8 @@ test("la page suit le design system : thème maison servi avec elle, aucun texte
     assert.match(html, /data-pack="maison"/);
     assert.ok(html.includes(`<link rel="stylesheet" href="${prefixe}theme/maison.css">`), page);
     assert.doesNotMatch(html, /Marianne|cdn\.jsdelivr/);
+    // Règle éditoriale de la maison : pas de tiret cadratin dans les pages.
+    assert.ok(!html.slice(html.indexOf("<body")).includes("\u2014"), `${page} : tiret cadratin`);
     for (const [, v, u] of html.matchAll(/font-size:\s*([\d.]+)(px|rem)/g)) {
       assert.ok(parseFloat(v) * (u === "rem" ? 16 : 1) >= 14, `${page} : font-size:${v}${u}`);
     }
@@ -282,6 +286,44 @@ test("l'image principale est la première capture, et la galerie ne la répète 
   const premiere = chargerVitrine(VITRINE).captures[0].fichier;
   assert.equal(html.split(`src="${premiere}"`).length - 1, 1);
   assert.match(html.slice(html.indexOf('<header class="hero">'), html.indexOf("</header>")), new RegExp(premiere.replace(/\./g, "\\.")));
+});
+
+test("la page est rattachée au hub : lien visible, fil d'Ariane et appartenance au site", () => {
+  const dist = tmp("gc-dist-");
+  generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  for (const [page, hub] of [["index.html", "https://nic01asfr.github.io/"], ["en/index.html", "https://nic01asfr.github.io/en/"]]) {
+    const html = fs.readFileSync(path.join(dist, page), "utf8");
+    assert.ok(html.includes(`class="signature" href="${hub}"`), page);
+    assert.ok(html.includes(`href="${hub}projets/gristcoder/"`), page);
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\//)[1]);
+    const types = ld["@graph"].map((x) => x["@type"]);
+    assert.deepEqual(types, ["SoftwareApplication", "BreadcrumbList"]);
+    assert.equal(ld["@graph"][0].isPartOf.url, "https://nic01asfr.github.io/");
+    assert.equal(ld["@graph"][1].itemListElement[0].item, hub);
+    const desc = html.match(/<meta name="description" content="([^"]*)"/)[1];
+    assert.ok(desc.length >= 70 && desc.length <= 160, `${page} : description de ${desc.length} signes`);
+    const titre = html.match(/<title>([^<]*)<\/title>/)[1];
+    assert.ok(titre.length <= 70, `${page} : titre de ${titre.length} signes`);
+    assert.equal((html.match(/<h1[ >]/g) || []).length, 1, page);
+    assert.doesNotMatch(html, /<img(?![^>]*\balt=")[^>]*>/, `${page} : image sans alt`);
+  }
+});
+
+test("chaque outil a un verbe, un seul, et le skill comme la fiche les citent tous", async () => {
+  const { outilsAnnonces } = await import("./generate.mjs");
+  const v = chargerVitrine(VITRINE);
+  const noms = outilsAnnonces(path.join(RACINE, "gristcoder", "protocole.py")).map((o) => o.nom).sort();
+  const classes = Object.values(v.capacites.verbes).flat();
+  assert.deepEqual([...classes].sort(), noms);
+  assert.equal(new Set(classes).size, classes.length);
+  const dist = tmp("gc-dist-");
+  generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  const skill = fs.readFileSync(path.join(dist, "SKILL.md"), "utf8");
+  assert.match(skill, /^---\nname: gristcoder\ndescription: /);
+  for (const n of noms) assert.ok(skill.includes(`\`${n}\``), n);
+  const fiche = JSON.parse(fs.readFileSync(path.join(dist, "fiche-capacites.json"), "utf8"));
+  assert.equal(fiche.contrat, "fiche-capacites-0.1");
+  assert.deepEqual(Object.values(fiche.verbes).flat().sort(), noms);
 });
 
 test("le marqueur .nojekyll est posé", () => {
