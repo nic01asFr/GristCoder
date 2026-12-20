@@ -1160,7 +1160,7 @@ async function doRegister(msg) {
                   nom: (msg && msg.userName) || (data && data.name) || null};
     var dot = document.getElementById('dot');
     dot.className = 'gc-etat on'; dot.textContent = 'Connecté'; dot.title = 'Connecté';
-    document.getElementById('sbDoc').textContent = docTitle;
+    document.getElementById('sbDoc').textContent = /^[A-Za-z0-9]{16,}$/.test(docTitle || '') ? '' : docTitle;
     listenSSE();
     // Hook harness agent LLM navigateur : _token défini + SSE lancé. Idempotent
     // (garde anti-double-init côté HarnessBoot) — appelé aussi au refresh de token.
@@ -1207,6 +1207,8 @@ function listenSSE() {
     try {
       var ev = JSON.parse(e.data);
       if (ev.type === 'heartbeat') return;  // keep-alive : rien a router
+      // Le signal « qui pilote » vaut pour le compte : il ne porte un jeton que si l'appel visait une session.
+      if (ev.type === 'pilote') { if (!ev.token || ev.token === _token) { _pilote = {nom: ev.nom || 'un client MCP', ts: Date.now()}; _refletPilote(); } return; }
       if (ev.token === _token) {
         if (ev.type === 'canvas_updated' || ev.type === 'canvas_patched') {
           var _evData = ev; // capture for async closure
@@ -1308,7 +1310,6 @@ function listenSSE() {
         if (ev.type === 'wizard_close')   { if(ev.card_id) closeWizardCard(ev.card_id); else closeWizard(); }
         if (ev.type === 'context_update') _ctxToCard(ev.panel, ev.token);
         if (ev.type === 'chat_message')   appendChatMsg(ev.role||'assistant', ev.content||'');
-        if (ev.type === 'pilote' && (!ev.token || ev.token === _token)) { _pilote = {nom: ev.nom || 'un client MCP', ts: Date.now()}; _refletPilote(); }
         if (ev.type === 'attente_chat' && (!ev.token || ev.token === _token)) { _clientAttend = !!ev.attend; if (_clientAttend) _pilote = _pilote || {nom:'un client MCP', ts: Date.now()}; _refletPilote(); if (_clientAttend) ouvrirAgent(true); }
         if (ev.type === 'context_changed') {
           _currentContext = ev.context || 'qualifying';

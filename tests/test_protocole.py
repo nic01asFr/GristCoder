@@ -223,3 +223,31 @@ def test_un_client_mcp_qui_pilote_est_signale_au_widget(monkeypatch):
     assert len(pousses) == 1
     uid, ev = pousses[0]
     assert uid == "uid:1" and ev["type"] == "pilote" and ev["nom"] == "claude-ai" and ev["token"] == "gc-x"
+
+
+@pytest.mark.parametrize("mode", ["brut", "sdk"])
+def test_le_signal_de_pilote_part_du_vrai_serveur(serveur, monkeypatch, mode):
+    """De bout en bout : un appel d'outil d'un client MCP (requete brute 2026-07-28, ou client du SDK)
+    pousse l'evenement « pilote » vers les widgets du compte."""
+    from gristcoder import protocole as P
+    P._DERNIER_SIGNAL.clear()
+    pousses = []
+    vrai = g._push
+    monkeypatch.setattr(g, "_push", lambda uid, ev: (pousses.append(ev), vrai(uid, ev))[1])
+    if mode == "brut":
+        meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": {"name": "claude-ai", "version": "1"},
+                "io.modelcontextprotocol/clientCapabilities": {}}
+        h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+             "Authorization": f"Bearer {serveur['ctx'].token}", "MCP-Protocol-Version": "2026-07-28",
+             "Mcp-Method": "tools/call", "Mcp-Name": "savoir_faire", "X-App-Token": JETON_APP}
+        r = httpx.post(serveur["url"], headers=h, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                       "params": {"name": "savoir_faire", "arguments": {"besoin": "carte"}, "_meta": meta}})
+        assert r.status_code == 200, r.text[:300]
+    else:
+        async def go():
+            hc, cl = _client(serveur, "auto")
+            async with hc, cl:
+                await cl.call_tool("savoir_faire", {"besoin": "carte"})
+        _executer(go())
+    assert any(ev.get("type") == "pilote" for ev in pousses), pousses
