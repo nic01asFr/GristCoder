@@ -894,6 +894,13 @@ export function generate({ vitrinePath = VITRINE, distDir = DIST, serveurPath = 
   fs.writeFileSync(skill, rendreSkill(v, inv, outils), "utf8");
   ecrits.push(skill);
 
+  // Pour le hub : l'image principale de la vitrine, reprise en tête de sa fiche (apercu.json, même forme que le moteur commun des vitrines).
+  const apercu = path.join(distDir, "apercu.json");
+  const cap = v.captures[0];
+  fs.writeFileSync(apercu, JSON.stringify({ nom: v.langues.fr.nom, slug: "gristcoder", description: { fr: v.langues.fr.description, en: v.langues.en.description },
+    image: cap ? { src: `${ORIGINE}${v.base}${cap.fichier}`, alt: { fr: cap.fr, en: cap.en } } : null }, null, 2) + "\n", "utf8");
+  ecrits.push(apercu);
+
   const sitemap = path.join(distDir, "sitemap.xml");
   fs.writeFileSync(sitemap, rendreSitemap(v, maj), "utf8");
   ecrits.push(sitemap);
