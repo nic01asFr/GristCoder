@@ -172,3 +172,21 @@ def test_la_conversation_survit_au_redemarrage_et_au_stockage_plein():
     assert "sauvé 62 messages" in sortie
     assert "pendant le semis, gardé: 62" in sortie and "après semis: 62" in sortie
     assert "stockage presque plein: 40 dernier encore" in sortie
+
+
+def test_un_jeton_perime_du_meme_document_est_remplace(monkeypatch):
+    import asyncio
+    jeton = g._portee_session.set("gc-courant")
+    try:
+        class Ctx:
+            token = "gc-courant"; current_art_nom = None; grist_key = ""
+            def touch(self): pass
+        monkeypatch.setattr(g.registry, "resolve", lambda uid, t: None if t == "gc-ancien" else Ctx())
+        args = {"token": "gc-ancien", "etapes": []}
+        r = asyncio.run(g.call_tool("uid:1", None, "app_essai", args))
+        assert "limite a son propre document" not in str(r)
+        args = {"token": "gc-autre-doc", "etapes": []}
+        r = asyncio.run(g.call_tool("uid:1", None, "app_essai", args))
+        assert "limite a son propre document" in r["error"]
+    finally:
+        g._portee_session.reset(jeton)

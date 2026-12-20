@@ -6990,7 +6990,10 @@ async def call_tool(uid_key, mcp_sid, name, args):
             return {"error": "Ce jeton de widget est limite a son propre document."}
         if name not in _NO_SESSION_TOOLS:
             explicite = str(args.get("token") or "").strip()
-            if explicite and explicite != portee:
+            # Un jeton qui n'est plus celui d'aucune session ouverte (page rechargee, conversation reprise) :
+            # c'est le meme document, on prend le jeton courant. Seul un jeton d'un AUTRE document ouvert
+            # est refuse.
+            if explicite and explicite != portee and registry.resolve(uid_key, explicite) is not None:
                 return {"error": "Ce jeton de widget est limite a son propre document."}
             args["token"] = portee
 
@@ -8045,6 +8048,8 @@ async def call_tool(uid_key, mcp_sid, name, args):
         if not _has_live_widget(uid_key, ctx.token):
             return {"error": "Aucun widget ouvert sur ce document : app_essai joue les gestes dans le widget. "
                              "Ouvrir la page Coder puis recommencer."}
+        if not (args.get("ecran") or ctx.current_art_nom):
+            return {"error": "Aucun ecran affiche : preciser ecran='<nom de l'artefact>' (voir artefact_list)."}
         ligne = None
         if args.get("ligne") is not None:
             l = args.get("ligne")

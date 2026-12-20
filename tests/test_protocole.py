@@ -79,7 +79,10 @@ def test_outils_et_resultats(serveur, mode, version):
             assert outils["savoir_faire"].annotations.read_only_hint is True
             r = await c.call_tool("savoir_faire", {"besoin": "afficher une carte avec filtres"})
             assert not r.is_error and r.structured_content["unites"]
+            # Jeton de widget : un jeton qui n'est plus celui d'aucune session designe le meme document.
             r = await c.call_tool("canvas_read", {"token": "gc-inexistant"})
+            assert "limite a son propre document" not in r.content[0].text
+            r = await c.call_tool("grist_apply", {"actions": "pas une liste"})
             assert r.is_error
     _executer(f())
 

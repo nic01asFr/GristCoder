@@ -2488,6 +2488,7 @@ function autoSave() {
 async function jouerEssai(ev) {
   var resultat;
   try {
+    if (!ev.ecran && !_currentArt) throw new Error('aucun écran affiché : préciser ecran');
     if (ev.ecran && (!_currentArt || _currentArt.Nom !== ev.ecran)) {
       var a = _artefactsMap[ev.ecran];
       if (!a) throw new Error('écran introuvable : ' + ev.ecran);
