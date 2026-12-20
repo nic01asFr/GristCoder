@@ -657,11 +657,17 @@
   }
   // Seme le contexte frais (consignes, schema actuel, ressources) ; les tours precedents restent a la suite.
   function _semer(anciens) {
-    if (_mem && typeof _mem.reset === 'function') { try { _mem.reset(); } catch (_) {} }
+    var garder = (anciens || []).length > 0;
+    if (_mem && typeof _mem.reset === 'function') { try { _mem.reset({ garder: garder }); } catch (_) {} }
+    // Rien n'est sauve tant que la conversation n'est pas reconstituee : une sauvegarde au milieu
+    // remplacait la conversation gardee par les seules consignes.
+    if (garder && _mem && typeof _mem.suspendre === 'function') _mem.suspendre(true);
     _memSetSystem(SYSTEM_PROMPT);
+    function reprendre() { if (garder && _mem && typeof _mem.suspendre === 'function') _mem.suspendre(false); }
     return Promise.all([_seedContext(), _seedDocsResources()]).then(function () {
       (anciens || []).forEach(function (m) { _memAdd(m); });
-    });
+      reprendre();
+    }, function (e) { (anciens || []).forEach(function (m) { _memAdd(m); }); reprendre(); throw e; });
   }
   // Reaffiche dans le fil ce qui a ete dit (messages et resumes), quand le fil est vide (page rechargee).
   function _rejouer(anciens) {

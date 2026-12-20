@@ -164,3 +164,11 @@ def test_la_lecture_garde_ses_parametres_avec_le_jeton(monkeypatch):
     monkeypatch.setattr(g, "_leve_si_erreur", lambda r: None)
     asyncio.run(g.grist_get(object(), "tables/T/records", params={"filter": '{"id":[2]}'}))
     assert vus["params"] == {"auth": "t", "filter": '{"id":[2]}'}
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node requis")
+def test_la_conversation_survit_au_redemarrage_et_au_stockage_plein():
+    sortie = subprocess.run(["node", "tests/js/memoire_sauvegarde.js"], capture_output=True, text=True, check=True).stdout
+    assert "sauvé 62 messages" in sortie
+    assert "pendant le semis, gardé: 62" in sortie and "après semis: 62" in sortie
+    assert "stockage presque plein: 40 dernier encore" in sortie

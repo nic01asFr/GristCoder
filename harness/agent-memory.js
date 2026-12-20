@@ -88,12 +88,31 @@
           c.content = m.content.slice(0, LS_MAX_OUTIL) + ' …[ecourte a la sauvegarde]';
           return c;
         }
+        // Les arguments d'un appel peuvent porter un ecran entier (canvas_write) : un seul tour suffisait a
+        // depasser la limite, et plus rien n'etait sauve. L'agent relit l'ecran s'il en a besoin.
+        if (m.role === 'assistant' && Array.isArray(m.toolCalls) && safeStringify(m.toolCalls).length > LS_MAX_OUTIL) {
+          var a = {}; for (var j in m) if (Object.prototype.hasOwnProperty.call(m, j)) a[j] = m[j];
+          a.toolCalls = m.toolCalls.map(function (tc) {
+            var args = tc && tc.args, court = {};
+            if (args && typeof args === 'object') {
+              for (var n in args) if (Object.prototype.hasOwnProperty.call(args, n)) {
+                var v = args[n], t = typeof v === 'string' ? v : safeStringify(v);
+                court[n] = t.length > LS_MAX_OUTIL ? (typeof v === 'string' ? v.slice(0, 300) + ' …[ecourte a la sauvegarde]' : '[ecourte a la sauvegarde]') : v;
+              }
+            } else court = args;
+            var o = {}; for (var q in tc) if (Object.prototype.hasOwnProperty.call(tc, q)) o[q] = tc[q];
+            o.args = court; return o;
+          });
+          return a;
+        }
         return m;
       });
     }
 
+    var suspendu = false;
+    function suspendre(oui) { suspendu = !!oui; if (!suspendu) persist(); return store; }
     function persist() {
-      if (!hasLocalStorage()) return;
+      if (suspendu || !hasLocalStorage()) return;
       try {
         var payload = { v: 2, docKey: key, messages: pourStockage(state.messages), plan: state.plan };
         var s = safeStringify(payload);
@@ -101,9 +120,14 @@
           s = safeStringify(trimForStorage(payload));
           if (s.length > LS_MAX_CHARS) return;
         }
-        global.localStorage.setItem(lsKey, s);
+        try { global.localStorage.setItem(lsKey, s); }
+        catch (e1) {
+          // Stockage plein (autres documents) : on garde au moins la fin de la conversation.
+          var moitie = { v: 2, docKey: key, messages: pourStockage(state.messages).slice(-40), plan: state.plan };
+          global.localStorage.setItem(lsKey, safeStringify(moitie));
+        }
       } catch (e) {
-        // quota depasse ou storage indispo -> ignorer silencieusement
+        // storage indispo -> ignorer
       }
     }
 
@@ -185,10 +209,14 @@
       return state.docSnapshot;
     }
 
-    function reset() {
+    // reset({garder:true}) : on repart d'un etat vide en memoire SANS effacer la copie sauvegardee. Le
+    // demarrage s'en sert pour resemer consignes et schema : effacer la copie ici la perdait des qu'une
+    // sauvegarde suivante echouait, et le rechargement suivant ne retrouvait plus rien.
+    function reset(opts) {
       state.messages = [];
       state.plan = null;
       state.docSnapshot = null;
+      if (opts && opts.garder) return store;
       if (hasLocalStorage()) {
         try { global.localStorage.removeItem(lsKey); } catch (e) { /* ignore */ }
       }
@@ -286,6 +314,7 @@
       setDoc: setDoc,
       getDoc: getDoc,
       reset: reset,
+      suspendre: suspendre,
       setThreshold: setThreshold,
       estimateTokens: estimateTokens,
       compactIfNeeded: compactIfNeeded
