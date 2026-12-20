@@ -1593,6 +1593,12 @@ def _controle_code(nom: str, code: str, lie: bool) -> tuple:
         err.append(f"{nom} : dates converties en jours (86400000) — une colonne Date Grist est en secondes : grist.util.dateTexte / dateISO / aujourdhui")
     if lie and not _re.search(r"onRecord|__APP_STATE__\.record|on\(\s*['\"]record", code):
         err.append(f"{nom} : la page lie cet écran à une sélection, mais il ne lit jamais la ligne choisie (grist.onRecord) — il montre toujours la même")
+    # Fond de fenêtre qui se ferme au clic et contient le formulaire, sans vérifier où l'on a cliqué :
+    # tout clic dans le formulaire (une liste, une date, le bouton Créer) remonte au fond et ferme la
+    # fenêtre avant l'envoi. Observé en vrai : la création était impossible, annoncée « vérifiée ».
+    fond = _re.search(r"<(div|section)[^>]*(data-close|class=\"[^\"]*(overlay|voile|backdrop|fond)[^\"]*\")[^>]*>\s*(<[^>]+>\s*)?<form", code, _re.I)
+    if fond and not _re.search(r"(e|ev|evt|event)\.target\s*[!=]==?|currentTarget|stopPropagation|closest\(", code):
+        err.append(f"{nom} : la fenêtre de saisie se ferme à tout clic dans son formulaire (le fond qui la ferme contient le formulaire) — fermer seulement si event.target est le fond lui-même")
     if _re.search(r"\b(confirm|alert|prompt)\s*\(", code):
         avert.append(f"{nom} : boîte du navigateur (confirm/alert) — préférer une confirmation dans l'écran")
     labels_sans_for = len(_re.findall(r"<label(?![^>]*\bfor=)[^>]*>(?:(?!</label>).)*</label>\s*<(?:input|select|textarea)(?![^>]*aria-label)",

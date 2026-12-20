@@ -99,3 +99,14 @@ def test_une_ecriture_redirigee_reste_une_ecriture():
     r = asyncio.run(essai())
     assert r.status_code == 200
     assert vus[-1][0] == "POST" and vus[-1][2] == b'{"sql":"SELECT 1"}'
+
+
+def test_la_fenetre_qui_se_ferme_a_tout_clic_est_signalee():
+    mauvais = """<script>function m(){return `<div class="iv-overlay" data-close>
+      <form class="iv-modal" id="iv-form"><input name="Titre"></form></div>`;}
+      el.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{modal=null;render();}));</script>"""
+    err, _ = g._controle_code("Ecran", mauvais, lie=False)
+    assert any("se ferme à tout clic" in e for e in err)
+    bon = mauvais.replace("()=>{modal=null", "(e)=>{if(e.target!==b)return;modal=null")
+    err, _ = g._controle_code("Ecran", bon, lie=False)
+    assert not any("se ferme à tout clic" in e for e in err)
