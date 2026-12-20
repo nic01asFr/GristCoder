@@ -649,6 +649,8 @@ CYCLE GUIDE — 4 PHASES
       --kit-texte, --kit-texte-2, --kit-bord, --kit-accent, --kit-action, --kit-action-texte, --kit-ok, --kit-attention,
       --kit-alerte, --kit-info et leurs -fond ; --rayon-*, --ff-texte, --ff-titre ; clair et sombre). Ecrire
       var(--kit-...) au lieu de couleurs en dur ; texte >= 14px, cibles >= 44px, jamais la couleur seule.
+      PAS D EMOJI, ni dans les ecrans ni dans les cartes du wizard : icones SVG au trait (stroke=currentColor),
+      ou un mot. Dans canvas_wizard, icon = un nom (taches, carte, formulaire, tableau, liste, ...).
     STYLE DSFR, seulement si la personne ou le document le demande (site de l Etat) : ajouter dans le <head> :
       <link href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/dsfr.min.css" rel="stylesheet">
       <link href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/utility/utility.min.css" rel="stylesheet">
@@ -1931,7 +1933,7 @@ async def _provision_workspaces(c, base, phdr, org_hint=""):
 async def _provision_coder_widget(base, doc_id, key, widget_url):
     """Prepare un document neuf pour Grist Coder. Etat vise, et rien d'autre :
 
-        table Artefacts  +  une page "🟢Coder" en section custom sur cette table
+        table Artefacts  +  une page "Coder" en section custom sur cette table
 
     La Table1 du document vierge est supprimee. La table est creee par REST, qui
     n'engendre PAS de page (primaryViewId = 0) — contrairement a l'action AddTable
@@ -1949,7 +1951,7 @@ async def _provision_coder_widget(base, doc_id, key, widget_url):
         table_ref, vues_auto = None, []
         if "Artefacts" not in existantes:
             # AddTable plutot que POST /tables : la creation d'une table engendre
-            # TOUJOURS une page (celle qu'on voyait en gris a cote de "🟢Coder"), et
+            # TOUJOURS une page (celle qu'on voyait en gris a cote de "Coder"), et
             # seul retValues nous en donne l'id de facon deterministe — on la
             # supprime en fin de provisioning.
             cols = [dict({"id": col["id"]}, **(col.get("fields") or {}))
@@ -1997,14 +1999,14 @@ async def _provision_coder_widget(base, doc_id, key, widget_url):
         opts = json.dumps({"customView": custom_view})
         actions = [["UpdateRecord", "_grist_Views_section", section_ref,
                     {"parentKey": "custom", "options": opts}]]
-        # 4. Nomme la page hote "🟢Coder" si on a le viewRef.
+        # 4. Nomme la page hote "Coder" si on a le viewRef.
         if view_ref:
-            actions.append(["UpdateRecord", "_grist_Views", view_ref, {"name": "\U0001F7E2Coder"}])
+            actions.append(["UpdateRecord", "_grist_Views", view_ref, {"name": "Coder"}])
         ru = await c.post(f"{base}/api/docs/{doc_id}/apply", headers=phdr,
                           content=json.dumps(actions))
         ru.raise_for_status()
         # 5. Menage. Best effort — un echec ici ne compromet pas un document deja
-        #    utilisable. On ne laisse que la page "🟢Coder" :
+        #    utilisable. On ne laisse que la page "Coder" :
         #      - la page grise creee avec la table Artefacts (RemoveView, verifie)
         #      - la Table1 du document vierge, et sa page avec elle
         menage = [["RemoveView", v] for v in vues_auto if v != view_ref]
@@ -2558,7 +2560,7 @@ TOOLS = [
                              "description": (
                                  "Definition de l etape. Champs communs : id (str, unique), "
                                  "type (choice|form|confirm|progress|info|input), title (str), subtitle (str, opt). "
-                                 "choice: choices=[{id,icon?,label,desc?}], multi=false. "
+                                 "choice: choices=[{id,icon?,label,desc?}], multi=false ; icon = un NOM parmi taches|carte|formulaire|tableau|liste|calendrier|personnes|stock|document|reglages|projet|libre (jamais d emoji). "
                                  "form: fields=[{colId,label,widget,required?,options?,min?,max?,placeholder?,description?,default?,condition?}] (sous-ensemble FormDef ; id/type/hint acceptes). widget : text|textarea|number|integer|checkbox|date|select|radio|multiselect|email|url. condition : {field,operator,value} ou {op:and|or|not,rules}, operateurs ==,!=,>,>=,<,<=,contains,in,notIn,truthy,empty,notEmpty — le champ s affiche si elle est vraie. Carte non conforme -> refusee avec ses fautes. Reponse typee (nombre, booleen, liste) ; champ requis controle. "
                                  "confirm: content (markdown), actions=[{id,label,style?}]. "
                                  "progress: steps=[{id,label,status (done|active|pending|error)}]. "
@@ -3628,12 +3630,12 @@ const cid = app.state.currentClientId;
 MANIFESTE APP - TYPE: app (JSON)
 {
   "name": "MonApp",
-  "icon": "🏢",
+  "icon": "projet",
   "tables": ["Clients", "Contrats", "Prestataires"],
   "routes": [
-    {"path": "/",         "label": "Dashboard",  "icon": "📊", "artefact": "Dashboard"},
-    {"path": "/clients",  "label": "Clients",    "icon": "👥", "artefact": "ListeClients"},
-    {"path": "/contrats", "label": "Contrats",   "icon": "📄", "artefact": "Contrats"}
+    {"path": "/",         "label": "Dashboard",  "icon": "tableau", "artefact": "Dashboard"},
+    {"path": "/clients",  "label": "Clients",    "icon": "personnes", "artefact": "ListeClients"},
+    {"path": "/contrats", "label": "Contrats",   "icon": "document", "artefact": "Contrats"}
   ]
 }
 
@@ -4251,10 +4253,10 @@ Reponse: {"step_id":"collect-need","type":"input","values":{"text":"..."}}
 2. choice — selection parmi des options (cartes cliquables)
 canvas_wizard({"id":"confirm-category","type":"choice","title":"Type d app","subtitle":"Confirme la categorie",
   "choices":[
-    {"id":"crm",    "icon":"👥","label":"CRM",    "desc":"Clients, contacts, contrats"},
-    {"id":"stock",  "icon":"📦","label":"Stock",  "desc":"Inventaire et mouvements"},
-    {"id":"projet", "icon":"📋","label":"Projet", "desc":"Tasks, milestones, equipe"},
-    {"id":"custom", "icon":"⚙️","label":"Custom", "desc":"Architecture libre"}
+    {"id":"crm",    "icon":"personnes","label":"CRM",    "desc":"Clients, contacts, contrats"},
+    {"id":"stock",  "icon":"stock","label":"Stock",  "desc":"Inventaire et mouvements"},
+    {"id":"projet", "icon":"projet","label":"Projet", "desc":"Tasks, milestones, equipe"},
+    {"id":"custom", "icon":"libre","label":"Custom", "desc":"Architecture libre"}
   ]
 })
 # multi=false (defaut) : clic = reponse immediate
@@ -4277,7 +4279,7 @@ Reponse: {"step_id":"project-details","type":"form","values":{...}}
 canvas_wizard({"id":"validate-plan","type":"confirm","title":"Architecture proposee",
   "content":"## Tables\\n- Clients\\n- Contrats (Ref:Clients)\\n\\n## Artefacts\\n- Dashboard (react)\\n- Fiche Client (html)",
   "actions":[
-    {"id":"ok",     "label":"Valider ✓", "style":"primary"},
+    {"id":"ok",     "label":"Valider", "style":"primary"},
     {"id":"modify", "label":"Modifier",  "style":"secondary"}
   ]
 })
@@ -4658,13 +4660,13 @@ DERIVE AUTOMATIQUE TABLES -> ARTEFACTS
   Si champs Valeur/Montant -> charts dans dashboard (Chart.js inclus via CDN)
 
 CRITERES DE COMPLETUDE (verifier en phase 4)
-  ✓ Toutes les tables avec types corrects et relations Ref:Table
-  ✓ Donnees d exemple realistes (BulkAddRecord, min 3-5 lignes par table principale)
-  ✓ Dashboard : vue globale avec au moins 2 KPIs ou 1 chart
-  ✓ Fiche detail : vue unitaire reactive a la selection (grist.onRecord)
-  ✓ Pages Grist : nommees, liees (grille + widget custom linked par FK)
-  ✓ Navigation inter-pages si app > 2 pages (artefact nav ou grist pages natives)
-  ✓ plan_update(status="done") + canvas_wizard_close() en fin de session
+  - Toutes les tables avec types corrects et relations Ref:Table
+  - Donnees d exemple realistes (BulkAddRecord, min 3-5 lignes par table principale)
+  - Dashboard : vue globale avec au moins 2 KPIs ou 1 chart
+  - Fiche detail : vue unitaire reactive a la selection (grist.onRecord)
+  - Pages Grist : nommees, liees (grille + widget custom linked par FK)
+  - Navigation inter-pages si app > 2 pages (artefact nav ou grist pages natives)
+  - plan_update(status="done") + canvas_wizard_close() en fin de session
 """.strip()
 
 # ── STATIC RESOURCES ──────────────────────────────────────────────────────────
@@ -5051,7 +5053,7 @@ EXAMPLES: dict[str, dict] = {
                     {"id": "StockActuel", "type": "Numeric"}, {"id": "StockMin", "type": "Numeric"},
                     {"id": "Fournisseur", "type": "Text"},
                     {"id": "Alerte", "type": "Text",
-                     "formula": "'⚠️ RUPTURE' if $StockActuel <= $StockMin else ''", "isFormula": True}
+                     "formula": "'RUPTURE' if $StockActuel <= $StockMin else ''", "isFormula": True}
                 ]],
                 ["BulkAddOrReplaceRecord", "Produits", [None]*6, {
                     "Reference": ["EL-001", "EL-002", "MB-001", "CS-001", "CS-002", "OT-001"],

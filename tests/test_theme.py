@@ -11,7 +11,8 @@ from fastapi.testclient import TestClient
 
 import grist_coder as g
 
-WIDGET = Path(g.__file__).with_name("widget.html").read_text(encoding="utf-8")
+RACINE = Path(g.__file__).resolve().parent
+WIDGET = (RACINE / "widget.html").read_text(encoding="utf-8")
 CONTRAT = ["fond", "surface", "surface-2", "texte", "texte-2", "bord", "bord-champ", "accent", "accent-texte",
            "accent-fond", "action", "action-texte", "action-survol", "action-actif", "focus", "ok", "ok-fond",
            "attention", "attention-fond", "attention-filet", "alerte", "alerte-fond", "info", "info-fond", "papier",
@@ -63,3 +64,15 @@ def test_le_plancher_des_artefacts_pose_le_contrat_sans_adresse_du_pod():
         valeur = re.search(mode + r" = '([^']*)'", plancher).group(1)
         assert sorted(re.findall(r"--kit-([a-z0-9-]+):", valeur)) == sorted(CONTRAT), mode
     assert "/theme/" not in plancher and "/harness/" not in plancher
+
+
+def test_pas_d_emoji_dans_le_widget_ni_dans_le_savoir():
+    """Le design system n'emploie pas d'emoji : ni dans l'interface du widget, ni dans les exemples
+    que le serveur donne à l'agent (il les recopierait dans les apps)."""
+    import re
+    emoji = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]")
+    fichiers = [RACINE / "widget.html", RACINE / "grist_coder.py", *sorted((RACINE / "harness").glob("*.js")),
+                *sorted((RACINE / "knowledge").glob("*.md"))]
+    trouves = [f"{f.name}:{i}" for f in fichiers
+               for i, l in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if emoji.search(l)]
+    assert not trouves, trouves

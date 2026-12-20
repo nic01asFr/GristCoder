@@ -84,3 +84,9 @@ Il pose aussi les **variables du design system**, en clair et en sombre : `--kit
 Trois planchers à tenir : texte de 14 px au moins, cibles de 44 px au moins, et jamais la
 couleur seule pour dire un état (un mot ou une icône l'accompagne). Le DSFR reste possible
 pour un site de l'État, s'il est demandé (voir `docs/artefacts`).
+
+Pas d'emoji, ni dans les écrans ni dans les cartes du wizard : des icônes SVG au trait
+(`stroke="currentColor"`, elles prennent la couleur du texte et du thème) ou un mot. Dans une
+carte de choix, `icon` est un nom : `taches`, `carte`, `formulaire`, `tableau`, `liste`,
+`calendrier`, `personnes`, `stock`, `document`, `reglages`, `projet`, `libre` ; tout autre
+texte n'est pas affiché.

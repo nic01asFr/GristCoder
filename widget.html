@@ -240,7 +240,7 @@ body{container-type:inline-size;container-name:gc}
   transition:border-color .15s,box-shadow .15s,background .15s,transform .15s}
 .wz-choice:hover{border-color:var(--accent);box-shadow:0 2px 12px color-mix(in srgb,var(--accent) 10%,transparent);transform:translateY(-1px)}
 .wz-choice.selected{border-color:var(--accent);background:var(--gc-accent-fond);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
-.wz-choice-icon{font-size:1.7em;line-height:1;margin-bottom:3px}
+.wz-choice-icon{line-height:0;margin-bottom:4px;color:var(--accent)}
 .wz-choice-label{font-size:14px;font-weight:600;color:var(--text)}
 .wz-choice-desc{font-size:14px;color:var(--text2);line-height:1.4}
 /* form */
@@ -290,7 +290,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
   box-shadow:0 1px 4px color-mix(in srgb,var(--accent) 8%,transparent)}
 .wz-progress-step.error{color:var(--error);background:color-mix(in srgb,var(--error) 6%,transparent)}
 .wz-progress-step.pending{color:var(--text2);opacity:.65}
-.wz-step-icon{width:20px;flex-shrink:0;text-align:center;font-weight:700;font-size:14px}
+.wz-step-icon{width:20px;flex-shrink:0;display:grid;place-items:center;font-weight:700;font-size:14px}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
 .wz-progress-step.active .wz-step-icon{animation:blink 1.4s ease-in-out infinite}
 /* info */
@@ -949,8 +949,8 @@ function _setSyncStatus(state) {
   var styles = {
     syncing: {text:'● syncing…', color:'var(--warn)'},
     saving:  {text:'saving…',    color:'var(--text2)'},
-    saved:   {text:'saved ✓',    color:'var(--success)'},
-    patched: {text:'patched ✓',  color:'var(--success)'},
+    saved:   {text:'enregistré', color:'var(--success)'},
+    patched: {text:'modifié',    color:'var(--success)'},
     error:   {text:'err',        color:'var(--error)'},
     '':      {text:'',           color:''},
   };
@@ -1386,10 +1386,10 @@ async function initArtefactsTable() {
     {id:'Output',       type:'Text'},
     {id:'UpdatedAt',    type:'DateTime:Europe/Paris'},
   ]]]);
-  showToast('Table Artefacts créée ✓', 'success');
+  showToast('Table Artefacts créée', 'success');
 }
 
-// Renomme la page hote du widget Coder en "🟢Coder" (best-effort, guarde).
+// Renomme la page hote du widget en "Coder" (best-effort, guarde).
 // Ne touche QUE si la page porte encore le nom par defaut Grist ("New page" /
 // "Nouvelle page"), jamais un nom choisi par l'utilisateur. Idempotent.
 async function renameCoderPage() {
@@ -1413,8 +1413,8 @@ async function renameCoderPage() {
       if (vids[j] === targetView) { curName = (views.name || [])[j] || ''; break; }
     }
     if (curName && !/^new page$|^nouvelle page/i.test(curName)) return; // deja nomme
-    if (curName === '🟢Coder') return;
-    await grist.docApi.applyUserActions([['UpdateRecord', '_grist_Views', targetView, { name: '🟢Coder' }]]);
+    if (curName === 'Coder') return;
+    await grist.docApi.applyUserActions([['UpdateRecord', '_grist_Views', targetView, { name: 'Coder' }]]);
   } catch (e) { /* best-effort silencieux */ }
 }
 
@@ -1460,19 +1460,21 @@ async function loadArtefacts() {
     renderEmpty();
   }
   _artefactsLoaded = true; // onRecord auto-select actif seulement après init
-  if (!_DISPLAY_MODE) { renameCoderPage(); } // "🟢Coder" best-effort, non bloquant
+  if (!_DISPLAY_MODE) { renameCoderPage(); } // "Coder" best-effort, non bloquant
 }
 
-var TYPE_ICONS = {html:'🌐',react:'⚛',grist:'🧮',app:'📦',markdown:'📄',mermaid:'🔀',python:'🐍',sql:'⚡',svg:'📐'};
-function typeIcon(t){ return TYPE_ICONS[t]||'📄'; }
+// Le type d'un artefact, dit par un mot (pas d'emoji : le design system n'en emploie pas).
+var TYPE_NOMS = {html:'page',react:'React',grist:'Grist',app:'app',markdown:'texte',mermaid:'schéma',python:'Python',sql:'SQL',svg:'image'};
+function typeNom(t){ return TYPE_NOMS[t]||t||'page'; }
+function typeIcon(t){ return ''; }
 
 function renderArtSelect() {
   var sel = document.getElementById('artSelect');
   var cur = sel.value;
   sel.innerHTML = '<option value="">— aucun —</option>' +
-    '<option value="__new__">➕ Nouvel artefact…</option>' +
+    '<option value="__new__">Nouvel artefact…</option>' +
     _artefacts.map(function(a) {
-      return '<option value="'+a.Nom+'">'+typeIcon(a.Type)+' '+a.Nom+'</option>';
+      return '<option value="'+_wzEsc(a.Nom)+'">'+_wzEsc(a.Nom)+' · '+typeNom(a.Type)+'</option>';
     }).join('');
   if (cur) sel.value = cur;
 }
@@ -1554,8 +1556,7 @@ function renderEmpty() {
   var n = _artefacts.length;
   var tiles = _artefacts.slice(0,8).map(function(a) {
     return '<button class="tile" onclick="window.parent.postMessage({type:\'art-select\',nom:\''+_wzJs(a.Nom)+'\'},\'*\')">'+
-      '<span style="font-size:1em" aria-hidden="true">'+typeIcon(a.Type)+'</span>'+
-      '<span>'+_wzEsc(a.Nom)+'</span></button>';
+      '<span>'+_wzEsc(a.Nom)+'</span><span class="tile-type">'+typeNom(a.Type)+'</span></button>';
   }).join('');
   var body = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
     '<style>' + _kitVarsCss() + '*{box-sizing:border-box;margin:0;padding:0}' +
@@ -1569,6 +1570,7 @@ function renderEmpty() {
     '.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:440px}' +
     '.tile{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:var(--rayon-moyen,3px);' +
     'border:1.5px solid var(--kit-bord-champ);background:var(--kit-surface);color:var(--kit-texte);font:inherit;font-size:14px;cursor:pointer}' +
+    '.tile-type{font-size:14px;color:var(--kit-texte-2)}' +
     '.tile--action{background:var(--kit-action);color:var(--kit-action-texte);border-color:var(--kit-action);font-weight:700}' +
     '.tile:hover{border-color:var(--kit-accent)}.tile:focus-visible{outline:2px solid var(--kit-focus);outline-offset:2px}' +
     '</style></head><body>' +
@@ -1586,7 +1588,7 @@ function renderEmpty() {
           designing:  'Conception en cours…',
           building:   'Construction en cours — suis l\'avancement dans le panneau',
           verifying:  'Vérification finale en cours…',
-          done:       'Application livrée ✓'
+          done:       'Application livrée'
         }[_currentContext] || 'Aucun artefact — demande à l\'agent d\'en créer un')+'</div>' +
         '<button class="tile tile--action" onclick="window.parent.postMessage({type:\'ouvrir-agent\'},\'*\')">Parler à l\'agent</button>'
     ) +
@@ -1734,7 +1736,7 @@ function renderArt(art) {
       'var d=e.data.data,btn=document.getElementById("runBtn"),dot=document.getElementById("dot"),st=document.getElementById("st");' +
       'btn.disabled=false;btn.textContent="▶ Exécuter";' +
       'dot.className="dot "+(d.returncode===0?"ok":"err");' +
-      'st.textContent=(d.returncode===0?"✓ ":"✗ ")+d.elapsed+"s · exit "+d.returncode;' +
+      'st.textContent=(d.returncode===0?"réussi · ":"échec · ")+d.elapsed+" s · code "+d.returncode;' +
       'var out=document.getElementById("out"),h="<span class=\'om\'>$ python artefact</span>";' +
       'if(d.stdout)d.stdout.split("\\n").forEach(function(l){' +
       'var esc=l.replace(/&/g,"&amp;").replace(/</g,"&lt;");' +
@@ -2245,8 +2247,8 @@ function _wzBuildCard(id, step) {
   // laissait l'agent attendre 300 s des qu'on ne voulait pas y repondre ; la
   // fermer envoie desormais une annulation, que l'agent recoit et peut traiter.
   var fermeture = blocking
-    ? '<button class="wz-hd-x" onclick="wzCancel(\''+jid+'\')" title="Annuler">✕</button>'
-    : '<button class="wz-hd-x" onclick="closeWizardCard(\''+jid+'\')" title="Fermer">✕</button>';
+    ? '<button class="wz-hd-x" onclick="wzCancel(\''+jid+'\')" title="Annuler" aria-label="Annuler"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'
+    : '<button class="wz-hd-x" onclick="closeWizardCard(\''+jid+'\')" title="Fermer" aria-label="Fermer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
   var hd  = '<div class="wz-hd"><div class="wz-hd-l">'
     + '<div class="wz-title" id="wzt-'+esc+'">'+_wzEsc(step.title||'')+'</div>'
     + (step.subtitle?'<div class="wz-subtitle">'+_wzEsc(step.subtitle)+'</div>':'')
@@ -2344,7 +2346,7 @@ function _wzRenderBody(step, cid) {
 }
 
 function _wzPlan(step, cid) {
-  var ICONS = {success:'✓ ',info:'ℹ ',warn:'⚠ ',code:'',default:''};
+  var ICONS = {success:'',info:'',warn:'',code:'',default:''};
   var h = '';
   if (typeof step.progress === 'number')
     h += '<div class="ctx-progress"><div class="ctx-progress-fill" style="width:'
@@ -2378,6 +2380,26 @@ function wzPlanInput(cid) {
   if (ta && ta.value.trim()) wzPost(cid,'input',{text:ta.value.trim()});
 }
 
+// Icônes des choix : un NOM parmi un petit jeu, dessiné au trait. Un emoji (ou tout autre texte) n'est pas affiché :
+// le design system n'emploie pas d'emoji, et un nom connu ne laisse passer aucun balisage venu du modèle.
+var _WZ_ICONES = {
+  taches:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  carte:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  formulaire:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  tableau:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  liste:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  calendrier:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  personnes:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2-1.5-4-4-4.6"/>',
+  stock:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
+  document:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/>',
+  reglages:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  projet:'<path d="M3 7h18v13H3z"/><path d="M8 7V4h8v3"/>',
+  libre:'<path d="M12 5v14M5 12h14"/>'
+};
+function _wzIcone(nom) {
+  var d = _WZ_ICONES[String(nom || '').toLowerCase()];
+  return d ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>' : '';
+}
 function _wzChoice(step, cid) {
   var multi = !!step.multi;
   var html = '<div class="wz-choices">';
@@ -2387,7 +2409,8 @@ function _wzChoice(step, cid) {
     // Echappe : le contenu d'etape vient du LLM, et le widget porte le token de
     // session et l'accessToken Grist. Une icone laissee brute permettait d'executer
     // du script dans cette origine. Un emoji passe l'echappement sans dommage.
-    if (c.icon) html += '<span class="wz-choice-icon">'+_wzEsc(c.icon)+'</span>';
+    var ico = _wzIcone(c.icon);
+    if (ico) html += '<span class="wz-choice-icon" aria-hidden="true">'+ico+'</span>';
     html += '<span class="wz-choice-label">'+_wzEsc(c.label||c.id)+'</span>';
     if (c.desc) html += '<span class="wz-choice-desc">'+_wzEsc(c.desc)+'</span>';
     html += '</button>';
@@ -2598,7 +2621,7 @@ function _wzConfirm(step, cid) {
 }
 
 function _wzProgress(step) {
-  var icons = {done:'✓', active:'→', pending:'·', error:'✗'};
+  var icons = {done:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>', active:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>', pending:'·', error:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
   var html = '';
   if (typeof step.progress === 'number')
     html += '<div class="ctx-progress"><div class="ctx-progress-fill" style="width:'
@@ -2636,7 +2659,7 @@ function _wzProgress(step) {
 }
 
 function _wzInfo(step, cid) {
-  var ICONS = {success:'✓ ',info:'ℹ ',warn:'⚠ ',code:'',default:''};
+  var ICONS = {success:'',info:'',warn:'',code:'',default:''};
   var html = '';
   if (typeof step.progress === 'number')
     html += '<div class="ctx-progress"><div class="ctx-progress-fill" style="width:'
@@ -2822,7 +2845,7 @@ async function wzDiImport(cid) {
     });
     await grist.docApi.applyUserActions([['BulkAddRecord', tbl, rows.map(function(){return null;}), fields]]);
     _wzDiSetProg(cid, 100);
-    _wzDiSetStatus(cid, '✓ '+rows.length+' lignes importées dans '+tbl, 'ok');
+    _wzDiSetStatus(cid, rows.length+' lignes importées dans '+tbl, 'ok');
     setTimeout(function(){_wzDiSetProg(cid,0,false);}, 800);
     wzPost(cid, 'import', {imported: rows.length, table: tbl});
   } catch(e) {
