@@ -58,3 +58,25 @@ def test_le_pont_convertit_selon_le_type_de_colonne():
     assert maj[0][3]["DatePrevue"] == 1799971200     # jours rattrapes
     assert "ressemble a des JOURS" in out.stderr
     assert "2027-01-15 15 janv. 2027 1799971200" in out.stdout
+
+
+def test_l_adresse_d_un_serveur_de_travail_est_ramenee_a_l_adresse_publique(monkeypatch):
+    monkeypatch.setattr(g, "_sites_grist_autorises", lambda: {"https://grist.numerique.gouv.fr"})
+    assert g._site_verifie("https://grist.numerique.gouv.fr/dw/10-42-18-181/o/docs") == "https://grist.numerique.gouv.fr/o/docs"
+    assert g._site_verifie("https://grist.numerique.gouv.fr/o/docs") == "https://grist.numerique.gouv.fr/o/docs"
+
+
+def test_un_ajout_qui_revient_en_lecture_n_est_pas_compte_comme_fait(monkeypatch):
+    import asyncio
+
+    async def faux_post(ctx, chemin, corps):     # ce que rend une écriture redirigée en lecture
+        return {"records": [{"id": i, "fields": {"Nom": "x"}} for i in (1, 2, 3, 4)]}
+    monkeypatch.setattr(g, "grist_post", faux_post)
+    with pytest.raises(RuntimeError, match="non confirmé"):
+        asyncio.run(g._ecrire_donnees("uid:1", object(), "Batiments", [{"fields": {"Nom": "a"}}], mode="add"))
+
+    async def vrai_post(ctx, chemin, corps):
+        return {"records": [{"id": 5}]}
+    monkeypatch.setattr(g, "grist_post", vrai_post)
+    r = asyncio.run(g._ecrire_donnees("uid:1", object(), "Batiments", [{"fields": {"Nom": "a"}}], mode="add"))
+    assert r["records"] == [{"id": 5}]

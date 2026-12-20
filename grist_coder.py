@@ -142,6 +142,11 @@ def _site_verifie(site_url: str) -> str:
     """Le site tel que fourni s'il est en liste blanche, sinon chaine vide. Le chemin
     d'organisation (/o/<org>) est conserve : c'est lui qui route l'API."""
     s = (site_url or "").strip().rstrip("/")
+    # Grist donne parfois au widget l'adresse d'un serveur de travail (/dw/<worker>/o/<org>) :
+    # elle ne vaut que tant que ce serveur porte le document, et rend 404 ensuite (observé :
+    # chaque écriture et chaque requête SQL échouaient après une reconnexion). L'adresse
+    # publique /o/<org> aiguille toujours vers le bon serveur : on s'en tient à elle.
+    s = _re.sub(r"/dw/[^/]+(?=/|$)", "", s)
     return s if s and _origine(s) in _sites_grist_autorises() else ""
 
 
@@ -1099,7 +1104,18 @@ async def _ecrire_donnees(uid_key, ctx, table_id, records, *, mode="upsert"):
         if mode == "upsert":
             await grist_put(ctx, f"tables/{table_id}/records", {"records": records})
         else:
-            return await grist_post(ctx, f"tables/{table_id}/records", {"records": records})
+            res = await grist_post(ctx, f"tables/{table_id}/records", {"records": records})
+            # Une écriture redirigée (défi du WAF, serveur de travail déplacé) peut revenir en
+            # lecture : la réponse liste alors les lignes EXISTANTES et l'ajout semblait fait.
+            # Observé : « created: 4, ids [1,2,3,4] » pour une ligne demandée, rien d'écrit.
+            recs = (res or {}).get("records") if isinstance(res, dict) else None
+            if not isinstance(recs, list) or len(recs) != len(records) or any(
+                    isinstance(r, dict) and "fields" in r for r in recs):
+                raise RuntimeError(
+                    f"Ajout non confirmé par Grist : {len(records)} ligne(s) envoyée(s), la réponse ne "
+                    "décrit pas de lignes créées. Rien n'est considéré comme écrit : relire la table "
+                    "(grist_sql) avant de réessayer.")
+            return res
         return {"ok": True}
     except httpx.HTTPStatusError as e:
         if e.response.status_code != 403:
