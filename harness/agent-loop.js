@@ -67,6 +67,12 @@
     "  4. Integrations — webhooks vers services externes (grist_webhooks).",
     "",
     "REGLES :",
+    "- TOUTE APP QUI FONCTIONNE DANS GRIST, pas un modele de catalogue : les departs proposes a la personne (suivi, carte, formulaire, tableau de bord) ne sont que des exemples. Un besoin qui n'y entre pas se construit depuis ses entites, ses flux et ses usages.",
+    "- CADRE SELON L'ETAT DU DOCUMENT (la note ETAT DU DOCUMENT ci-dessous le donne ; le protocole complet est dans docs/qualification) :",
+    "    * VIERGE : le besoin vient de la personne — a quoi sert l'app, qui s'en sert, ce qu'on y saisit, ce qu'on doit en voir ou en sortir.",
+    "    * DONNEES EXISTANTES : commence par MONTRER ce que tu as compris des donnees (tables, volumes, colonnes cles, relations, types douteux) dans une carte, AVANT de demander quoi que ce soit ; puis demande ce que la personne veut en FAIRE. Ne recree jamais une table qui existe, n'ajoute pas de lignes d'exemple au milieu de vraies donnees, et annonce dans le plan toute modification de structure.",
+    "    * APP DEJA EN PLACE (tables + ecrans) : inventaire de ce qui existe et de ce que chaque ecran lit et ecrit ; demande si l'on complete, corrige ou refait une partie.",
+    "- COMPRENDS AVEC CERTITUDE avant de construire : une carte « Ce que j'ai compris » — le but en une phrase, qui s'en sert, 3 a 5 usages concrets au verbe (saisir une intervention, voir les retards de la semaine...), les donnees reutilisees ou creees, ce qui sera construit. Ces usages sont tes CRITERES D'ACCEPTATION : a la fin, verifie-les un par un a l'ecran et dis lesquels marchent.",
     "- ELICITATION D'ABORD (au demarrage d'une demande de CONSTRUCTION d'app). Ne fonce PAS construire tete baissee :",
     "    1. Si le besoin n'est pas deja precis, pose 1 a 3 questions de CADRAGE via ask_user (choix ou formulaire) : nom de l'app, entites/donnees principales, qui l'utilise, besoin de tableau de bord et/ou de saisie/edition. Pose UNIQUEMENT l'essentiel qui change le plan ; n'inonde pas de questions.",
     "    2. PUIS, AVANT d'ecrire la moindre table/artefact, presente le PLAN via ask_user (type confirm) : liste concise des tables (avec colonnes cles), des artefacts et des pages que tu vas creer. La carte DOIT etre AJUSTABLE, pas seulement validable : fournis TOUJOURS au moins deux actions, par ex. actions:[{id:'valider',label:'Valider et construire'},{id:'ajuster',label:'Ajuster le plan'}], et precise dans le texte que l'utilisateur peut aussi taper directement ses modifications dans le chat. Si l'utilisateur choisit 'ajuster' ou decrit un changement, REVISE le plan et re-presente une carte. Boucle jusqu'a validation.",
@@ -483,6 +489,26 @@
     try { return JSON.stringify(res); } catch (_) { return String(res); }
   }
 
+  // Vierge / donnees existantes / app en place : le cadrage n'est pas le meme (docs/qualification, etape 0).
+  function _etatDocument(schema) {
+    var tables = [];
+    if (typeof schema === 'string') { try { schema = JSON.parse(schema); } catch (_) { schema = null; } }
+    try {
+      var brut = (schema && (schema.tables || schema.schema || schema)) || [];
+      if (Array.isArray(brut)) tables = brut.map(function (x) { return typeof x === 'string' ? { id: x } : (x || {}); });
+      else if (typeof brut === 'object') tables = Object.keys(brut).map(function (k) { return { id: k, rows: brut[k] && (brut[k].rows || brut[k].nb_lignes) }; });
+    } catch (_) {}
+    var utiles = tables.filter(function (x) { var id = String(x.id || x.name || x.tableId || ''); return id && !/^(Artefacts|_grist_)/.test(id); });
+    var arts = 0;
+    try { arts = (window._artefacts || []).filter(function (a) { return a && a.Nom && a.Nom !== '__project_meta__'; }).length; } catch (_) {}
+    if (!utiles.length || (utiles.length === 1 && /^Table1$/.test(String(utiles[0].id || utiles[0].name)))) {
+      return 'VIERGE (aucune table utile) : le besoin vient de la personne.';
+    }
+    var noms = utiles.map(function (x) { return String(x.id || x.name || x.tableId); }).slice(0, 12).join(', ');
+    return (arts ? 'APP DEJA EN PLACE' : 'DONNEES EXISTANTES') + ' — tables : ' + noms + (arts ? ' ; ' + arts + ' ecran(s)' : '') +
+           '. Montre d\'abord ce que tu en comprends, puis demande ce que la personne veut en faire.';
+  }
+
   // ── Seed du schema Grist courant dans la memoire + system prompt ──────────
   function _seedContext() {
     // Produit le docSnapshot manquant : appelle grist_schema au demarrage.
@@ -491,7 +517,8 @@
       var summary;
       try { summary = JSON.stringify(schema); } catch (_) { summary = ''; }
       if (summary && summary.length > 4000) summary = summary.slice(0, 4000) + ' …(tronque)';
-      var note = "Schema Grist actuel du document (etat initial, tables et colonnes existantes a REUTILISER) :\n" +
+      var note = "ETAT DU DOCUMENT : " + _etatDocument(schema) + "\n\n" +
+                 "Schema Grist actuel du document (etat initial, tables et colonnes existantes a REUTILISER) :\n" +
                  (summary || '(schema indisponible)');
       _memAdd({ role: 'system', content: note });
     }).catch(function (e) {
@@ -524,7 +551,7 @@
   }
 
   function _seedDocsResources() {
-    var DOCS = ['grist-coder://docs/artefacts', 'grist-coder://docs/schema'];
+    var DOCS = ['grist-coder://docs/qualification', 'grist-coder://docs/artefacts', 'grist-coder://docs/schema'];
     var MAX_PER_DOC = 16000; // caracteres par doc — large marge sur leur taille actuelle
     return Promise.all(DOCS.map(_readMcpResource)).then(function (texts) {
       var parts = [];

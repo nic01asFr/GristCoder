@@ -610,7 +610,9 @@ CYCLE GUIDE — 4 PHASES
     3. Si reference externe dans la requete (URL, standard, spec, nom de domaine metier) :
        WebFetch/WebSearch en premier -> extraire entites, relations, contraintes metier
     4. canvas_wizard(type="input", id="collect-need") -> collecter le besoin brut
-    5. docs/qualification -> identifier categorie + architecture type adaptee
+    5. docs/qualification -> cadrer selon l etat du document (vierge / donnees existantes / app en place),
+       reformuler « ce que j ai compris » avec les usages = criteres d acceptation ; toute app qui
+       fonctionne dans Grist, les architectures types ne sont que des exemples
     6. Si doc existant : plan_update(status="assessing") -> schema-diagram/{token} + context/{token}
        pour comprendre l etat reel avant de concevoir
     7. Si besoin hors categorie standard ou domaine specialise : subagent_call(role="data-architect")
@@ -4583,7 +4585,43 @@ DOCS_QUALIFICATION = """PROTOCOLE DE QUALIFICATION DES BESOINS
 ========================================
 Lire EN PHASE 1 avant canvas_wizard. Permet de deriver l architecture complete depuis le besoin brut.
 
-ETAPE 1 — CATEGORISER
+LE BUT : toute app qui FONCTIONNE dans Grist — pas un modele choisi dans un catalogue. Les categories
+et architectures plus bas sont des EXEMPLES de structures eprouvees, a reprendre quand elles collent,
+jamais une liste fermee : un besoin qui n y entre pas se construit quand meme, depuis ses entites,
+ses flux et ses usages. Une carte de choix garde TOUJOURS une issue « autre chose : je decris ».
+
+ETAPE 0 — PARTIR DE L ETAT DU DOCUMENT (avant toute question)
+  Lire grist_schema (et context/{token}) : tables, colonnes, nombre de lignes, references, pages,
+  ecrans (artefacts). Trois cas, trois cadrages :
+  A. DOCUMENT VIERGE (aucune table utile, ou seulement Table1 vide)
+     -> le besoin vient de la personne : a quoi sert l app, qui s en sert, ce qu on y saisit,
+        ce qu on doit en voir ou en sortir. Puis les questions qualifiantes ci-dessous.
+  B. DONNEES EXISTANTES (tables avec des lignes)
+     -> COMMENCER PAR MONTRER CE QU ON A COMPRIS des donnees, avant de demander quoi que ce soit :
+        tables et volumes, colonnes cles, relations (Ref), types douteux (montant ou date en Text),
+        doublons ou trous evidents. Puis demander ce que la personne veut FAIRE de ces donnees :
+        consulter, saisir, suivre un flux, analyser, publier, relier a autre chose.
+     -> REUTILISER : ne jamais recreer une table qui existe ; proposer d ajouter des colonnes ou des
+        formules plutot que de doubler ; toute modification de structure ou suppression est
+        annoncee dans le plan et validee avant d etre faite. Les donnees sont a la personne.
+  C. APP DEJA EN PLACE (tables + ecrans/pages)
+     -> inventaire de l existant (ecrans, pages, ce qu ils lisent et ecrivent) ; demander si l on
+        complete, corrige ou refait une partie ; partir de ce qui marche.
+  Dans tous les cas : un document qui contient AUTRE CHOSE que la demande n est pas une demande
+  satisfaite. Le but est fixe par la personne, pas par l etat du document.
+
+ETAPE 0 bis — COMPRENDRE AVEC CERTITUDE (avant de construire)
+  Reformuler le besoin en une carte de confirmation « Ce que j ai compris » :
+    - le but de l app en une phrase ;
+    - qui s en sert et pour faire quoi (3 a 5 usages concrets, au verbe : « saisir une intervention »,
+      « voir les retards de la semaine », « exporter le bilan du mois ») ;
+    - les donnees (tables existantes reutilisees, tables a creer) ;
+    - ce qui sera construit (ecrans, pages, formules, integrations).
+  Ces usages sont les CRITERES D ACCEPTATION : a la fin, chacun est verifie a l ecran, un par un,
+  et le resume final dit lesquels marchent. Une hypothese non confirmee est ecrite comme telle.
+  Ne pas construire tant que la personne n a pas valide (ou dit « fais au mieux »).
+
+ETAPE 1 — CATEGORISER (repere, pas obligation)
   Depuis la reponse canvas_wizard(type="input"), identifier la categorie principale :
   CRM         : client, prospect, affaire, opportunite, contact, pipeline, vente, devis
   Projets     : projet, tache, sprint, milestone, equipe, livrable, budget, planning
@@ -4660,8 +4698,10 @@ DERIVE AUTOMATIQUE TABLES -> ARTEFACTS
   Si champs Valeur/Montant -> charts dans dashboard (Chart.js inclus via CDN)
 
 CRITERES DE COMPLETUDE (verifier en phase 4)
+  - Chaque usage confirme a l etape 0 bis est faisable a l ecran, verifie un par un
   - Toutes les tables avec types corrects et relations Ref:Table
-  - Donnees d exemple realistes (BulkAddRecord, min 3-5 lignes par table principale)
+  - Donnees d exemple realistes (BulkAddRecord, min 3-5 lignes par table principale) — seulement
+    pour un document vierge : jamais melangees a des donnees existantes
   - Dashboard : vue globale avec au moins 2 KPIs ou 1 chart
   - Fiche detail : vue unitaire reactive a la selection (grist.onRecord)
   - Pages Grist : nommees, liees (grille + widget custom linked par FK)
@@ -4704,7 +4744,7 @@ STATIC_RESOURCES = [
 
     {"uri":         "grist-coder://docs/qualification",
      "name":        "Qualification Protocol",
-     "description": "LIRE EN PHASE 1. Categories de besoins, architectures types (CRM/Projets/Stock/RH/Analytics), questions qualifiantes, criteres de completude.",
+     "description": "LIRE EN PHASE 1. Cadrer selon l etat du document (vierge, donnees existantes, app en place), comprendre avec certitude (usages = criteres d acceptation), exemples d architectures (non limitatifs), criteres de completude.",
      "mimeType":    "text/plain"},
 
     {"uri":         "grist-coder://docs/services-geo",

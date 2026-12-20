@@ -441,12 +441,13 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
   <div id="statusPanel" role="log" aria-live="polite" aria-label="Conversation">
     <div id="agAccueil">
       <h3>Que veux-tu construire ?</h3>
-      <p>Décris l'app en quelques mots : à quoi elle sert, qui s'en sert, ce qu'on y saisit. L'agent prépare les tables, puis les écrans, et te pose ses questions ici.</p>
+      <p>Toute app qui fonctionne dans Grist. Dis à quoi elle sert, qui s'en sert, ce qu'on y saisit et ce qu'on doit en voir. L'agent te pose ses questions, te dit ce qu'il a compris, puis construit.</p>
       <div class="ag-departs">
         <button type="button" onclick="depart(this)">Un suivi de tâches</button>
         <button type="button" onclick="depart(this)">Une carte de lieux</button>
         <button type="button" onclick="depart(this)">Un formulaire de saisie</button>
         <button type="button" onclick="depart(this)">Un tableau de bord</button>
+        <button type="button" data-libre onclick="depart(this)">Je décris mon besoin</button>
       </div>
     </div>
     <div id="chatMsgs"></div>
@@ -1168,6 +1169,7 @@ async function doRegister(msg) {
     window._gcDocId = docId;
     if (window.HarnessBoot) HarnessBoot.init(_token);
     await loadArtefacts();
+    _accueilSelonDocument();
     // L'agent intégré pilotait ce document à la dernière visite : il reprend, avec sa conversation.
     if (window.HarnessConfig && HarnessConfig.etaitActif && HarnessConfig.etaitActif()
         && !(window.HarnessAgent && HarnessAgent.isStarted && HarnessAgent.isStarted())) {
@@ -1982,7 +1984,48 @@ function _agentActivite(force) {
 }
 function depart(btn) {
   var i = document.getElementById('chatInput'); if (!i) return;
-  i.value = btn.textContent + ' : '; i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+  i.value = btn.hasAttribute('data-libre') ? '' : btn.textContent + ' : ';
+  i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+}
+// L'accueil part de l'état du document : vierge, données existantes, ou app déjà en place. Les départs ne sont
+// que des exemples : l'agent construit toute app qui fonctionne dans Grist, et cadre selon ce qu'il trouve.
+async function _accueilSelonDocument() {
+  var acc = document.getElementById('agAccueil'); if (!acc || typeof grist === 'undefined' || !grist.docApi) return;
+  var tables = [];
+  try { tables = (await grist.docApi.listTables() || []).filter(function (x) { return x && x !== 'Artefacts'; }); } catch (e) { return; }
+  var lignes = {};
+  for (var k = 0; k < Math.min(tables.length, 8); k++) {
+    try { var d = await grist.docApi.fetchTable(tables[k]); lignes[tables[k]] = (d && d.id ? d.id.length : 0); } catch (e) {}
+  }
+  var pleines = tables.filter(function (x) { return (lignes[x] || 0) > 0; });
+  var ecrans = (_artefacts || []).filter(function (a) { return a && a.Nom && a.Nom !== '__project_meta__'; });
+  var h = acc.querySelector('h3'), p = acc.querySelector('p'), dep = acc.querySelector('.ag-departs');
+  function boutons(l) {
+    dep.innerHTML = '';
+    l.forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = x.t;
+      if (x.libre) b.setAttribute('data-libre', '');
+      b.onclick = function () { depart(b); }; dep.appendChild(b);
+    });
+  }
+  function liste(noms) {
+    return noms.slice(0, 5).map(function (x) { return x + (lignes[x] != null ? ' (' + lignes[x] + ' ligne' + (lignes[x] > 1 ? 's' : '') + ')' : ''); }).join(', ')
+      + (noms.length > 5 ? ' et ' + (noms.length - 5) + ' autres' : '');
+  }
+  if (!pleines.length && !ecrans.length) {
+    h.textContent = 'Que veux-tu construire ?';
+    p.textContent = 'Toute app qui fonctionne dans Grist. Dis à quoi elle sert, qui s\u2019en sert, ce qu\u2019on y saisit et ce qu\u2019on doit en voir. L\u2019agent te pose ses questions, te dit ce qu\u2019il a compris, puis construit.';
+    boutons([{t:'Un suivi de tâches'},{t:'Une carte de lieux'},{t:'Un formulaire de saisie'},{t:'Un tableau de bord'},{t:'Je décris mon besoin',libre:true}]);
+  } else if (!ecrans.length) {
+    h.textContent = 'Ce document a déjà des données';
+    p.textContent = liste(pleines) + '. L\u2019agent commence par te montrer ce qu\u2019il en comprend, puis te demande ce que tu veux en faire.';
+    boutons([{t:'Une app pour gérer ces données'},{t:'Un écran de saisie pour ' + pleines[0]},{t:'Un tableau de bord sur ces données'},{t:'Autre chose',libre:true}]);
+  } else {
+    h.textContent = 'Ce document a déjà une app';
+    p.textContent = (pleines.length ? liste(pleines) + ', et ' : '') + ecrans.length + ' écran' + (ecrans.length > 1 ? 's' : '')
+      + ' (' + ecrans.slice(0, 4).map(function (a) { return a.Nom; }).join(', ') + '). L\u2019agent part de ce qui existe.';
+    boutons([{t:'Améliorer un écran'},{t:'Ajouter une fonction'},{t:'Corriger quelque chose'},{t:'Autre chose',libre:true}]);
+  }
 }
 // L'agent intégré : se lance avec la configuration enregistrée (ou celle du pod) ; s'il manque quelque chose,
 // les réglages s'ouvrent avec le message.
