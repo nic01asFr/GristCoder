@@ -72,3 +72,15 @@ Un plancher visuel est injecté dans chaque artefact — police, marges, tableau
 boutons et champs corrects. Il est écrit entièrement en `:where()`, donc de spécificité
 **nulle** : la moindre règle de l'artefact l'emporte. Il évite le HTML nu, il ne
 remplace pas une identité visuelle.
+
+Il pose aussi les **variables du design system**, en clair et en sombre : `--kit-fond`,
+`--kit-surface`, `--kit-surface-2`, `--kit-texte`, `--kit-texte-2`, `--kit-bord`,
+`--kit-bord-champ`, `--kit-accent`, `--kit-accent-fond`, `--kit-action`,
+`--kit-action-texte`, `--kit-ok`, `--kit-attention`, `--kit-alerte`, `--kit-info` (et leurs
+`-fond`), `--kit-focus` ; la forme `--rayon-petit|moyen|grand` ; les polices `--ff-texte`,
+`--ff-titre`. Un artefact qui écrit `var(--kit-accent)` plutôt que `#3e5de7` prend le thème
+— et le prendra encore quand il changera, ou quand le document aura le sien.
+
+Trois planchers à tenir : texte de 14 px au moins, cibles de 44 px au moins, et jamais la
+couleur seule pour dire un état (un mot ou une icône l'accompagne). Le DSFR reste possible
+pour un site de l'État, s'il est demandé (voir `docs/artefacts`).

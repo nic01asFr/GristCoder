@@ -70,6 +70,16 @@ Or with Docker: `docker compose up -d`
 - **New resource**: add entry to `STATIC_RESOURCES[]` + handle in `_read_resource()`
 - **New HTTP helper**: add `async def grist_X(ctx, path, ...)` next to existing helpers
 
+## Appearance (design system)
+
+- **The widget follows the shared design system** (variables `--kit-*`, contract kit-theme/0.1, "maison" pack). Its
+  sheet `theme/maison.css` (colours light/dark, shape, fonts) is a copy of the reference, served by `/theme/{file}`;
+  the widget maps its own names (`--bg`, `--text`, `--accent`…) onto `--kit-*`. **No hard-coded colour** in the
+  widget's `<style>` and no text under 14px: `tests/test_theme.py` checks both.
+- **Mode follows Grist**: the plugin API sets `color-scheme` on `<html>`; the widget turns it into `data-mode`.
+- **Artefacts get the variables in clear** in the floor (`BASE_KIT_CLAIR`, `BASE_KIT_SOMBRE`), never a pod address.
+  The agent is told to write `var(--kit-…)`; DSFR only when asked for (State sites).
+
 ## Auth model
 
 Identity is based on `uid:{grist_user_id}` — stable numeric ID shared between widget and Claude Desktop sessions.

@@ -645,7 +645,11 @@ CYCLE GUIDE — 4 PHASES
                       (jours restants, totaux, statuts calcules, slugs...) jamais saisie manuelle
       grist_apply([AddTable, ...]) + grist_apply([BulkAddRecord, ...]) (min 3-5 lignes exemple)
       -> update progress card
-    STYLE : pour utiliser le DSFR (Systeme de Design de l Etat), ajouter dans le <head> de l artefact :
+    STYLE PAR DEFAUT : le plancher injecte pose les variables du design system (--kit-fond, --kit-surface,
+      --kit-texte, --kit-texte-2, --kit-bord, --kit-accent, --kit-action, --kit-action-texte, --kit-ok, --kit-attention,
+      --kit-alerte, --kit-info et leurs -fond ; --rayon-*, --ff-texte, --ff-titre ; clair et sombre). Ecrire
+      var(--kit-...) au lieu de couleurs en dur ; texte >= 14px, cibles >= 44px, jamais la couleur seule.
+    STYLE DSFR, seulement si la personne ou le document le demande (site de l Etat) : ajouter dans le <head> :
       <link href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/dsfr.min.css" rel="stylesheet">
       <link href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/utility/utility.min.css" rel="stylesheet">
       Puis utiliser les classes fr-* (fr-btn, fr-card, fr-table, fr-alert, fr-input-group, fr-grid-row...)
@@ -3265,8 +3269,10 @@ sectionRef : grist_sql("SELECT id FROM _grist_Views_section WHERE parentId=VIEW_
 DOCS_ARTEFACTS = """GRIST CODER - Recettes artefacts HTML/JS
 =========================================
 
+APPARENCE PAR DEFAUT : le plancher injecte les variables du design system (--kit-*, clair et sombre) ;
+ecrire var(--kit-accent), var(--kit-texte), var(--kit-surface)... plutot que des couleurs en dur.
 TEMPLATE BASE - TYPE: grist (widget reactif aux donnees)
-DSFR N EST PAS auto-injecte : ajouter les 2 <link> ci-dessous si tu veux les classes fr-*.
+DSFR N EST PAS auto-injecte : ajouter les 2 <link> ci-dessous si tu veux les classes fr-* (site de l Etat).
 Pas de Tailwind. NE PAS mettre DSFR dans un artefact a librairie graphique (voir plus bas).
 <!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">
 <link href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/dsfr.min.css" rel="stylesheet">
@@ -7456,10 +7462,10 @@ async def call_tool(uid_key, mcp_sid, name, args):
             "ui-designer": (
                 "Tu es un designer UI expert en artefacts Grist (HTML/CSS/JS/React). "
                 "Tu generes des interfaces utilisateur elegantes, responsives et fonctionnelles. "
-                "FRAMEWORK : utilise exclusivement le DSFR (Systeme de Design de l Etat) — "
-                "classes fr-* (fr-container, fr-grid-row, fr-col-*, fr-card, fr-table, fr-btn, "
-                "fr-alert, fr-badge, fr-tag, fr-input-group, fr-callout, fr-tile). "
-                "PAS de Tailwind, PAS de CSS custom sauf ajustements mineurs. "
+                "APPARENCE : par defaut les variables du design system posees par le plancher (var(--kit-accent), "
+                "var(--kit-texte), var(--kit-surface), var(--kit-bord), var(--kit-ok)... ; aucune couleur en dur ; "
+                "texte >= 14px, cibles >= 44px, jamais la couleur seule). Le DSFR (classes fr-*) seulement si la "
+                "personne ou le document le demande. PAS de Tailwind. "
                 "Pour un composant DSFR inconnu, chercher dans la collection Albert DSFR (id:142091). "
                 "INTERACTIVITE OBLIGATOIRE : un artefact d application n est JAMAIS un affichage passif. "
                 "Des que l utilisateur doit agir sur les donnees, prevois des interactions REELLES cablees au "
@@ -9355,6 +9361,23 @@ async def harness_file(filename: str):
     mime = _HARNESS_MIME.get(target.suffix.lower(), "text/plain")
     return Response(target.read_bytes(), media_type=mime,
                     headers={"Cache-Control": "no-cache"})
+
+
+THEME_DIR = Path(__file__).parent / "theme"
+_THEME_MIME = {".css": "text/css", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
+
+@app.get("/theme/{filename:path}")
+async def theme_file(filename: str):
+    """Sert le thème du widget (couleurs, forme, polices du design system maison). Même origine que le widget."""
+    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+        return JSONResponse({"error": "nom de fichier invalide"}, status_code=400)
+    target = (THEME_DIR / filename).resolve()
+    if not str(target).startswith(str(THEME_DIR.resolve())) or not target.is_file() or target.suffix.lower() not in _THEME_MIME:
+        return JSONResponse({"error": "fichier introuvable"}, status_code=404)
+    # Les polices ne changent pas d'un déploiement à l'autre ; la feuille, si : on la revalide.
+    cache = "public, max-age=604800, immutable" if target.suffix.lower() == ".woff2" else "no-cache"
+    return Response(target.read_bytes(), media_type=_THEME_MIME[target.suffix.lower()],
+                    headers={"Cache-Control": cache})
 
 
 @app.get("/", response_class=HTMLResponse)
