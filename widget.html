@@ -764,6 +764,7 @@ function prepareReactHTML(code, ctx) {
 
 // ── Apparence des écrans : thème du document, réglages de la personne, réglages de l'écran ──────────
 // Ordre du design system : la personne > le thème du document (ThemeDef) > l'hôte > le thème maison.
+var _derniereLigneRendue;      // mode lecture : la ligne courante du dernier rendu
 var _themeDoc = null;            // { clair, sombre, nom, raison, lu } ; null = pas encore lu
 var _policesSocle = '';          // @font-face des polices maison, en data: (un écran publié ne dépend pas du serveur)
 function _kitEnTexte(vars) {
@@ -793,7 +794,7 @@ function _lireThemeDocument(force) {
               fetchTable: function (n) { return grist.docApi.fetchTable(n); } };
   return Promise.all([FormThemeDef.charger(api, { mode: 'clair' }), FormThemeDef.charger(api, { mode: 'sombre' })])
     .then(function (r) {
-      var avant = JSON.stringify(_themeDoc && [_themeDoc.clair, _themeDoc.sombre]);
+      var avant = _themeDoc ? JSON.stringify([_themeDoc.clair, _themeDoc.sombre]) : undefined;
       _themeDoc = { clair: r[0].theme || null, sombre: r[1].theme || null, nom: r[0].nom || '', raison: r[0].raison || '', lu: true };
       if (avant !== JSON.stringify([_themeDoc.clair, _themeDoc.sombre]) && _currentArt && avant !== undefined) renderArt(_currentArt);
       return _themeDoc;
@@ -1413,8 +1414,15 @@ grist.onRecord(function(record) {
     frame.contentWindow.postMessage({type:'app-event-relay',event:'record',data:record},'*');
   }
   if (_DISPLAY_MODE) {
-    // Re-render iframe with fresh __APP_STATE__.record on every selection change
-    if (_currentArt) renderArt(_currentArt);
+    // Redessiner l'écran efface ce qu'on y fait (un formulaire à moitié rempli disparaissait) : Grist
+    // renvoie la ligne courante bien plus souvent qu'elle ne change. Un écran qui écoute lui-même la
+    // ligne (grist.onRecord) la reçoit déjà : on ne le redessine pas. Les autres, seulement quand la
+    // ligne choisie est une autre.
+    var _idLigne = record && record.id;
+    if (_currentArt && !_bridgeOnRecordRelays.length && _idLigne !== _derniereLigneRendue) {
+      _derniereLigneRendue = _idLigne;
+      renderArt(_currentArt);
+    }
   } else {
     // IDE mode: auto-select artefact ONLY if the user has already selected one.
     // When _currentArt is null (home view), don't auto-switch to the first record.
