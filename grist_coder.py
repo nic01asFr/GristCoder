@@ -652,6 +652,12 @@ CYCLE GUIDE — 4 PHASES
       --kit-texte, --kit-texte-2, --kit-bord, --kit-accent, --kit-action, --kit-action-texte, --kit-ok, --kit-attention,
       --kit-alerte, --kit-info et leurs -fond ; --rayon-*, --ff-texte, --ff-titre ; clair et sombre). Ecrire
       var(--kit-...) au lieu de couleurs en dur ; texte >= 14px, cibles >= 44px, jamais la couleur seule.
+      THEME DU DOCUMENT : si Theme_document a un theme actif (ThemeDef), le plancher pose SES valeurs : ne fixe
+      donc ni couleur, ni police (laisser font-family), ni mode dans l ecran ; pas de repli dans var().
+      REGLAGES : la page d app a un bouton Apparence (couleurs, taille, pour la personne). Ce qui est propre a
+      l ecran et utile a regler (colonnes affichees, blocs visibles, libelles, tri) se DECLARE :
+      const r = await grist.reglages.declarer([{id,type:'interrupteur'|'choix'|'choix-multiple'|'texte',libelle,options,defaut}])
+      puis appliquer r.<id>. Enregistre dans la page, partage par le document ; l ecran est redessine au changement.
       PAS D EMOJI, ni dans les ecrans ni dans les cartes du wizard : icones SVG au trait (stroke=currentColor),
       ou un mot. Dans canvas_wizard, icon = un nom (taches, carte, formulaire, tableau, liste, ...).
     STYLE DSFR, seulement si la personne ou le document le demande (site de l Etat) : ajouter dans le <head> :
@@ -9613,7 +9619,7 @@ async def harness_file(filename: str):
 
 
 THEME_DIR = Path(__file__).parent / "theme"
-_THEME_MIME = {".css": "text/css", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
+_THEME_MIME = {".css": "text/css", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 
 @app.get("/theme/{filename:path}")
 async def theme_file(filename: str):

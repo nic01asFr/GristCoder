@@ -398,6 +398,39 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
 .wz-di-table tbody td{padding:5px 8px;border-top:1px solid var(--bg3);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
 .wz-di-table tbody tr:hover{background:var(--bg3)}
 .wz-di-tag{display:inline-block;background:var(--gc-accent-fond);color:var(--accent);border-radius:4px;padding:1px 5px;font-size:14px}
+
+/* Apparence : réglages de la personne et de l'écran (pages d'app, et aperçu dans la page Coder). */
+.ap-btn{position:fixed;right:12px;bottom:12px;z-index:40;min-width:44px;min-height:44px;padding:0 14px;display:inline-flex;
+  align-items:center;gap:8px;border-radius:999px;border:1.5px solid var(--kit-bord-champ,var(--border));background:var(--bg);
+  color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 2px 10px var(--kit-ombre,transparent)}
+.ap-btn:hover{background:var(--bg3)}
+.ap-btn:focus-visible,.ap-dlg :focus-visible{outline:2px solid var(--kit-focus,var(--accent));outline-offset:2px}
+.ap-btn[hidden]{display:none}
+.ap-dlg{margin:auto;border:1px solid var(--border);border-radius:var(--rayon-grand,4px);background:var(--bg);color:var(--text);
+  width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;font-size:14px}
+.ap-dlg::backdrop{background:var(--kit-ombre,transparent)}
+.ap-dlg .ap-tete{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.ap-dlg h2{font-family:var(--ff-titre,inherit);font-size:18px;margin:0}
+.ap-dlg .ap-corps{padding:12px 16px 16px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.ap-dlg fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ap-dlg legend{font-weight:700;font-size:15px;margin-bottom:6px}
+.ap-dlg .ap-groupe{display:flex;flex-direction:column;gap:6px}
+.ap-dlg .ap-lib{font-weight:600}
+.ap-dlg .ap-aide,.ap-dlg .ap-note{color:var(--text2)}
+.ap-dlg .ap-segment{display:flex;flex-wrap:wrap;gap:6px}
+.ap-dlg .ap-segment label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1.5px solid var(--kit-bord-champ,var(--border));
+  border-radius:var(--rayon-moyen,3px);cursor:pointer}
+.ap-dlg .ap-segment input:checked + span{font-weight:700}
+.ap-dlg .ap-segment label:has(input:checked){border-color:var(--gc-action);background:var(--gc-accent-fond)}
+.ap-dlg .ap-cases label{display:flex;align-items:center;gap:8px;min-height:36px}
+.ap-dlg input[type=text],.ap-dlg select{font:inherit;min-height:44px;padding:6px 10px;border:1.5px solid var(--kit-bord-champ,var(--border));
+  border-radius:var(--rayon-petit,2px);background:var(--bg);color:var(--text)}
+.ap-dlg .ap-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.ap-dlg .ap-actions button,.ap-dlg .ap-fermer{font:inherit;min-height:44px;padding:0 14px;border-radius:var(--rayon-moyen,3px);cursor:pointer;
+  border:1.5px solid var(--kit-bord-champ,var(--border));background:var(--bg);color:var(--text)}
+.ap-dlg .ap-actions .ap-principal{background:var(--gc-action);color:var(--gc-action-texte);border-color:var(--gc-action)}
+.ap-dlg .ap-fermer{min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.ap-dlg .ap-etat{min-height:20px}
 </style>
 </head>
 <body>
@@ -428,6 +461,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
         <button type="button" role="menuitem" onclick="fermerMenu();nouvelleConversation()">Nouvelle conversation</button>
         <button type="button" role="menuitem" onclick="fermerMenu();ouvrirReglagesAgent()">Réglages de l'agent intégré…</button>
         <button type="button" role="menuitem" class="gc-menu-code" style="display:none" onclick="fermerMenu();togglePanel()">Rendu ou code</button>
+        <button type="button" role="menuitem" onclick="fermerMenu();ouvrirApparence()">Apparence de l'aperçu…</button>
         <button type="button" role="menuitem" onclick="fermerMenu();copyToken()">Copier le jeton pour un client MCP</button>
         <button type="button" role="menuitem" onclick="fermerMenu();loadArtefacts()">Recharger les artefacts</button>
       </div>
@@ -511,6 +545,11 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
 </aside>
 </div>
 <script src="/harness/wizard-contrat.js"></script>
+<!-- Lecteur de ThemeDef (copie du lecteur de Form Builder, voir theme/LECTEUR.md) -->
+<script src="/theme/theme.js"></script>
+<script src="/theme/theme-instance.js"></script>
+<script src="/theme/derivation-valeurs.js"></script>
+<script src="/theme/themedef.js"></script>
 <script>
 // ── GRIST BRIDGE SCRIPT (injecte dans les iframes srcdoc) ──────────────────
 const GRIST_BRIDGE_SCRIPT =
@@ -574,6 +613,9 @@ const GRIST_BRIDGE_SCRIPT =
   "window.grist={" +
     "ready:function(){return Promise.resolve();}," +
     "util:util," +
+    // Réglages de l'écran : declarer([{id,type,libelle,options,defaut}]) rend les valeurs en cours ;
+    // le panneau Apparence de GristCoder les propose, et l'écran est redessiné quand elles changent.
+    "reglages:{declarer:function(d){return call('reglagesDeclarer',[d]);},valeurs:function(){return window.__REGLAGES__||{};}}," +
     "docApi:{fetchTable:function(n){return call('fetchTable',[n]);}," +
       // Charge une table et renvoie DIRECTEMENT un tableau d'objets [{id,col},...]
       // pret a afficher (fetchTable renvoie du colonnaire {id:[...],col:[...]} que
@@ -720,6 +762,229 @@ function prepareReactHTML(code, ctx) {
   return prepareWidgetHTML(html, ctx);
 }
 
+// ── Apparence des écrans : thème du document, réglages de la personne, réglages de l'écran ──────────
+// Ordre du design system : la personne > le thème du document (ThemeDef) > l'hôte > le thème maison.
+var _themeDoc = null;            // { clair, sombre, nom, raison, lu } ; null = pas encore lu
+var _policesSocle = '';          // @font-face des polices maison, en data: (un écran publié ne dépend pas du serveur)
+function _kitEnTexte(vars) {
+  return Object.keys(vars).filter(function (k) { return /^--kit-[a-z0-9-]+$/.test(k); })
+    .map(function (k) { return k + ':' + vars[k]; }).join(';');
+}
+function _chargerPolicesSocle() {
+  var f = [['Atkinson Hyperlegible', '400', 'atkinson-hyperlegible-latin-400-normal.woff2', 'woff2'],
+           ['Atkinson Hyperlegible', '700', 'atkinson-hyperlegible-latin-700-normal.woff2', 'woff2'],
+           ['Figtree', '300 900', 'figtree-latin-wght-normal.woff2', 'woff2-variations']];
+  return Promise.all(f.map(function (x) {
+    return fetch(BASE + '/theme/' + x[2]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(function (b) { return new Promise(function (ok) { var l = new FileReader(); l.onload = function () { ok(l.result); }; l.readAsDataURL(b); }); })
+      .then(function (url) {
+        return '@font-face{font-family:"' + x[0] + '";font-style:normal;font-weight:' + x[1] + ';font-display:swap;src:url(' + url
+          + ') format("' + x[3] + '");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}';
+      });
+  })).then(function (r) { _policesSocle = r.join(''); }).catch(function () { _policesSocle = ''; });
+}
+// Lit Theme_document (jamais d'écriture) pour les deux modes. Relu au plus toutes les 15 s, au rendu.
+var _themeLuA = 0;
+function _lireThemeDocument(force) {
+  if (!window.FormThemeDef || !window.grist || !grist.docApi) return Promise.resolve(_themeDoc);
+  if (!force && _themeDoc && Date.now() - _themeLuA < 15000) return Promise.resolve(_themeDoc);
+  _themeLuA = Date.now();
+  var api = { listTables: function () { return grist.docApi.listTables(); },
+              fetchTable: function (n) { return grist.docApi.fetchTable(n); } };
+  return Promise.all([FormThemeDef.charger(api, { mode: 'clair' }), FormThemeDef.charger(api, { mode: 'sombre' })])
+    .then(function (r) {
+      var avant = JSON.stringify(_themeDoc && [_themeDoc.clair, _themeDoc.sombre]);
+      _themeDoc = { clair: r[0].theme || null, sombre: r[1].theme || null, nom: r[0].nom || '', raison: r[0].raison || '', lu: true };
+      if (avant !== JSON.stringify([_themeDoc.clair, _themeDoc.sombre]) && _currentArt && avant !== undefined) renderArt(_currentArt);
+      return _themeDoc;
+    }).catch(function () { _themeDoc = { clair: null, sombre: null, raison: 'lecture-impossible', lu: true }; return _themeDoc; });
+}
+var _RAISONS_THEME = {
+  'table-absente': 'le document n\'a pas de thème : thème maison',
+  'aucun-actif': 'aucun thème actif dans le document : thème maison',
+  'plusieurs-actifs': 'plusieurs thèmes sont actifs dans le document : aucun n\'est appliqué',
+  'contraste-insuffisant': 'le thème du document est refusé : un texte ou un bouton serait illisible',
+  'resolu-incomplet': 'le thème du document est refusé : il est incomplet',
+  'invalide': 'le thème du document est illisible : thème maison',
+  'version-inconnue': 'le thème du document est d\'une version inconnue : thème maison',
+  'preference-personne': 'ton système demande des contrastes renforcés : il passe avant le thème',
+  'lecture-impossible': 'le thème du document n\'a pas pu être lu : thème maison'
+};
+function _themeEnMots() {
+  if (!_themeDoc) return 'Thème : lecture en cours';
+  if (_themeDoc.clair) return 'Thème du document' + (_themeDoc.nom ? ' : « ' + _themeDoc.nom + ' »' : '');
+  return 'Thème : ' + (_RAISONS_THEME[_themeDoc.raison] || 'thème maison');
+}
+// Réglages de la personne : sur cet appareil, pour ce document. Rien n'est écrit dans le document.
+var _CLE_APPARENCE = 'gristcoder:apparence:';
+function _apparencePersonne() {
+  var d = { v: 1, mode: 'auto', taille: 'normale' };
+  try {
+    var x = JSON.parse(localStorage.getItem(_CLE_APPARENCE + (window._gcDocId || '')) || 'null');
+    if (x && x.v === 1) {
+      if (['auto', 'clair', 'sombre'].indexOf(x.mode) !== -1) d.mode = x.mode;
+      if (['normale', 'grande', 'tres-grande'].indexOf(x.taille) !== -1) d.taille = x.taille;
+    }
+  } catch (e) {}
+  return d;
+}
+var _apparenceMemoire = null;    // si l'appareil ne retient rien (navigation privée), le réglage vit le temps de la page
+function _enregistrerApparence(a) {
+  _apparenceMemoire = a;
+  try { localStorage.setItem(_CLE_APPARENCE + (window._gcDocId || ''), JSON.stringify(a)); return true; } catch (e) { return false; }
+}
+function _apparenceEcran() {
+  var a = _apparenceMemoire || _apparencePersonne();
+  var mode = a.mode !== 'auto' ? a.mode : (document.documentElement.getAttribute('data-mode') || '');
+  return { mode: mode, taille: a.taille };
+}
+// Réglages de l'écran : ce que l'écran déclare réglable (grist.reglages.declarer), gardés dans les options
+// de la page Grist, donc partagés par tous ceux qui ouvrent le document.
+var _reglagesDefs = {};          // nom d'artefact -> définitions validées
+var _reglagesPage = {};          // valeurs enregistrées (options du widget)
+var _TYPES_REGLAGE = ['interrupteur', 'choix', 'choix-multiple', 'texte'];
+function _validerReglages(def) {
+  if (!Array.isArray(def)) return [];
+  return def.slice(0, 12).map(function (r) {
+    if (!r || typeof r !== 'object' || !/^[a-zA-Z][\w-]{0,39}$/.test(String(r.id || ''))) return null;
+    var type = _TYPES_REGLAGE.indexOf(r.type) !== -1 ? r.type : 'texte';
+    var opts = Array.isArray(r.options) ? r.options.slice(0, 40).map(function (o) {
+      return (o && typeof o === 'object') ? { id: String(o.id), libelle: String(o.libelle || o.label || o.id).slice(0, 80) }
+                                           : { id: String(o), libelle: String(o).slice(0, 80) };
+    }) : [];
+    if ((type === 'choix' || type === 'choix-multiple') && !opts.length) return null;
+    return { id: String(r.id), type: type, libelle: String(r.libelle || r.label || r.id).slice(0, 80),
+             aide: r.aide ? String(r.aide).slice(0, 160) : '', options: opts, defaut: r.defaut };
+  }).filter(Boolean);
+}
+function _reglagesValeurs(nom) {
+  var defs = _reglagesDefs[nom] || [];
+  var enr = (_reglagesPage[nom] && typeof _reglagesPage[nom] === 'object') ? _reglagesPage[nom] : {};
+  var v = {};
+  defs.forEach(function (d) {
+    var x = Object.prototype.hasOwnProperty.call(enr, d.id) ? enr[d.id] : d.defaut;
+    if (d.type === 'interrupteur') x = !!x;
+    else if (d.type === 'choix') { if (!d.options.some(function (o) { return o.id === String(x); })) x = d.options[0].id; else x = String(x); }
+    else if (d.type === 'choix-multiple') { var ids = d.options.map(function (o) { return o.id; });
+      x = (Array.isArray(x) ? x : ids).map(String).filter(function (i) { return ids.indexOf(i) !== -1; }); }
+    else x = x == null ? '' : String(x).slice(0, 200);
+    v[d.id] = x;
+  });
+  return v;
+}
+function _chargerReglagesPage() {
+  if (!window.grist || typeof grist.getOption !== 'function') return Promise.resolve();
+  return Promise.resolve(grist.getOption('reglages')).then(function (o) { _reglagesPage = (o && typeof o === 'object') ? o : {}; })
+    .catch(function () {});
+}
+
+function _nomArt() { return (_currentArt && (_currentArt.Nom || (typeof _currentArt === 'string' ? _currentArt : ''))) || ''; }
+function _majBoutonApparence() {
+  var b = document.getElementById('apBtn');
+  if (!b) return;
+  b.hidden = !(_DISPLAY_MODE && _currentArt);
+  var n = (_reglagesDefs[_nomArt()] || []).length;
+  b.setAttribute('aria-label', n ? 'Apparence et réglages de cet écran' : 'Apparence');
+}
+function _apEsc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;'); }
+function _apSegment(nom, libelle, choix, valeur) {
+  return '<div class="ap-groupe" role="radiogroup" aria-labelledby="ap-l-' + nom + '"><span class="ap-lib" id="ap-l-' + nom + '">' + libelle + '</span>'
+    + '<div class="ap-segment">' + choix.map(function (c) {
+      return '<label><input type="radio" name="ap-' + nom + '" value="' + c[0] + '"' + (c[0] === valeur ? ' checked' : '') + '><span>' + c[1] + '</span></label>';
+    }).join('') + '</div></div>';
+}
+// Le panneau Apparence : la personne règle ce qui la concerne (sur cet appareil), et, quand l'écran l'a
+// déclaré, ce qui concerne l'écran (pour tout le document). Le thème lui-même reste celui du document.
+function ouvrirApparence() {
+  var dlg = document.getElementById('apDlg');
+  if (!dlg) return;
+  var a = _apparenceMemoire || _apparencePersonne();
+  var defs = _reglagesDefs[_nomArt()] || [];
+  var vals = _reglagesValeurs(_nomArt());
+  var h = '<div class="ap-tete"><h2 id="apTitre">Apparence</h2>'
+    + '<button type="button" class="ap-fermer" aria-label="Fermer" onclick="document.getElementById(\'apDlg\').close()">'
+    + '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+    + '<div class="ap-corps"><p class="ap-note">' + _apEsc(_themeEnMots()) + '</p>'
+    + '<fieldset><legend>Pour moi, sur cet appareil</legend>'
+    + _apSegment('mode', 'Couleurs', [['auto', 'Comme Grist'], ['clair', 'Clair'], ['sombre', 'Sombre']], a.mode)
+    + _apSegment('taille', 'Taille', [['normale', 'Normale'], ['grande', 'Grande'], ['tres-grande', 'Très grande']], a.taille)
+    + '<p class="ap-note ap-etat" id="apEtatPerso" aria-live="polite"></p></fieldset>';
+  if (defs.length) {
+    h += '<fieldset><legend>Cet écran, pour tout le document</legend>';
+    defs.forEach(function (d) {
+      var id = 'ap-r-' + d.id, v = vals[d.id];
+      var aide = d.aide ? '<span class="ap-aide" id="' + id + '-aide">' + _apEsc(d.aide) + '</span>' : '';
+      var decrit = d.aide ? ' aria-describedby="' + id + '-aide"' : '';
+      if (d.type === 'interrupteur') {
+        h += '<div class="ap-groupe ap-cases"><label><input type="checkbox" role="switch" data-reglage="' + d.id + '"' + (v ? ' checked' : '') + decrit + '> '
+          + _apEsc(d.libelle) + '</label>' + aide + '</div>';
+      } else if (d.type === 'choix') {
+        h += '<div class="ap-groupe"><label class="ap-lib" for="' + id + '">' + _apEsc(d.libelle) + '</label>' + aide
+          + '<select id="' + id + '" data-reglage="' + d.id + '"' + decrit + '>' + d.options.map(function (o) {
+            return '<option value="' + _apEsc(o.id) + '"' + (o.id === v ? ' selected' : '') + '>' + _apEsc(o.libelle) + '</option>'; }).join('') + '</select></div>';
+      } else if (d.type === 'choix-multiple') {
+        h += '<div class="ap-groupe ap-cases" role="group" aria-labelledby="' + id + '"><span class="ap-lib" id="' + id + '">' + _apEsc(d.libelle) + '</span>' + aide
+          + d.options.map(function (o) {
+            return '<label><input type="checkbox" data-reglage="' + d.id + '" value="' + _apEsc(o.id) + '"' + (v.indexOf(o.id) !== -1 ? ' checked' : '') + '> ' + _apEsc(o.libelle) + '</label>'; }).join('') + '</div>';
+      } else {
+        h += '<div class="ap-groupe"><label class="ap-lib" for="' + id + '">' + _apEsc(d.libelle) + '</label>' + aide
+          + '<input type="text" id="' + id + '" data-reglage="' + d.id + '" value="' + _apEsc(v) + '"' + decrit + '></div>';
+      }
+    });
+    h += '<p class="ap-note">Enregistré dans la page : tous ceux qui ouvrent le document le verront.</p>'
+      + '<p class="ap-note ap-etat" id="apEtatEcran" aria-live="polite"></p>'
+      + '<div class="ap-actions"><button type="button" onclick="reglagesEcranDefaut()">Valeurs d\'origine</button>'
+      + '<button type="button" class="ap-principal" onclick="enregistrerReglagesEcran()">Enregistrer pour le document</button></div></fieldset>';
+  } else if (!_DISPLAY_MODE && _currentArt) {
+    h += '<p class="ap-note">Cet écran ne déclare aucun réglage. Demande à l\'agent de rendre réglable ce qui doit l\'être (colonnes affichées, blocs visibles, libellés).</p>';
+  }
+  h += '</div>';
+  dlg.innerHTML = h;
+  dlg.querySelectorAll('input[name=ap-mode],input[name=ap-taille]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      var n = { v: 1, mode: (dlg.querySelector('input[name=ap-mode]:checked') || {}).value || 'auto',
+                taille: (dlg.querySelector('input[name=ap-taille]:checked') || {}).value || 'normale' };
+      var garde = _enregistrerApparence(n);
+      document.getElementById('apEtatPerso').textContent = garde ? 'Retenu sur cet appareil.' : 'Cet appareil ne retient rien : réglage gardé le temps de la page.';
+      if (_currentArt) renderArt(_currentArt);
+    });
+  });
+  try { if (!dlg.open) dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+}
+function _lireReglagesDialogue() {
+  var dlg = document.getElementById('apDlg'), out = {};
+  (_reglagesDefs[_nomArt()] || []).forEach(function (d) {
+    var els = dlg.querySelectorAll('[data-reglage="' + d.id + '"]');
+    if (d.type === 'interrupteur') out[d.id] = !!(els[0] && els[0].checked);
+    else if (d.type === 'choix-multiple') out[d.id] = Array.prototype.filter.call(els, function (e) { return e.checked; }).map(function (e) { return e.value; });
+    else out[d.id] = els[0] ? els[0].value : '';
+  });
+  return out;
+}
+async function enregistrerReglagesEcran() {
+  var etat = document.getElementById('apEtatEcran');
+  var tous = Object.assign({}, _reglagesPage);
+  tous[_nomArt()] = _lireReglagesDialogue();
+  _reglagesPage = tous;
+  try {
+    await grist.setOption('reglages', tous);
+    etat.textContent = 'Enregistré pour le document.';
+  } catch (e) {
+    // Appliqué quand même pour la personne, le temps de la page.
+    etat.textContent = 'Tu ne peux pas modifier cette page : réglage appliqué pour toi seulement, le temps de la page.';
+  }
+  if (_currentArt) renderArt(_currentArt);
+}
+function reglagesEcranDefaut() {
+  var tous = Object.assign({}, _reglagesPage);
+  delete tous[_nomArt()];
+  _reglagesPage = tous;
+  ouvrirApparence();
+  var etat = document.getElementById('apEtatEcran');
+  if (etat) etat.textContent = 'Valeurs d\'origine affichées : « Enregistrer pour le document » pour les garder.';
+  if (_currentArt) renderArt(_currentArt);
+}
+
 // ── prepareWidgetHTML ───────────────────────────────────────────────────────
 function prepareWidgetHTML(html, ctx) {
   ctx = ctx || {};
@@ -743,7 +1008,13 @@ function prepareWidgetHTML(html, ctx) {
   // survivre au serveur.
   var BASE_KIT_CLAIR = '--kit-accent:#3E5DE7;--kit-accent-fond:#E8EEFE;--kit-accent-texte:#FFFFFF;--kit-action:#3E5DE7;--kit-action-actif:#2D46CF;--kit-action-survol:#3450D9;--kit-action-texte:#FFFFFF;--kit-alerte:#A04038;--kit-alerte-fond:#FEEBE8;--kit-attention:#84590C;--kit-attention-filet:#84590C;--kit-attention-fond:#FEEDD7;--kit-bord:#E1D7CE;--kit-bord-champ:#8C857D;--kit-focus:#000000;--kit-fond:#FFFFFF;--kit-info:#0B6E8F;--kit-info-fond:#E1F3F8;--kit-ok:#137738;--kit-ok-fond:#E0F7E4;--kit-ombre:rgba(0, 0, 0, 0.35);--kit-papier:#FFFFFF;--kit-surface:#FFFFFF;--kit-surface-2:#E8EEFE;--kit-texte:#000000;--kit-texte-2:#4F463C';
   var BASE_KIT_SOMBRE = '--kit-accent:#6084FF;--kit-accent-fond:#1D253D;--kit-accent-texte:#1E1812;--kit-action:#3E5DE7;--kit-action-actif:#2D46CF;--kit-action-survol:#3450D9;--kit-action-texte:#FFFFFF;--kit-alerte:#FDA297;--kit-alerte-fond:#3B1C19;--kit-attention:#EBB25F;--kit-attention-filet:#EBB25F;--kit-attention-fond:#352206;--kit-bord:#3E372F;--kit-bord-champ:#8A8279;--kit-focus:#F5EDE5;--kit-fond:#130E09;--kit-info:#62C6DD;--kit-info-fond:#0E2A33;--kit-ok:#83D494;--kit-ok-fond:#122D19;--kit-ombre:rgba(0, 0, 0, 0.6);--kit-papier:#FFFFFF;--kit-surface:#1E1812;--kit-surface-2:#1D253D;--kit-texte:#F5EDE5;--kit-texte-2:#CFC8C0';
-  var BASE_CSS = ':where(:root){' + BASE_KIT_CLAIR + ';--rayon-petit:2px;--rayon-moyen:3px;--rayon-grand:4px;'
+  // Le thème actif du document (ThemeDef, lu par le lecteur commun) remplace le thème maison, mode par mode.
+  // Ses valeurs ont été jugées par le lecteur (couleurs en syntaxe connue, jamais de CSS) : elles peuvent
+  // entrer dans une feuille. La personne passe avant : sous contraste forcé, le lecteur ne rend rien.
+  if (_themeDoc && _themeDoc.clair) BASE_KIT_CLAIR = _kitEnTexte(_themeDoc.clair);
+  if (_themeDoc && _themeDoc.sombre) BASE_KIT_SOMBRE = _kitEnTexte(_themeDoc.sombre);
+  else if (_themeDoc && _themeDoc.clair) BASE_KIT_SOMBRE = BASE_KIT_CLAIR;
+  var BASE_CSS = _policesSocle + ':where(:root){' + BASE_KIT_CLAIR + ';--rayon-petit:2px;--rayon-moyen:3px;--rayon-grand:4px;'
     + '--ff-texte:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + '--ff-titre:Figtree,"Atkinson Hyperlegible",system-ui,sans-serif;color-scheme:light dark}'
     + '@media (prefers-color-scheme:dark){:where(:root){' + BASE_KIT_SOMBRE + '}}'
@@ -762,7 +1033,9 @@ function prepareWidgetHTML(html, ctx) {
     + ':where(input,select,textarea){font:inherit;min-height:44px;padding:8px 10px;color:var(--kit-texte);'
     + 'border:1.5px solid var(--kit-bord-champ);border-radius:var(--rayon-petit);background:var(--kit-surface)}'
     + ':where(:focus-visible){outline:2px solid var(--kit-focus);outline-offset:2px}'
-    + ':where(a){color:var(--kit-accent)}';
+    + ':where(a){color:var(--kit-accent)}'
+    // Réglages de la personne (panneau Apparence) : taille d'affichage.
+    + ':root[data-taille=grande]{zoom:1.15}:root[data-taille=tres-grande]{zoom:1.3}';
   var dsfrInject = '<style>' + BASE_CSS + '<' + '/style>';
   // JSON.stringify n'echappe NI '<' NI U+2028/2029 : une cellule Grist contenant une
   // balise de fermeture de script (ou un separateur de ligne unicode) refermerait la
@@ -782,7 +1055,11 @@ function prepareWidgetHTML(html, ctx) {
   var userTag = '<' + 'script>try{window.grist=window.grist||{};window.grist.user='
     + jsonForScript(_gristUser || {id: null, email: null, nom: null})
     + ';}catch(e){}<' + '/script>';
-  var init = diagTag + dsfrInject + bridgeTag + userTag + '<script>window.__APP_STATE__=' + jsonForScript(stateClean) +
+  var ap = _apparenceEcran();
+  var apTag = '<' + 'script>(function(r){' + (ap.mode ? 'r.setAttribute("data-mode",' + JSON.stringify(ap.mode) + ');' : '')
+    + (ap.taille && ap.taille !== 'normale' ? 'r.setAttribute("data-taille",' + JSON.stringify(ap.taille) + ');' : '')
+    + '})(document.documentElement);window.__REGLAGES__=' + jsonForScript(_reglagesValeurs(_nomArt())) + ';<' + '/script>';
+  var init = diagTag + apTag + dsfrInject + bridgeTag + userTag + '<script>window.__APP_STATE__=' + jsonForScript(stateClean) +
     ';window.__APP_ROUTE__=' + jsonForScript(ctx.route || '/') + ';' + APP_RUNTIME_SCRIPT + '<' + '/script>';
   return html.includes('</head>') ? html.replace('</head>', init + '</head>') : init + html;
 }
@@ -869,6 +1146,12 @@ window.addEventListener('message', async function(e) {
       else if (action === 'applyUserActions') result = await grist.docApi.applyUserActions(_normalizeUserActions(args[0]));
       else if (action === 'listTables')     result = await grist.docApi.listTables();
       else if (action === 'getAccessToken') result = await grist.docApi.getAccessToken(args[0]||{});
+      else if (action === 'reglagesDeclarer') {
+        // L'écran déclare ce qui est réglable ; il reçoit les valeurs en cours. Le panneau Apparence les propose.
+        _reglagesDefs[_nomArt()] = _validerReglages(args[0]);
+        result = _reglagesValeurs(_nomArt());
+        _majBoutonApparence();
+      }
       else if (action === 'setCursorPos')   grist.setCursorPos(args[0]);
       else if (action === 'setSelectedRows') grist.setSelectedRows(args[0]);
       else if (action === 'fetchSelectedTable')   result = await grist.fetchSelectedTable(args[0]||{});
@@ -1251,6 +1534,9 @@ async function doRegister(msg) {
     // Ne démarre PAS l'agent : le pilote SSE reste le défaut jusqu'au clic « Lancer ».
     window._gcDocId = docId;
     if (window.HarnessBoot) HarnessBoot.init(_token);
+    // Avant le premier rendu : polices maison, thème du document, réglages de la page (1,5 s au plus).
+    await Promise.race([Promise.all([_chargerPolicesSocle(), _lireThemeDocument(true), _chargerReglagesPage()]),
+                        new Promise(function (ok) { setTimeout(ok, 1500); })]);
     await loadArtefacts();
     _accueilSelonDocument();
     // L'agent intégré pilotait ce document à la dernière visite : il reprend, avec sa conversation.
@@ -1740,6 +2026,8 @@ function setFrameContent(frame, html) {
 
 function renderArt(art) {
   setTimeout(_sceneMaj, 0);
+  setTimeout(_majBoutonApparence, 0);
+  _lireThemeDocument();            // relu au plus toutes les 15 s ; redessine si le thème du document a changé
   if (!art) { renderEmpty(); return; }
   _bridgeOnRecordRelays = []; // Reset relays: new iframe will re-register
   _bridgeOnOptionsRelays = [];
@@ -3476,5 +3764,10 @@ async function wzPost(cid, type, values) {
 <script src="/harness/agent-loop.js"></script>
 <script src="/harness/config-panel.js"></script>
 <script src="/harness/boot.js"></script>
+<button id="apBtn" class="ap-btn" type="button" hidden aria-haspopup="dialog" onclick="ouvrirApparence()">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+  <span>Apparence</span>
+</button>
+<dialog id="apDlg" class="ap-dlg" aria-labelledby="apTitre"></dialog>
 </body>
 </html>

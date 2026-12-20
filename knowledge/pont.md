@@ -91,6 +91,37 @@ Trois planchers à tenir : texte de 14 px au moins, cibles de 44 px au moins, et
 couleur seule pour dire un état (un mot ou une icône l'accompagne). Le DSFR reste possible
 pour un site de l'État, s'il est demandé (voir `docs/artefacts`).
 
+Le thème du document passe avant le thème maison : quand la table `Theme_document` a une ligne
+active (ThemeDef 1.0), le plancher pose **ses** valeurs à la place. Ne fixe donc jamais une couleur, une
+police ou un mode dans un écran : écris `var(--kit-…)`, laisse `font-family` au plancher, et l'écran
+suivra le document, le mode sombre et les réglages de la personne. N'ajoute aucune valeur de repli
+dans `var()` : le plancher pose toujours les variables.
+
+## Ce que la personne peut régler — `grist.reglages`
+
+GristCoder fournit à chaque page d'app un bouton **Apparence** : la personne y choisit les couleurs
+(comme Grist, clair, sombre) et la taille d'affichage, pour elle, sur son appareil. L'écran n'a rien à
+faire pour cela, et ne doit pas réécrire ces réglages.
+
+L'écran peut **déclarer** en plus ce qui lui est propre et qui mérite d'être réglé par l'utilisateur
+de l'app : les colonnes affichées, les blocs visibles, un libellé, un tri par défaut. Le même panneau le
+propose ; c'est enregistré dans la page Grist, donc partagé par tout le document.
+
+```js
+const r = await grist.reglages.declarer([
+  { id: 'colonnes', type: 'choix-multiple', libelle: 'Colonnes affichées',
+    options: [{ id: 'Batiment', libelle: 'Bâtiment' }, { id: 'Technicien', libelle: 'Technicien' }, { id: 'Cout', libelle: 'Coût' }],
+    defaut: ['Batiment', 'Technicien'] },
+  { id: 'retards', type: 'interrupteur', libelle: 'Afficher les retards en tête', defaut: true },
+  { id: 'titre', type: 'texte', libelle: 'Titre de l\'écran', defaut: 'Interventions' },
+  { id: 'tri', type: 'choix', libelle: 'Trier par', options: ['Date prévue', 'Urgence'], defaut: 'Date prévue' }
+]);
+// r.colonnes, r.retards, r.titre, r.tri : les valeurs en cours. L'écran est redessiné quand elles changent.
+```
+
+Quatre types : `interrupteur`, `choix`, `choix-multiple`, `texte` ; douze réglages au plus. Déclare
+seulement ce qu'un utilisateur voudrait vraiment changer, jamais la couleur ni la police.
+
 Pas d'emoji, ni dans les écrans ni dans les cartes du wizard : des icônes SVG au trait
 (`stroke="currentColor"`, elles prennent la couleur du texte et du thème) ou un mot. Dans une
 carte de choix, `icon` est un nom : `taches`, `carte`, `formulaire`, `tableau`, `liste`,
