@@ -231,12 +231,18 @@
     '  background:var(--bg);color:var(--text2);cursor:pointer;transition:all .15s;flex-shrink:0}',
     '#hcLLMBtn:hover{background:var(--bg3);color:var(--text)}',
     '#hcLLMBtn.on{background:var(--gc-action);color:var(--gc-action-texte);border-color:var(--gc-action)}',
-    '#hcPanel{position:fixed;top:46px;right:12px;z-index:9999;width:320px;max-width:calc(100vw - 24px);max-height:calc(100vh - 58px);overflow:auto;box-sizing:border-box;',
+    '#hcPanel{position:fixed;top:64px;right:12px;z-index:9999;width:360px;max-width:calc(100vw - 24px);max-height:calc(100vh - 76px);overflow:auto;box-sizing:border-box;',
     '  background:var(--bg);border:1px solid var(--border);border-radius:var(--rayon-grand,4px);',
     '  box-shadow:0 8px 30px var(--kit-ombre,rgba(15,23,42,.18));padding:14px;font-size:14px;',
     '  color:var(--text);font-family:inherit}',
     '#hcPanel[hidden]{display:none}',
-    '#hcPanel h4{margin:0 0 10px;font-size:16px;font-weight:700;color:var(--text);font-family:var(--ff-titre,inherit)}',
+    '#hcPanel h4{margin:0;font-size:18px;font-weight:700;color:var(--text);font-family:var(--ff-titre,inherit);flex:1}',
+    '.hc-tete{display:flex;align-items:center;gap:8px;margin-bottom:4px}',
+    '.hc-x{min-width:36px;min-height:36px;border:0;background:none;color:var(--text2);font-size:22px;cursor:pointer;border-radius:var(--rayon-moyen,3px)}',
+    '.hc-x:hover{background:var(--bg3);color:var(--text)}',
+    '.hc-aide{margin:0 0 12px;color:var(--text2);line-height:1.45}',
+    '.hc-avance{margin-top:12px;border-top:1px solid var(--border);padding-top:8px}',
+    '.hc-avance summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center;color:var(--text)}',
     '#hcPanel label{display:block;font-size:14px;font-weight:700;color:var(--text2);margin:10px 0 4px}',
     '#hcPanel input,#hcPanel select{width:100%;box-sizing:border-box;min-height:36px;padding:6px 8px;',
     '  border:1.5px solid var(--kit-bord-champ,var(--border));border-radius:var(--rayon-petit,2px);background:var(--bg);',
@@ -279,32 +285,36 @@
 
   function _panelHTML() {
     return ''
-      + '<h4>Agent LLM (local)</h4>'
-      + '<div class="hc-presets">'
+      + '<div class="hc-tete"><h4 id="hcTitre">Agent intégré</h4>'
+      + '<button type="button" id="hcFermer" class="hc-x" aria-label="Fermer les réglages">×</button></div>'
+      + '<p class="hc-aide">L\'agent tourne dans ce widget, avec le modèle de ton choix.</p>'
+      + '<div class="hc-presets" role="group" aria-label="Fournisseur">'
       + '  <button type="button" class="hc-preset" data-preset="albert">Albert</button>'
       + '  <button type="button" class="hc-preset" data-preset="sspcloud">SSPCloud</button>'
       + '  <button type="button" class="hc-preset" data-preset="anthropic">Anthropic</button>'
       + '</div>'
-      + '<label for="hcProvider">Provider</label>'
-      + '<select id="hcProvider">'
-      + '  <option value="openai">openai (Bearer, Albert)</option>'
-      + '  <option value="anthropic">anthropic (experimental)</option>'
-      + '</select>'
-      + '<label for="hcBase">Base API</label>'
-      + '<input id="hcBase" type="text" placeholder="https://albert.api.etalab.gouv.fr" autocomplete="off" spellcheck="false">'
-      + '<label for="hcModel">Modele</label>'
+      + '<label for="hcModel">Modèle</label>'
       + '<input id="hcModel" type="text" placeholder="albert-large" autocomplete="off" spellcheck="false">'
-      + '<label for="hcKey">Cle LLM</label>'
-      + '<input id="hcKey" type="password" placeholder="jamais loggee" autocomplete="off" spellcheck="false">'
-      + '<label for="hcMaxTokens">max_tokens</label>'
+      + '<label for="hcKey">Clé du fournisseur</label>'
+      + '<input id="hcKey" type="password" placeholder="jamais enregistrée dans les journaux" autocomplete="off" spellcheck="false">'
+      + '<details class="hc-avance"><summary>Réglages avancés</summary>'
+      + '<label for="hcProvider">Protocole</label>'
+      + '<select id="hcProvider">'
+      + '  <option value="openai">compatible OpenAI (Albert, SSPCloud)</option>'
+      + '  <option value="anthropic">Anthropic (expérimental)</option>'
+      + '</select>'
+      + '<label for="hcBase">Adresse de l\'API</label>'
+      + '<input id="hcBase" type="text" placeholder="https://albert.api.etalab.gouv.fr" autocomplete="off" spellcheck="false">'
+      + '<label for="hcMaxTokens">Longueur maximale d\'une réponse (jetons)</label>'
       + '<input id="hcMaxTokens" type="number" min="1" step="1" placeholder="4096">'
-      + '<label for="hcTemp">temperature (bas = plus fiable pour les outils)</label>'
+      + '<label for="hcTemp">Température (bas = plus fiable avec les outils)</label>'
       + '<input id="hcTemp" type="number" min="0" max="2" step="0.05" placeholder="0.25">'
-      + '<div id="hcMsg" class="hc-msg" hidden></div>'
+      + '</details>'
+      + '<div id="hcMsg" class="hc-msg" role="alert" hidden></div>'
       + '<div class="hc-actions">'
       + '  <button type="button" id="hcSave">Enregistrer</button>'
-      + '  <button type="button" id="hcStop" hidden>Arreter</button>'
-      + '  <button type="button" id="hcLaunch">Lancer</button>'
+      + '  <button type="button" id="hcStop" hidden>Arrêter l\'agent</button>'
+      + '  <button type="button" id="hcLaunch">Lancer l\'agent</button>'
       + '</div>';
   }
 
@@ -398,6 +408,7 @@
       window.HarnessRender.setDriver('sse');   // le rendu repasse au pilote serveur
     }
     _refletAgent();
+    if (typeof window._refletNote === 'function') window._refletNote();
     _msg('ok', 'Agent arrete. Le rendu repasse au pilote serveur (SSE).');
   }
 
@@ -421,8 +432,8 @@
     panel.hidden = false;
     var btn = _q('hcLLMBtn');
     if (btn) btn.classList.add('on');
-    var base = _q('hcBase');
-    if (base && !base.value) base.focus();
+    var prem = _q('hcModel');
+    if (prem) setTimeout(function () { prem.focus(); }, 0);
   }
 
   function closePanel() {
@@ -515,6 +526,8 @@
 
       var ret = window.HarnessAgent.start(cfg);
       _refletAgent();
+      if (typeof window._refletNote === 'function') window._refletNote();
+      if (typeof window.ouvrirAgent === 'function') window.ouvrirAgent(true);
       closePanel();
       // start() peut etre async : capte un rejet eventuel pour l'afficher.
       if (ret && typeof ret.then === 'function') {
@@ -537,6 +550,8 @@
     // pouvait plus etre interrompu autrement qu en rechargeant la page.
     var stp = _q('hcStop');
     if (stp) stp.addEventListener('click', function () { stopAgent(); });
+    var frm = _q('hcFermer');
+    if (frm) frm.addEventListener('click', function () { closePanel(); });
 
     var presets = panel.querySelectorAll('.hc-preset');
     for (var i = 0; i < presets.length; i++) {
@@ -557,6 +572,7 @@
       var btn = _q('hcLLMBtn');
       if (p.contains(ev.target)) return;
       if (btn && btn.contains(ev.target)) return;
+      if (ev.target.closest && ev.target.closest('.gc-menu')) return;
       closePanel();
     });
     // Fermeture a Echap
@@ -573,6 +589,8 @@
     _ensureStyle();
 
     var btn = document.createElement('button');
+    // Le widget a un menu « Plus d'actions » qui ouvre ces réglages : pas de bouton à part.
+    var parMenu = !!document.getElementById('menuBtn');
     btn.id = 'hcLLMBtn';
     btn.type = 'button';
     btn.title = 'Agent LLM (config + lancer)';
@@ -580,12 +598,15 @@
     btn.addEventListener('click', function (e) { e.stopPropagation(); togglePanel(); });
 
     var toggle = document.getElementById('panelToggle');
-    if (toggle && toggle.parentNode === navbar) navbar.insertBefore(btn, toggle);
+    if (parMenu) { /* rien : le menu du widget ouvre le panneau */ }
+    else if (toggle && toggle.parentNode === navbar) navbar.insertBefore(btn, toggle);
     else navbar.appendChild(btn);
 
     var panel = document.createElement('div');
     panel.id = 'hcPanel';
     panel.hidden = true;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-labelledby', 'hcTitre');
     panel.innerHTML = _panelHTML();
     document.body.appendChild(panel);
 

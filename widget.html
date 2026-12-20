@@ -41,48 +41,127 @@
 }
 html,body{height:100%;overflow:hidden;font-family:var(--ff-texte,'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif);font-size:14px;background:var(--bg);color:var(--text)}
 body{display:flex;flex-direction:column}
-#navbar{height:40px;background:var(--bg);border-bottom:1px solid var(--border);
-  display:flex;align-items:center;gap:10px;padding:0 12px;flex-shrink:0}
-#n-brand{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700;
-  color:var(--accent);padding-right:12px;border-right:1px solid var(--border);flex-shrink:0}
-.n-brackets{display:flex;align-items:center;gap:3px}
-#dot{width:7px;height:7px;border-radius:50%;background:var(--error);
-  flex-shrink:0;transition:background .3s}
-#dot.on{background:var(--success);cursor:pointer;box-shadow:0 0 0 2px color-mix(in srgb,var(--success) 18%,transparent)}
-#dot.on:hover{box-shadow:0 0 0 3px color-mix(in srgb,var(--success) 28%,transparent)}
-/* edit bar — inside editorPane, mirrors navbar style */
-#editBar{height:40px;background:var(--bg);border-bottom:1px solid var(--border);
-  display:flex;align-items:center;padding:0 12px;gap:8px;flex-shrink:0}
-#artSelect{padding:3px 28px 3px 7px;border-radius:6px;border:1px solid var(--border);
-  background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center;
-  -webkit-appearance:none;appearance:none;
-  color:var(--text);font-size:14px;font-family:inherit;
-  max-width:140px;cursor:pointer;flex-shrink:0}
-#artSelect:focus{outline:none;border-color:var(--accent)}
-#saveStatus{font-size:14px;color:var(--text2);white-space:nowrap;flex-shrink:0}
-#panelToggle{display:flex;align-items:center;justify-content:center;
-  width:var(--gc-cible);height:var(--gc-cible);border-radius:6px;border:1px solid var(--border);
-  background:var(--gc-action);color:var(--gc-action-texte);cursor:pointer;transition:all .15s;flex-shrink:0}
-#panelToggle:hover{background:var(--gc-action-survol)}
-#panelToggle.off{background:var(--bg);color:var(--text2)}
-#panelToggle.off:hover{background:var(--bg2);color:var(--text)}
-#appBody{flex:1;display:flex;overflow:hidden;min-height:0}
+/* ── La fenêtre commune (atelier : coquille/fenetre.css), adaptée au widget ──────────────────────────────────────
+   barre 56 px · contenu (rendu, code ou les deux) · panneau Agent (colonne à droite en large, tiroir par-dessus en étroit).
+   Les tailles suivent la largeur RÉELLE du widget (requêtes de conteneur sur body). */
+body{container-type:inline-size;container-name:gc}
+.gc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#fen{flex:1;display:grid;grid-template:56px minmax(0,1fr)/minmax(0,1fr) auto;min-height:0;position:relative}
+#navbar{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;min-width:0;
+  background:var(--bg);border-bottom:1px solid var(--border)}
+.fen-marque{display:grid;grid-template-columns:repeat(2,7px);gap:2px;flex:none}
+.fen-marque i{width:7px;height:7px;border-radius:1.5px;background:var(--kit-accent,var(--accent))}
+.fen-marque i:nth-child(4){background:var(--gc-coin,var(--kit-ok,var(--success)))}
+.fen-nom{font:700 18px/1.2 var(--ff-titre,inherit);margin:0;white-space:nowrap;color:var(--text)}
+.fen-contexte{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;font-size:14px;color:var(--text2)}
+#sbDoc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gc-etat{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+.gc-etat::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--error)}
+.gc-etat.on::before{background:var(--success)}
+.fen-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.gc-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;min-width:36px;padding:0 10px;
+  border-radius:var(--rayon-moyen,3px);border:1px solid var(--kit-bord-champ,var(--border));background:var(--bg);color:var(--text);
+  font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.gc-btn:hover{background:var(--bg3)}
+.gc-btn[aria-pressed="true"]{background:var(--gc-accent-fond);border-color:var(--accent);color:var(--accent)}
+.gc-btn--action{background:var(--gc-action);border-color:var(--gc-action);color:var(--gc-action-texte)}
+.gc-btn--action:hover{background:var(--gc-action-survol)}
+.gc-btn svg{width:18px;height:18px;flex:none}
+.gc-btn--icone{padding:0;width:36px}
+#artSelect{min-height:36px;padding:0 30px 0 10px;border-radius:var(--rayon-moyen,3px);border:1px solid var(--kit-bord-champ,var(--border));
+  background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 9px center;
+  -webkit-appearance:none;appearance:none;color:var(--text);font:inherit;font-size:14px;max-width:200px;cursor:pointer}
+.gc-segment{display:inline-flex;border:1px solid var(--kit-bord-champ,var(--border));border-radius:var(--rayon-moyen,3px);overflow:hidden;flex:none}
+.gc-segment button{min-height:34px;padding:0 12px;border:0;background:var(--bg);color:var(--text2);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.gc-segment button+button{border-left:1px solid var(--kit-bord-champ,var(--border))}
+.gc-segment button[aria-checked="true"]{background:var(--gc-accent-fond);color:var(--accent)}
+.gc-menu{position:relative}
+.gc-menu-liste{position:absolute;right:0;top:calc(100% + 6px);z-index:300;min-width:240px;padding:6px;display:grid;
+  background:var(--bg);border:1px solid var(--border);border-radius:var(--rayon-grand,4px);box-shadow:0 8px 30px var(--kit-ombre,rgba(0,0,0,.2))}
+.gc-menu-liste[hidden]{display:none}
+.gc-menu-liste button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;
+  border-radius:var(--rayon-moyen,3px);font-size:14px;color:var(--text);cursor:pointer}
+.gc-menu-liste button:hover,.gc-menu-liste button:focus-visible{background:var(--bg3)}
+.gc-menu-liste button:focus-visible{outline:2px solid var(--kit-focus,var(--accent));outline-offset:-2px}
+#appBody{grid-row:2;grid-column:1;display:flex;overflow:hidden;min-height:0;min-width:0}
 #previewPane{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;position:relative}
-#splitter{width:5px;background:var(--border);cursor:col-resize;flex-shrink:0;
-  opacity:0;pointer-events:none;
-  transition:opacity .22s cubic-bezier(.4,0,.2,1),background .12s}
-#splitter.visible{opacity:1;pointer-events:auto}
+#renderFrame{flex:1;border:none;background:var(--bg2);min-height:0}
+#splitter{width:6px;background:var(--border);cursor:col-resize;flex-shrink:0;display:none}
 #splitter:hover,#splitter.active{background:var(--gc-action)}
-#editorPane{flex:0 0 auto;width:0;display:flex;flex-direction:column;overflow:hidden;
-  border-left:1px solid var(--border);min-width:0;
-  transition:width .22s cubic-bezier(.4,0,.2,1)}
-#editorPane.open{min-width:160px}
+#editorPane{display:none;flex-direction:column;overflow:hidden;border-left:1px solid var(--border);min-width:200px;position:relative}
+#fen[data-vue="code"] #editorPane{display:flex;flex:0 0 auto}
+#fen[data-vue="code"] #splitter{display:block}
+#editBar{height:40px;display:flex;align-items:center;padding:0 12px;gap:8px;flex-shrink:0;background:var(--bg);border-bottom:1px solid var(--border)}
+#editBar .gc-titre-code{font-weight:700;font-size:14px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#saveStatus{font-size:14px;color:var(--text2);white-space:nowrap;flex-shrink:0}
 #aceEditor{flex:1;min-height:0;overflow:hidden}
-#renderFrame{flex:1;border:none;background:var(--bg);min-height:0}
-#editorEmpty{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:10px;pointer-events:none;
-  color:rgba(255,255,255,.25);font-size:14px;letter-spacing:.02em}
-#editorPane{position:relative}
+#editorEmpty{position:absolute;inset:40px 0 0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;pointer-events:none;color:var(--text2);font-size:14px;background:var(--bg2)}
+/* Seuils en px : la racine du widget est à 14 px, un rem n'y vaut pas 16 px. */
+/* étroit (< 768 px) : le code remplace le rendu au lieu de le partager */
+@container gc (max-width:768px){
+  #fen[data-vue="code"] #previewPane,#fen[data-vue="code"] #splitter{display:none}
+  #fen[data-vue="code"] #editorPane{flex:1;width:auto!important;border-left:0}
+}
+@container gc (max-width:704px){ .fen-contexte #sbDoc{display:none} }
+@container gc (max-width:640px){ .gc-btn .gc-lib{display:none} #agentToggle{padding:0;width:36px} }
+@container gc (max-width:544px){
+  .gc-etat{font-size:0;gap:0}
+  #artSelect{max-width:130px}
+  #navbar{gap:6px;padding:0 6px 0 10px}
+}
+@container gc (max-width:448px){
+  .fen-nom{display:none}
+  .gc-etat{font-size:0;gap:0}
+  .gc-segment button{padding:0 8px}
+  #artSelect{max-width:96px}
+}
+@container gc (max-width:352px){ .fen-marque,.gc-segment{display:none} .fen-actions{gap:4px} .gc-menu-code{display:flex!important} }
+/* ── Le panneau Agent : la conversation, l'avancement et les questions de l'assistant ─────────────────────────────── */
+#agentPane{grid-row:2;grid-column:1/-1;justify-self:end;width:min(416px,100%);height:100%;min-height:0;display:flex;flex-direction:column;
+  background:var(--bg);border-left:1px solid var(--border);box-shadow:-8px 0 24px -12px var(--kit-ombre,rgba(0,0,0,.25));z-index:50}
+#fen[data-agent="ferme"] #agentPane{display:none}
+@container gc (min-width:1024px){ #agentPane{grid-column:2;width:384px;box-shadow:none} }
+@container gc (min-width:1600px){ #agentPane{width:480px} }
+.ag-tete{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--border);flex:none}
+.ag-tete h2{font:700 16px/1.2 var(--ff-titre,inherit);margin:0;flex:1;color:var(--text)}
+#statusPanel{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain;background:var(--bg2)}
+#statusCards{display:flex;flex-direction:column;gap:10px}
+#statusCards:empty{display:none}
+#chatMsgs{display:flex;flex-direction:column;gap:10px}
+#chatMsgs:empty{display:none}
+#agAccueil{display:grid;gap:12px;color:var(--text)}
+#agAccueil[hidden]{display:none}
+#agAccueil h3{font:700 18px/1.25 var(--ff-titre,inherit);margin:0}
+#agAccueil p{margin:0;line-height:1.5;color:var(--text2);font-size:14px}
+.ag-departs{display:flex;flex-wrap:wrap;gap:8px}
+.ag-departs button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--kit-bord-champ,var(--border));background:var(--bg);
+  color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.ag-departs button:hover{border-color:var(--accent);color:var(--accent)}
+#wizardBackdrop{flex-direction:column;scroll-margin:12px}
+#wizardModal{display:flex;flex-direction:column}
+#wizardModal .wz-card{width:100%}
+#chatSection{flex:none;border-top:1px solid var(--border);background:var(--bg)}
+#chatBar{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;padding:10px 12px}
+#chatInput{min-height:44px;max-height:10rem;padding:10px 12px;border-radius:var(--rayon-moyen,3px);border:1.5px solid var(--kit-bord-champ,var(--border));
+  font:inherit;font-size:16px;color:var(--text);background:var(--bg);resize:none;line-height:1.4;overflow-y:auto}
+#chatInput:focus-visible{outline:2px solid var(--kit-focus,var(--accent));outline-offset:1px}
+#chatInput:disabled{opacity:.55;cursor:not-allowed}
+#chatSend{width:44px;height:44px;border:0;border-radius:var(--rayon-moyen,3px);background:var(--gc-action);color:var(--gc-action-texte);
+  display:grid;place-items:center;cursor:pointer}
+#chatSend:hover:not(:disabled){background:var(--gc-action-survol)}
+#chatSend:disabled{opacity:.45;cursor:not-allowed}
+#agNote{margin:0;padding:0 12px 10px;font-size:14px;color:var(--text2);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+#agNote[hidden]{display:none}
+#agNote button{all:unset;color:var(--accent);font-weight:700;text-decoration:underline;cursor:pointer}
+#agNote button:focus-visible{outline:2px solid var(--kit-focus,var(--accent))}
+.wz-msg{display:block;animation:ti .15s ease}
+.wz-msg-avatar{display:none}
+.wz-msg.user{align-self:flex-end;max-width:88%}
+.wz-msg-bubble{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.wz-msg.user .wz-msg-bubble{background:var(--gc-accent-fond);color:var(--text);padding:8px 12px;border-radius:var(--rayon-grand,4px)}
+.wz-msg.assistant .wz-msg-bubble{color:var(--text)}
+.wz-msg.assistant::before{content:'Agent';display:block;font-size:14px;font-weight:700;color:var(--text2);margin-bottom:2px}
 /* ACE scrollbars */
 .ace_scrollbar::-webkit-scrollbar{width:6px;height:6px}
 .ace_scrollbar::-webkit-scrollbar-track{background:transparent}
@@ -94,14 +173,13 @@ body{display:flex;flex-direction:column}
   animation:ti .2s ease;pointer-events:none}
 @keyframes ti{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 /* ── ZONE 1 — PLAN BANNER ──────────────────────────────────────────── */
-#planBanner{flex-shrink:0;background:var(--bg);border-bottom:1px solid var(--border);
-  z-index:60;font-size:14px;position:relative}
-.pb-main{display:flex;align-items:center;gap:8px;padding:8px 14px;cursor:pointer;
+#planBanner{flex:none;background:var(--bg);border-bottom:1px solid var(--border);font-size:14px;position:relative}
+.pb-main{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;min-height:40px;
   transition:background .12s;user-select:none}
 .pb-main:hover{background:var(--bg3)}
 .pb-chip{font-size:14px;font-weight:700;padding:3px 10px;border-radius:14px;
   background:var(--gc-accent-fond);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);white-space:nowrap}
-.pb-bar{flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden;min-width:60px}
+.pb-bar{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;min-width:60px}
 .pb-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent));border-radius:3px;
   transition:width .5s ease}
 .pb-stats{font-size:14px;color:var(--text2);white-space:nowrap}
@@ -119,30 +197,6 @@ body{display:flex;flex-direction:column}
   border:1px solid var(--border)}
 .pb-label{font-weight:600;flex-shrink:0;opacity:.8}
 .pb-content{line-height:1.4}
-/* ── ZONE 2 — MODAL BACKDROP ──────────────────────────────────────── */
-/* z-index 100 > statusPanel (60) : le modal bloquant couvre le panneau bas
-   pour ne jamais laisser un bouton submit recouvert (clic absorbe). */
-#wizardBackdrop{position:absolute;inset:0;z-index:100;
-  background:rgba(15,23,42,.35);backdrop-filter:blur(2px);
-  display:flex;align-items:center;justify-content:center;
-  animation:wz-fade-in .2s ease}
-@keyframes wz-fade-in{from{opacity:0}to{opacity:1}}
-#wizardModal{width:92%;max-width:480px;max-height:85%;overflow-y:auto;
-  display:flex;flex-direction:column}
-/* Le travail reste visible : en largeur, la card bloquante s'ouvre en panneau
-   lateral sans voile sur l'apercu ; en etroit, en feuille basse pleine largeur. */
-@media (min-width:720px){
-  #wizardBackdrop{inset:0 0 0 auto;width:min(460px,46%);background:var(--bg2,var(--bg3));
-    backdrop-filter:none;border-left:1px solid var(--border);
-    box-shadow:-8px 0 24px rgba(15,23,42,.08);align-items:stretch;justify-content:stretch;
-    animation:wz-slide-in .2s ease}
-  #wizardModal{width:100%;max-width:none;max-height:none;height:100%;padding:12px;box-sizing:border-box}
-}
-@media (max-width:719px){
-  #wizardBackdrop{align-items:flex-end}
-  #wizardModal{width:100%;max-width:none;max-height:88%}
-}
-@keyframes wz-slide-in{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
 .wz-field[hidden]{display:none}
 .wz-group{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .wz-group legend{padding:0;margin-bottom:2px}
@@ -152,39 +206,8 @@ body{display:flex;flex-direction:column}
 .wz-input[aria-invalid="true"]{border-color:var(--error)}
 .wz-form-error{color:var(--error);font-size:14px}
 .wz-form-error:empty{display:none}
-@media (prefers-reduced-motion:reduce){#wizardBackdrop{animation:none}}
-/* ── ZONE 3 — STATUS PANEL + CHAT ─────────────────────────────────── */
-#statusPanel{flex-shrink:0;border-top:1px solid var(--border);background:var(--bg2);
-  z-index:60;max-height:40%;overflow-y:auto;position:relative}
-#statusCards{padding:8px 12px;display:flex;flex-direction:column;gap:8px}
-#chatSection{display:none;border-top:1px solid var(--border);background:var(--bg2)}
-#chatSection.active{display:block}
-#chatMsgs{max-height:120px;overflow-y:auto;padding:6px 12px;display:flex;
-  flex-direction:column;gap:4px}
-.wz-msg{display:flex;gap:6px;align-items:flex-end;animation:ti .15s ease}
-.wz-msg.user{flex-direction:row-reverse}
-.wz-msg-avatar{width:20px;height:20px;border-radius:50%;flex-shrink:0;
-  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
-.wz-msg.user .wz-msg-avatar{background:var(--gc-action);color:var(--gc-action-texte)}
-.wz-msg.assistant .wz-msg-avatar{background:var(--border);color:var(--text2)}
-.wz-msg-bubble{max-width:82%;padding:6px 10px;border-radius:10px;font-size:14px;
-  line-height:1.5;word-break:break-word}
-.wz-msg.user .wz-msg-bubble{background:var(--gc-action);color:var(--gc-action-texte);border-bottom-right-radius:3px}
-.wz-msg.assistant .wz-msg-bubble{background:var(--bg);color:var(--text);
-  border:1px solid var(--border);border-bottom-left-radius:3px}
-#chatBar{display:flex;gap:7px;align-items:flex-end;padding:8px 12px}
-#chatInput{flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--border);
-  font-size:14px;font-family:inherit;color:var(--text);background:var(--bg);
-  outline:none;resize:none;line-height:1.45;max-height:80px;overflow-y:auto;
-  transition:border-color .12s}
-#chatInput:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 7%,transparent)}
-#chatInput:disabled{opacity:.45;cursor:not-allowed}
-#chatSend{width:var(--gc-cible);height:var(--gc-cible);flex-shrink:0;background:var(--gc-action);color:var(--gc-action-texte);
-  border:none;border-radius:8px;cursor:pointer;font-size:14px;
-  display:flex;align-items:center;justify-content:center;transition:all .12s}
-#chatSend:hover:not(:disabled){background:var(--gc-action-survol)}
-#chatSend:disabled{opacity:.4;cursor:not-allowed}
-/* card container — used in both modal (Zone 2) and status panel (Zone 3) */
+@media (prefers-reduced-motion:reduce){.wz-card,.wz-msg{animation:none}}
+/* cards de l'assistant — dans le panneau Agent */
 .wz-card{background:var(--bg);border-radius:12px;border:1px solid var(--border);
   box-shadow:0 2px 8px rgba(0,0,0,.06),0 0 1px rgba(0,0,0,.08);overflow:hidden;flex-shrink:0;
   animation:wz-ci .3s cubic-bezier(.34,1.15,.64,1)}
@@ -197,10 +220,10 @@ body{display:flex;flex-direction:column}
 .wz-hd{padding:14px 16px 12px;border-bottom:1px solid var(--border);flex-shrink:0;
   display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .wz-hd-l{flex:1;min-width:0}
-.wz-title{font-size:14px;font-weight:700;color:var(--text);line-height:1.3}
+.wz-title{font-size:16px;font-weight:700;font-family:var(--ff-titre,inherit);color:var(--text);line-height:1.3}
 .wz-subtitle{font-size:14px;color:var(--text2);margin-top:3px;line-height:1.4}
 .wz-hd-x{background:none;border:none;cursor:pointer;color:var(--text2);
-  font-size:14px;padding:2px 4px;line-height:1;opacity:.35;flex-shrink:0;
+  font-size:16px;min-width:32px;min-height:32px;line-height:1;opacity:.7;flex-shrink:0;
   border-radius:4px;transition:opacity .12s,background .12s}
 .wz-hd-x:hover{opacity:1;background:rgba(0,0,0,.05)}
 /* Compteur de file : plusieurs cards bloquantes attendent leur tour. */
@@ -319,70 +342,101 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
 </style>
 </head>
 <body>
-<nav id="navbar">
-  <div id="n-brand">
-    <div class="n-brackets">
-      <svg width="7" height="14" viewBox="0 0 12 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 6 2 12 8 18"/></svg>
-      <div id="dot" onclick="copyToken()" title="Déconnecté"></div>
-      <svg width="7" height="14" viewBox="12 0 12 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/></svg>
+<div id="fen" data-agent="ferme" data-vue="rendu">
+<header id="navbar">
+  <span class="fen-marque" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <h1 class="fen-nom">Coder</h1>
+  <span class="fen-contexte">
+    <span id="sbDoc"></span>
+    <span id="dot" class="gc-etat" role="status" title="Hors ligne">Hors ligne</span>
+  </span>
+  <span id="sbArts" hidden></span><span id="sbTables" hidden></span><span id="sbCanvas" hidden></span><span id="tokenBadge" hidden></span>
+  <div class="fen-actions">
+    <label class="gc-sr" for="artSelect">Artefact affiché</label>
+    <select id="artSelect" onchange="onArtSelect()"><option value="">— aucun —</option></select>
+    <div class="gc-segment" role="radiogroup" aria-label="Affichage">
+      <button type="button" role="radio" aria-checked="true" data-vue="rendu" onclick="choisirVue('rendu')">Rendu</button>
+      <button type="button" role="radio" aria-checked="false" data-vue="code" onclick="choisirVue('code')">Code</button>
     </div>
-    Coder
+    <button type="button" id="agentToggle" class="gc-btn" aria-pressed="false" aria-controls="agentPane" onclick="basculerAgent()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="gc-lib">Agent</span>
+    </button>
+    <div class="gc-menu">
+      <button type="button" id="menuBtn" class="gc-btn gc-btn--icone" aria-haspopup="menu" aria-expanded="false" aria-controls="menuListe" aria-label="Plus d'actions" onclick="basculerMenu()">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+      <div id="menuListe" class="gc-menu-liste" role="menu" hidden>
+        <button type="button" role="menuitem" onclick="fermerMenu();ouvrirReglagesAgent()">Réglages de l'agent intégré…</button>
+        <button type="button" role="menuitem" class="gc-menu-code" style="display:none" onclick="fermerMenu();togglePanel()">Rendu ou code</button>
+        <button type="button" role="menuitem" onclick="fermerMenu();copyToken()">Copier le jeton pour un client MCP</button>
+        <button type="button" role="menuitem" onclick="fermerMenu();loadArtefacts()">Recharger les artefacts</button>
+      </div>
+    </div>
   </div>
-  <span id="sbDoc" style="display:none"></span>
-  <span id="sbArts" style="display:none"></span>
-  <span id="sbTables" style="display:none"></span>
-  <span id="sbCanvas" style="display:none"></span>
-  <span id="tokenBadge" style="display:none"></span>
-  <div style="flex:1"></div>
-  <button id="panelToggle" class="off" onclick="togglePanel()" title="Ouvrir panel code">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-  </button>
-</nav>
-<div id="appBody">
+</header>
+<main id="appBody">
   <div id="previewPane">
-    <!-- Zone 1 — Plan banner (persistent, compact, above iframe) -->
-    <div id="planBanner" style="display:none">
-      <div class="pb-main" onclick="togglePlanDetail()">
-        <span class="pb-chip" id="pbChip">●</span>
-        <div class="pb-bar"><div class="pb-fill" id="pbFill"></div></div>
-        <span class="pb-stats" id="pbStats"></span>
-        <span class="pb-toggle">▾</span>
-      </div>
-      <div class="pb-detail" id="pbDetail" style="display:none">
-        <div id="pbSections"></div>
-      </div>
-    </div>
-    <!-- Zone 2 — Preview iframe + Modal overlay for blocking cards -->
-    <iframe id="renderFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
-    <div id="wizardBackdrop" style="display:none" onclick="event.target===this&&void 0">
-      <div id="wizardModal"></div>
-    </div>
-    <!-- Zone 3 — Status panel + Chat (bottom, collapsible) -->
-    <div id="statusPanel" style="display:none">
-      <div id="statusCards"></div>
-      <div id="chatSection">
-        <div id="chatMsgs"></div>
-        <div id="chatBar">
-          <textarea id="chatInput" rows="1" placeholder="Message…"
-            onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
-          <button id="chatSend" onclick="sendChat()" title="Envoyer">↑</button>
-        </div>
-      </div>
-    </div>
+    <iframe id="renderFrame" title="Rendu de l'artefact" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
   </div>
-  <div id="splitter"></div>
-  <div id="editorPane">
+  <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Largeur du code"></div>
+  <div id="editorPane" aria-label="Code de l'artefact">
     <div id="editBar">
-      <div style="flex:1"></div>
-      <span id="saveStatus"></span>
-      <select id="artSelect" onchange="onArtSelect()"><option value="">— aucun —</option></select>
+      <span class="gc-titre-code" id="codeTitre">Code</span>
+      <span id="saveStatus" role="status"></span>
     </div>
     <div id="aceEditor"></div>
     <div id="editorEmpty">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3e5de7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".4"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      <span>Sélectionne un artefact</span>
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <span>Choisis un artefact dans la barre</span>
     </div>
   </div>
+</main>
+<aside id="agentPane" aria-label="Agent">
+  <div class="ag-tete">
+    <h2>Agent</h2>
+    <button type="button" class="gc-btn gc-btn--icone" onclick="fermerAgent()" aria-label="Fermer le panneau Agent">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div id="planBanner" style="display:none">
+    <button type="button" class="pb-main" onclick="togglePlanDetail()" aria-expanded="false" aria-controls="pbDetail">
+      <span class="pb-chip" id="pbChip">●</span>
+      <span class="pb-bar" aria-hidden="true"><span class="pb-fill" id="pbFill" style="display:block"></span></span>
+      <span class="pb-stats" id="pbStats"></span>
+      <span class="pb-toggle" aria-hidden="true">▾</span>
+    </button>
+    <div class="pb-detail" id="pbDetail" style="display:none"><div id="pbSections"></div></div>
+  </div>
+  <div id="statusPanel" role="log" aria-live="polite" aria-label="Conversation">
+    <div id="agAccueil">
+      <h3>Que veux-tu construire ?</h3>
+      <p>Décris l'app en quelques mots : à quoi elle sert, qui s'en sert, ce qu'on y saisit. L'agent prépare les tables, puis les écrans, et te pose ses questions ici.</p>
+      <div class="ag-departs">
+        <button type="button" onclick="depart(this)">Un suivi de tâches</button>
+        <button type="button" onclick="depart(this)">Une carte de lieux</button>
+        <button type="button" onclick="depart(this)">Un formulaire de saisie</button>
+        <button type="button" onclick="depart(this)">Un tableau de bord</button>
+      </div>
+    </div>
+    <div id="chatMsgs"></div>
+    <div id="statusCards"></div>
+    <div id="wizardBackdrop" style="display:none"><div id="wizardModal"></div></div>
+  </div>
+  <div id="chatSection" class="active">
+    <div id="chatBar">
+      <label class="gc-sr" for="chatInput">Message à l'agent</label>
+      <textarea id="chatInput" rows="1" placeholder="Décris ce que tu veux…"
+        oninput="this.style.height='';this.style.height=Math.min(this.scrollHeight,160)+'px'"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+      <button id="chatSend" type="button" onclick="sendChat()" aria-label="Envoyer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </div>
+    <p id="agNote">Aucun agent ne lit encore cette conversation.
+      <button type="button" onclick="lancerAgentIntegre()">Lancer l'agent intégré</button>
+      <button type="button" onclick="copyToken()">ou copier le jeton pour Claude</button></p>
+  </div>
+</aside>
 </div>
 <script src="/harness/wizard-contrat.js"></script>
 <script>
@@ -773,10 +827,10 @@ window.addEventListener('message', async function(e) {
       src.postMessage({type:'grist-bridge-response',callbackId:cid,error:err.message},'*');
     }
   }
+  if (m.type === 'ouvrir-agent' && _estNotreCadre(e.source)) { ouvrirAgent(true); }
   if (m.type === 'art-select' && m.nom) {
     var sel = document.getElementById('artSelect');
     if (sel) { sel.value = m.nom; onArtSelect(); }
-    if (!_panelOpen) openPanel();
   }
   if (m.type === 'app-navigate') showToast('Navigate: ' + m.path, 'info');
   if (m.type === 'app-event') {
@@ -1075,7 +1129,7 @@ async function doRegister(msg) {
                   email: (msg && msg.userEmail) || (data && data.email) || null,
                   nom: (msg && msg.userName) || (data && data.name) || null};
     var dot = document.getElementById('dot');
-    dot.className = 'on'; dot.title = 'Connecté · cliquer pour copier token MCP';
+    dot.className = 'gc-etat on'; dot.textContent = 'Connecté'; dot.title = 'Connecté';
     document.getElementById('sbDoc').textContent = docTitle;
     listenSSE();
     // Hook harness agent LLM navigateur : _token défini + SSE lancé. Idempotent
@@ -1474,7 +1528,10 @@ async function onArtSelect(initOnly) {
   // canvas_patch / canvas_write sequences.
 }
 
-function setEditorHeader(art) { /* artSelect IS the header */ }
+function setEditorHeader(art) {
+  var c = document.getElementById('codeTitre');
+  if (c) c.textContent = art ? ('Code · ' + (art.Nom || '')) : 'Code';
+}
 
 // Les variables du thème telles que le widget les voit (clair ou sombre, d'après Grist) : une page servie en srcdoc
 // ne charge pas /theme/maison.css, on lui pose les valeurs résolues.
@@ -1505,35 +1562,33 @@ function renderEmpty() {
     'html,body{height:100%;font-family:var(--ff-texte,system-ui,sans-serif);background:var(--kit-fond);color:var(--kit-texte)}' +
     '.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:32px}' +
     '.hero{display:flex;flex-direction:column;align-items:center;gap:8px}' +
-    '.hero-icon{display:flex;align-items:center;gap:5px;color:var(--kit-accent)}' +
-    '.brand-dot{width:9px;height:9px;border-radius:50%;background:var(--kit-ok)}' +
+    '.hero-icon{display:grid;grid-template-columns:repeat(2,12px);gap:3px}' +
+    '.hero-icon i{width:12px;height:12px;border-radius:2px;background:var(--kit-accent)}.hero-icon i:nth-child(4){background:var(--kit-ok)}' +
     '.hero-label{font-size:20px;font-weight:700;color:var(--kit-texte);font-family:var(--ff-titre,inherit);letter-spacing:.01em}' +
     '.hint{font-size:16px;color:var(--kit-texte-2);text-align:center;max-width:320px;line-height:1.5}' +
     '.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:440px}' +
     '.tile{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:var(--rayon-moyen,3px);' +
     'border:1.5px solid var(--kit-bord-champ);background:var(--kit-surface);color:var(--kit-texte);font:inherit;font-size:14px;cursor:pointer}' +
+    '.tile--action{background:var(--kit-action);color:var(--kit-action-texte);border-color:var(--kit-action);font-weight:700}' +
     '.tile:hover{border-color:var(--kit-accent)}.tile:focus-visible{outline:2px solid var(--kit-focus);outline-offset:2px}' +
     '</style></head><body>' +
     '<div class="wrap">' +
     '<div class="hero">' +
-    '<div class="hero-icon">' +
-    '<svg width="9" height="18" viewBox="0 0 12 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="8 6 2 12 8 18"/></svg>' +
-    '<div class="brand-dot" aria-hidden="true"></div>' +
-    '<svg width="9" height="18" viewBox="12 0 12 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/></svg>' +
-    '</div>' +
+    '<div class="hero-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
     '<div class="hero-label">Coder</div>' +
     '</div>' +
     (n > 0
       ? '<div class="hint">'+n+' artefact'+(n>1?'s':'')+' · sélectionne pour voir le rendu</div>' +
         '<div class="tiles">'+tiles+'</div>'
       : '<div class="hint">'+({
-          qualifying: 'Décris ton projet à Claude pour commencer',
+          qualifying: 'Aucun écran pour l\'instant. Décris l\'app à l\'agent pour commencer.',
           assessing:  'Claude explore le document…',
           designing:  'Conception en cours…',
           building:   'Construction en cours — suis l\'avancement dans le panneau',
           verifying:  'Vérification finale en cours…',
           done:       'Application livrée ✓'
-        }[_currentContext] || 'Aucun artefact — demande à Claude d\'en créer un')+'</div>'
+        }[_currentContext] || 'Aucun artefact — demande à l\'agent d\'en créer un')+'</div>' +
+        '<button class="tile tile--action" onclick="window.parent.postMessage({type:\'ouvrir-agent\'},\'*\')">Parler à l\'agent</button>'
     ) +
     '</div>' +
     '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="art-select")window.parent.postMessage(e.data,"*");});<'+'/script>' +
@@ -1836,32 +1891,95 @@ async function captureScreenshot() {
 var SVG_CLOSE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
 var SVG_OPEN  = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
 
-function openPanel() {
-  _panelOpen = true;
-  var ep = document.getElementById('editorPane');
-  var sp = document.getElementById('splitter');
-  var pt = document.getElementById('panelToggle');
-  var w = ep._savedWidth || Math.round(document.getElementById('appBody').offsetWidth * 0.4);
-  ep.classList.add('open');
-  ep.style.width = w + 'px';
-  sp.classList.add('visible');
-  pt.innerHTML = SVG_OPEN; pt.classList.remove('off'); pt.title = 'Rendu plein';
-  // resize after CSS transition completes (~220ms)
-  setTimeout(function(){ if (_editor) _editor.resize(); }, 240);
+// ── Affichage : rendu seul, ou code (à côté du rendu en large, à sa place en étroit) ──
+function choisirVue(vue) {
+  var fen = document.getElementById('fen');
+  _panelOpen = (vue === 'code');
+  fen.setAttribute('data-vue', vue);
+  document.querySelectorAll('.gc-segment [role=radio]').forEach(function (b) {
+    b.setAttribute('aria-checked', String(b.getAttribute('data-vue') === vue));
+  });
+  if (_panelOpen) {
+    var ep = document.getElementById('editorPane');
+    var w = ep._savedWidth || Math.round(document.getElementById('appBody').offsetWidth * 0.45);
+    ep.style.width = w + 'px';
+  }
+  setTimeout(function(){ if (_editor) _editor.resize(); }, 30);
 }
-function closePanel() {
-  _panelOpen = false;
-  var ep = document.getElementById('editorPane');
-  ep.classList.remove('open');
-  ep.style.width = '0';
-  document.getElementById('splitter').classList.remove('visible');
-  var pt = document.getElementById('panelToggle');
-  pt.innerHTML = SVG_CLOSE; pt.classList.add('off'); pt.title = 'Ouvrir panel code';
-  setTimeout(function(){ if (_editor) _editor.resize(); }, 240);
+function openPanel() { choisirVue('code'); }
+function closePanel() { choisirVue('rendu'); }
+function togglePanel() { choisirVue(_panelOpen ? 'rendu' : 'code'); }
+// Le segment au clavier : flèches gauche/droite (motif radiogroup).
+document.addEventListener('keydown', function (ev) {
+  var b = ev.target; if (!b || !b.closest || !b.closest('.gc-segment')) return;
+  if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+  ev.preventDefault();
+  var vue = b.getAttribute('data-vue') === 'rendu' ? 'code' : 'rendu';
+  choisirVue(vue); var n = document.querySelector('.gc-segment [data-vue="'+vue+'"]'); if (n) n.focus();
+});
+
+// ── Le panneau Agent ──
+var _agentVu = false;
+function ouvrirAgent(focus) {
+  var fen = document.getElementById('fen');
+  fen.setAttribute('data-agent', 'ouvert');
+  document.getElementById('agentToggle').setAttribute('aria-pressed', 'true');
+  _agentVu = true;
+  if (focus) { var i = document.getElementById('chatInput'); if (i && !i.disabled) setTimeout(function(){ i.focus(); }, 0); }
 }
-function togglePanel() {
-  if (_panelOpen) closePanel(); else openPanel();
+function fermerAgent() {
+  document.getElementById('fen').setAttribute('data-agent', 'ferme');
+  var b = document.getElementById('agentToggle'); b.setAttribute('aria-pressed', 'false'); b.focus();
 }
+function basculerAgent() {
+  if (document.getElementById('fen').getAttribute('data-agent') === 'ouvert') fermerAgent(); else ouvrirAgent(true);
+}
+// Quelque chose arrive dans la conversation : on l'ouvre (sauf si la personne l'a fermée après l'avoir vue).
+function _agentActivite(force) {
+  var acc = document.getElementById('agAccueil'); if (acc) acc.hidden = true;
+  if (force || !_agentVu) ouvrirAgent(false);
+}
+function depart(btn) {
+  var i = document.getElementById('chatInput'); if (!i) return;
+  i.value = btn.textContent + ' : '; i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+}
+// L'agent intégré : se lance avec la configuration enregistrée (ou celle du pod) ; s'il manque quelque chose,
+// les réglages s'ouvrent avec le message.
+function lancerAgentIntegre() {
+  if (window.HarnessConfig && typeof HarnessConfig.launch === 'function') HarnessConfig.launch();
+  _refletNote();
+}
+function ouvrirReglagesAgent() { if (window.HarnessConfig) HarnessConfig.openPanel(); }
+function _agentLocalActif() {
+  return !!(window.HarnessAgent && typeof HarnessAgent.isStarted === 'function' && HarnessAgent.isStarted());
+}
+var _agentAParle = false;
+function _refletNote() {
+  var n = document.getElementById('agNote'); if (!n) return;
+  n.hidden = _agentAParle || _agentLocalActif();
+}
+// ── Le menu « Plus d'actions » (motif bouton de menu) ──
+function basculerMenu() {
+  var l = document.getElementById('menuListe');
+  if (l.hidden) { l.hidden = false; document.getElementById('menuBtn').setAttribute('aria-expanded','true'); var f = l.querySelector('[role=menuitem]'); if (f) f.focus(); }
+  else fermerMenu(true);
+}
+function fermerMenu(rendreFocus) {
+  var l = document.getElementById('menuListe'); if (!l || l.hidden) return;
+  l.hidden = true; var b = document.getElementById('menuBtn'); b.setAttribute('aria-expanded','false'); if (rendreFocus) b.focus();
+}
+document.addEventListener('keydown', function (ev) {
+  var l = document.getElementById('menuListe'); if (!l || l.hidden) return;
+  var items = Array.prototype.slice.call(l.querySelectorAll('[role=menuitem]'));
+  var i = items.indexOf(document.activeElement);
+  if (ev.key === 'Escape') { ev.preventDefault(); fermerMenu(true); }
+  else if (ev.key === 'ArrowDown') { ev.preventDefault(); items[(i + 1) % items.length].focus(); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  else if (ev.key === 'Tab') fermerMenu(false);
+});
+document.addEventListener('mousedown', function (ev) {
+  if (!ev.target.closest || !ev.target.closest('.gc-menu')) fermerMenu(false);
+});
 
 function initSplitter() {
   var sp = document.getElementById('splitter');
@@ -1933,6 +2051,7 @@ function updatePlanBanner(step) {
     banner.style.display = 'none'; return;
   }
   banner.style.display = 'block';
+  _agentActivite(false);
   var secs = step.sections || [];
   // Phase explicite du step (pilotee par le harness/contexte) prioritaire sur _currentContext.
   var ctx = step.phase || _currentContext || 'qualifying';
@@ -1943,8 +2062,8 @@ function updatePlanBanner(step) {
   document.getElementById('pbFill').style.width = pct + '%';
   // Phase chip
   var chip = document.getElementById('pbChip');
-  var phaseLabels = {qualifying:'Qualif.',assessing:'Explore',designing:'Design',
-    building:'Build',verifying:'Vérif.',done:'Livré'};
+  var phaseLabels = {qualifying:'Cadrage',assessing:'Exploration',designing:'Conception',
+    building:'Construction',verifying:'Vérification',done:'Livré'};
   chip.textContent = phaseLabels[ctx] || ctx;
   // Stats (from code sections, sinon %)
   var parts = [];
@@ -1965,9 +2084,9 @@ function togglePlanDetail() {
   var detail = document.getElementById('pbDetail');
   var main = document.querySelector('.pb-main');
   if (detail.style.display === 'none') {
-    detail.style.display = 'block'; main.classList.add('expanded');
+    detail.style.display = 'block'; main.classList.add('expanded'); main.setAttribute('aria-expanded','true');
   } else {
-    detail.style.display = 'none'; main.classList.remove('expanded');
+    detail.style.display = 'none'; main.classList.remove('expanded'); main.setAttribute('aria-expanded','false');
   }
 }
 
@@ -2006,12 +2125,12 @@ function showWizardCard(step, token) {
     // Blocking card → Zone 2 modal. Masquer le panneau bas tant que le modal
     // est ouvert (evite tout recouvrement du bouton submit).
     _wzRenderModal();
-    document.getElementById('statusPanel').style.display = 'none';
+    _agentActivite(true);
     _updateChatVisibility();
   } else {
     // Non-blocking card → Zone 3 status panel
     _rebuildStatusCards();
-    document.getElementById('statusPanel').style.display = 'block';
+    _agentActivite(false);
     _updateChatVisibility();
   }
 }
@@ -2040,8 +2159,8 @@ function _wzRenderModal() {
           + ' — les suivantes s\'afficheront apres celle-ci</div>';
   }
   modal.innerHTML = html;
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('role', 'region');
+  modal.removeAttribute('aria-modal');
   modal.setAttribute('aria-labelledby', 'wzt-' + _wzEsc(id));
   _wzBind(modal);
   // Focus sur le premier champ (ou bouton) de la card, sauf si l'utilisateur
@@ -2056,6 +2175,7 @@ function _wzRenderModal() {
     try { fr.srcdoc = decodeURIComponent(escape(atob(fr.getAttribute('data-srcdoc-b64')))); } catch(e) {}
   });
   backdrop.style.display = 'flex';
+  try { backdrop.scrollIntoView({block:'nearest'}); } catch (e) {}
 }
 
 function _rebuildStatusCards() {
@@ -2071,8 +2191,7 @@ function _rebuildStatusCards() {
   });
   container.innerHTML = html;
   _wzBind(container);
-  // Show/hide status panel
-  document.getElementById('statusPanel').style.display = html ? 'block' : 'none';
+
 }
 
 function closeWizardCard(id) {
@@ -2092,25 +2211,19 @@ function _wzRemove(id) {
   // _rebuildStatusCards restaure aussi le panneau bas masque pendant un modal bloquant
   _rebuildStatusCards();
   _updateChatVisibility();
-  // If nothing left, hide all
-  if (_wzOrder.length === 0) {
-    document.getElementById('statusPanel').style.display = 'none';
-  }
+
 }
 
 function closeWizard() {
   _wzCards = {}; _wzOrder = [];
   document.getElementById('wizardBackdrop').style.display = 'none';
   document.getElementById('wizardModal').innerHTML = '';
-  document.getElementById('statusPanel').style.display = 'none';
+  document.getElementById('statusCards').innerHTML = '';
   document.getElementById('planBanner').style.display = 'none';
 }
 
 function _updateChatVisibility() {
-  var cs = document.getElementById('chatSection');
-  // Show chat if any wizard cards are active or chat has history
-  var hasMsgs = document.getElementById('chatMsgs').children.length > 0;
-  cs.classList.toggle('active', _wzOrder.length > 0 || hasMsgs);
+  // La saisie est toujours là ; elle se met en attente pendant une question de l'assistant.
   // Pendant une card bloquante, le LLM attend la reponse du formulaire, pas un
   // message de chat : la saisie restait active et un message tape la partait
   // dans le vide pendant que l'agent continuait d'attendre.
@@ -2447,7 +2560,8 @@ document.addEventListener('keydown', function(ev) {
   var modal = document.getElementById('wizardModal');
   var actives = _wzOrder.filter(function(x){ var c = _wzCards[x]; return c && _wzIsBlocking(c.step); });
   if (!actives.length) return;
-  if (ev.key === 'Escape') { ev.preventDefault(); wzCancel(actives[0]); return; }
+  if (ev.key === 'Escape' && modal.contains(document.activeElement)) { ev.preventDefault(); wzCancel(actives[0]); return; }
+  return;  // la question est dans le panneau, pas dans une fenêtre modale : Tab circule librement
   if (ev.key !== 'Tab') return;
   var f = Array.prototype.filter.call(
     modal.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])'),
@@ -2831,17 +2945,16 @@ function updatePlanChip(ctx) {
   // Phase chip is now inside the plan banner — update it there
   var chip = document.getElementById('pbChip');
   if (!chip) return;
-  var labels = {qualifying:'Qualif.',assessing:'Explore',designing:'Design',
-    building:'Build',verifying:'Vérif.',done:'Livré'};
+  var labels = {qualifying:'Cadrage',assessing:'Exploration',designing:'Conception',
+    building:'Construction',verifying:'Vérification',done:'Livré'};
   chip.textContent = labels[ctx] || ctx || '';
 }
 
 function appendChatMsg(role, text) {
   var msgs = document.getElementById('chatMsgs');
   if (!msgs) return;
-  var sec = document.getElementById('chatSection');
-  if (sec) sec.classList.add('active');
-  document.getElementById('statusPanel').style.display = 'block';
+  if (role !== 'user') { _agentAParle = true; _refletNote(); }
+  _agentActivite(false);
   var div = document.createElement('div');
   div.className = 'wz-msg ' + (role === 'user' ? 'user' : 'assistant');
   var initials = role === 'user' ? 'U' : 'AI';
@@ -2849,7 +2962,7 @@ function appendChatMsg(role, text) {
     '<div class="wz-msg-avatar">'+initials+'</div>' +
     '<div class="wz-msg-bubble">'+(role==='user'?_wzEsc(text):_wzMd(text))+'</div>';
   msgs.appendChild(div);
-  msgs.scrollTop = msgs.scrollHeight;
+  var fil = document.getElementById('statusPanel'); if (fil) fil.scrollTop = fil.scrollHeight;
 }
 
 async function sendChat() {
@@ -2858,6 +2971,7 @@ async function sendChat() {
   var text = inp.value.trim();
   inp.value = '';
   inp.style.height = '';
+  _agentActivite(false);
   try {
     await fetch(BASE+'/chat/'+_token, {
       method:'POST',
@@ -2876,7 +2990,7 @@ function _wzUpdateChatState() {
   });
   inp.disabled = hasBlocking;
   btn.disabled = hasBlocking;
-  inp.placeholder = hasBlocking ? 'Réponds au formulaire ci-dessus…' : 'Message…';
+  inp.placeholder = hasBlocking ? 'Réponds d\'abord à la question' : 'Décris ce que tu veux…';
 }
 
 // Refus explicite d'une card bloquante : l'agent recoit status:'cancelled' et un
