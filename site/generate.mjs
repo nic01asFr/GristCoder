@@ -711,6 +711,7 @@ ${blocTete(v, code, l, inv)}
       <p><a href="${echapper(`${v.hub.url}${code === "fr" ? "" : `${code}/`}${v.hub.fiche}`)}">${echapper(l.libelles.ficheHub)}</a> · <a href="${echapper(`${v.hub.url}${code === "fr" ? "" : `${code}/`}${v.hub.famille.chemin}`)}">${echapper(v.hub.famille.nom)}</a> · <a href="${echapper(`${v.hub.url}${code === "fr" ? "" : `${code}/`}`)}">${echapper(l.libelles.tousProjets)}</a></p>
     </div>
   </footer>
+<script src="https://nic01asfr.github.io/reseau.js" data-projet="gristcoder" defer></script>
 </body>
 </html>
 `;
@@ -911,4 +912,12 @@ if (estPrincipal) {
   const r = generate();
   console.log(`[site] ${r.inventaire.outils} outils, ${r.inventaire.prompts} prompts, ${r.inventaire.ressources} ressources (v${r.inventaire.version}), maj ${r.maj ?? "inconnue"}`);
   for (const f of r.ecrits) console.log(`[site] écrit ${path.relative(RACINE, f)}`);
+}
+
+// Référencement commun aux vitrines (site/seo.mjs, site/seo.json) : description
+// courte, hreflang, Open Graph, données structurées, sitemap, llms.txt.
+if (estPrincipal) {
+  const { completer } = await import("./seo.mjs");
+  completer(DIST, JSON.parse(fs.readFileSync(new URL("./seo.json", import.meta.url), "utf8")));
+  console.log("[site] référencement complété (seo.mjs)");
 }

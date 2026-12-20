@@ -1,0 +1,21 @@
+{
+  "nom": "Grist Coder",
+  "depot": "https://github.com/nic01asFr/GristCoder",
+  "base": "/GristCoder/",
+  "licence": "MIT",
+  "sitemap": false,
+  "pages": [
+    {
+      "lang": "fr",
+      "fichier": "index.html",
+      "chemin": "",
+      "description": "Grist Coder construit une application métier dans un document Grist : tables, écrans et logique, par un agent IA guidé. Serveur MCP libre, auto-hébergé."
+    },
+    {
+      "lang": "en",
+      "fichier": "en/index.html",
+      "chemin": "en/",
+      "description": "Grist Coder builds a business application inside a Grist document: tables, screens and logic, by a guided AI agent. Free, self-hosted MCP server."
+    }
+  ]
+}
