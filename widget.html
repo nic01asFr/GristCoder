@@ -3334,6 +3334,15 @@ function updatePlanChip(ctx) {
   chip.textContent = labels[ctx] || ctx || '';
 }
 
+// Le design system n'a pas d'emoji : ceux qu'un modèle écrit quand même sont retirés de l'affichage
+// (une coche en tête de ligne devient un tiret, le reste disparaît).
+function _sansEmoji(s) {
+  return String(s == null ? '' : s)
+    .replace(/^(\s*)[\u2705\u2714\u2611]\uFE0F?\s*/gm, '$1- ')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/ {2,}/g, ' ');
+}
+
 function appendChatMsg(role, text) {
   var msgs = _filEl();
   if (!msgs) return;
@@ -3342,6 +3351,7 @@ function appendChatMsg(role, text) {
   var anc = msgs.querySelector('.fil-suites'); if (anc && role === 'user') anc.remove();
   var div = document.createElement('div');
   div.className = 'wz-msg ' + (role === 'user' ? 'user' : 'assistant');
+  if (role !== 'user') text = _sansEmoji(text);
   div.innerHTML = '<div class="wz-msg-bubble">'+(role==='user'?_wzEsc(text):_wzMd(text))+'</div>';
   _filInserer(div);
   return div;
