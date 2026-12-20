@@ -502,7 +502,12 @@
 
   function launch() {
     var cfg = _saveFromForm();
-    if (!cfg) return;                 // validation deja affichee
+    if (!cfg) {
+      // Lance depuis la conversation, panneau ferme : il faut montrer ce qui manque, sinon rien ne se passe.
+      var pn = _q('hcPanel');
+      if (pn && pn.hidden) { openPanel(); _saveFromForm(); }
+      return;
+    }
 
     if (!window.HarnessAgent || typeof window.HarnessAgent.start !== 'function') {
       _msg('err', 'HarnessAgent indisponible (module agent-loop.js non charge).');
