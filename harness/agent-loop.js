@@ -797,7 +797,7 @@
     // « fiche liee a la selection », « verifie a l'ecran » alors que rien de cela n'etait vrai
     // dans Grist. Quand un tour a ecrit dans le document, sa reponse finale ne part qu'apres
     // app_check ; une erreur lui revient comme le resultat de son propre appel, et il repart.
-    var aEcrit = false, controles = 0, MAX_CONTROLES = 2;
+    var aEcrit = false, controles = 0, MAX_CONTROLES = 2, range = false;
     // Le modele ecrit souvent son resume en meme temps que son dernier appel d'outil, puis le repete
     // mot pour mot : on ne l'affiche pas deux fois.
     var dejaDit = '';
@@ -842,7 +842,8 @@
                 return step();
               }
               var texte = resp.text || '';
-              if (!erreurs.length && _aOutil('app_ranger_pages')) {
+              if (!erreurs.length && !range && _aOutil('app_ranger_pages')) {
+                range = true;
                 var idr = 'ranger-' + Date.now().toString(36);
                 _ligneOutil(idr, 'app_ranger_pages', 'en-cours', '');
                 _execTool('app_ranger_pages', {}).then(function (r) {
@@ -925,7 +926,22 @@
               return _execTool(name, args).then(function (res) {
                 if (name === 'ask_user') { userAnswered = true; _carteEnCours = null; }
                 if (_ECRIT.test(name) && !_resultatEnErreur(res)) aEcrit = true;
-                if (name === 'app_check') aEcrit = false;
+                if (name === 'app_check') {
+                  aEcrit = false;
+                  // Le controle lance par l'agent lui-meme remplace celui de fin de tour : le rangement des pages
+                  // qui suivait ce dernier ne se faisait donc jamais. On le fait ici, une fois, si l'app passe.
+                  var rc = _jsonDe(res) || {};
+                  if (!_resultatEnErreur(res) && Array.isArray(rc.erreurs) && !rc.erreurs.length && !range
+                      && _aOutil('app_ranger_pages')
+                      && (rc.avertissements || []).some(function (a) { return /app_ranger_pages/.test(String(a)); })) {
+                    range = true;
+                    var idr2 = 'ranger-' + Date.now().toString(36);
+                    _ligneOutil(idr2, 'app_ranger_pages', 'en-cours', '');
+                    _execTool('app_ranger_pages', {}).then(function (r) {
+                      _ligneOutil(idr2, 'app_ranger_pages', _resultatEnErreur(r) ? 'erreur' : 'fait', '');
+                    }).catch(function () { _ligneOutil(idr2, 'app_ranger_pages', 'erreur', ''); });
+                  }
+                }
                 if (visible) _ligneOutil(tc.id, name, _resultatEnErreur(res) ? 'erreur' : 'fait', _detailOutil(args, res));
                 _memAdd({ role: 'tool', toolCallId: tc.id, name: name, content: _stringifyResult(res) });
               }).catch(function (err) {

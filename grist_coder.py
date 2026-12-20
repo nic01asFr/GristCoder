@@ -1611,10 +1611,8 @@ def _controle_code(nom: str, code: str, lie: bool) -> tuple:
         err.append(f"{nom} : la fenêtre de saisie se ferme à tout clic dans son formulaire (le fond qui la ferme contient le formulaire) — fermer seulement si event.target est le fond lui-même")
     if _re.search(r"\b(confirm|alert|prompt)\s*\(", code):
         avert.append(f"{nom} : boîte du navigateur (confirm/alert) — préférer une confirmation dans l'écran")
-    labels_sans_for = len(_re.findall(r"<label(?![^>]*\bfor=)[^>]*>(?:(?!</label>).)*</label>\s*<(?:input|select|textarea)(?![^>]*aria-label)",
-                                     code, _re.I | _re.S))
-    if labels_sans_for:
-        avert.append(f"{nom} : {labels_sans_for} champ(s) dont le libellé n'est pas relié (for/id) — illisible au lecteur d'écran")
+    # Les libelles poses juste avant leur champ sont relies par le socle a l'affichage (aidesEcran) :
+    # l'avertissement qui les comptait ici ne decrivait plus l'ecran tel qu'il est vu.
     return err, avert
 
 

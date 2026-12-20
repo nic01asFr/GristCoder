@@ -28,7 +28,7 @@ def test_le_controle_trouve_ce_que_la_construction_reelle_ratait():
     assert "--kit-inexistante" in texte
     assert "86400000" in texte
     assert "onRecord" in texte
-    assert any("libellé" in a for a in avert)
+    assert not any("libellé" in a for a in avert)   # le socle les relie à l'affichage
 
 
 def test_un_ecran_conforme_passe():
