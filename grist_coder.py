@@ -659,6 +659,9 @@ CYCLE GUIDE — 4 PHASES
       var(--kit-...) au lieu de couleurs en dur ; texte >= 14px, cibles >= 44px, jamais la couleur seule.
       THEME DU DOCUMENT : si Theme_document a un theme actif (ThemeDef), le plancher pose SES valeurs : ne fixe
       donc ni couleur, ni police (laisser font-family), ni mode dans l ecran ; pas de repli dans var().
+      CONFIRMER : await grist.ui.confirmer(message, {oui:'Supprimer', danger:true}) ; jamais confirm()/alert().
+      Fenetre sur fond cliquable : fermer seulement si event.target est le fond. <label for> + id sur chaque champ.
+      ESSAI : chaque ecran qui ecrit se prouve par app_essai (remplir, cliquer, voir) puis grist_sql.
       REGLAGES : la page d app a un bouton Apparence (couleurs, taille, pour la personne). Ce qui est propre a
       l ecran et utile a regler (colonnes affichees, blocs visibles, libelles, tri) se DECLARE :
       const r = await grist.reglages.declarer([{id,type:'interrupteur'|'choix'|'choix-multiple'|'texte',libelle,options,defaut}])
@@ -763,7 +766,7 @@ BOUCLE POST-WIZARD (apres chaque reponse interactive bloquante)
   3. Le wizard ne se ferme que sur plan_update(status='done') ou choix explicite utilisateur
   Objectif : le LLM ne laisse jamais l overlay vide apres une reponse — il enchaine toujours.
 
-OUTILS (36)
+OUTILS (38)
   Savoir   : savoir_faire(besoin=..., code=...)
              <- Recettes et pieges eprouves de l ecosysteme Grist. Aucune session requise :
                 appelable AVANT d ouvrir un document. Rend deux unites au plus, ~1,5 Ko.
@@ -775,6 +778,11 @@ OUTILS (36)
                      code = l extrait fautif).
                 Appliquer ce qui s applique, puis continuer : ne pas le rappeler pour le meme ecran.
   Plan     : plan_update              <- META-CONTROLE : persiste + _next_resources par phase
+  Essai    : app_essai(ecran, etapes)  <- JOUE de vrais gestes dans un ecran (remplir, choisir, cocher, cliquer,
+             voir, absent) comme une personne, et rend ce qui s'est passe. Seule preuve qu'une saisie marche :
+             app_essai (remplir + cliquer Creer + voir) PUIS grist_sql pour relire la ligne, puis la retirer.
+             Un ecran qui ecrit (addRow/updateRow/deleteRow) et n'a jamais reussi un essai fait echouer app_check.
+  Pages    : app_ranger_pages         <- ecrans d'abord (tableau de bord en tete), donnees ensuite, Coder a la fin.
   Controle : app_check                <- A APPELER AVANT D'ANNONCER QU'UNE APP EST FINIE. Verifie le document
              comme Grist le montre (references, dates, pages) et le code des ecrans (design system,
              liaison a la selection). Tant qu'il rend des erreurs, l'app n'est pas finie : corrige,
@@ -989,6 +997,7 @@ class UserRegistry:
 registry  = UserRegistry()
 _token_to_uid: dict[str, str] = {}
 _screenshot_waiters: dict[str, asyncio.Future] = {}
+_essai_waiters: dict[str, asyncio.Future] = {}
 # Round-trip d'ecriture navigateur : le serveur pousse des UserActions au widget,
 # qui les execute via grist.docApi.applyUserActions (bypass WAF + privileges owner)
 # puis acquitte sur POST /apply-result/{token}.
@@ -1608,7 +1617,41 @@ def _controle_code(nom: str, code: str, lie: bool) -> tuple:
     return err, avert
 
 
-async def _verifier_app(ctx) -> dict:
+async def _ranger_pages(ctx) -> dict:
+    async def sql(q):
+        r = await grist_post(ctx, "sql", {"sql": q, "args": []})
+        return [rec.get("fields", rec) for rec in r.get("records", [])]
+    pages = await sql("SELECT p.id, p.pagePos, p.indentation, v.id AS vue, v.name FROM _grist_Pages p "
+                      "JOIN _grist_Views v ON v.id = p.viewRef ORDER BY p.pagePos")
+    secs = await sql("SELECT parentId, parentKey FROM _grist_Views_section WHERE parentId > 0")
+    custom = {s["parentId"] for s in secs if s["parentKey"] == "custom"}
+    construction = {"coder", "coderbranche", "artefacts"}
+    tete = ("tableau de bord", "accueil", "dashboard", "synthese", "synthèse")
+    ecrans, donnees, outils = [], [], []
+    parent_donnees = None
+    for p in pages:
+        n = (p["name"] or "").strip().lower()
+        if n in construction:
+            outils.append(p)
+        elif n in ("données", "donnees"):
+            parent_donnees = p
+        elif p["vue"] in custom:
+            ecrans.append(p)
+        else:
+            donnees.append(p)
+    ecrans.sort(key=lambda p: (0 if any(m in (p["name"] or "").lower() for m in tete) else 1, p["pagePos"]))
+    ordre = ecrans + ([parent_donnees] if parent_donnees else []) + donnees + outils
+    actions = []
+    for i, p in enumerate(ordre, start=1):
+        ind = 1 if (parent_donnees and p in donnees) else 0
+        if p["pagePos"] != i or p["indentation"] != ind:
+            actions.append(["UpdateRecord", "_grist_Pages", p["id"], {"pagePos": i, "indentation": ind}])
+    if actions:
+        await _grist_apply_post(ctx, actions)
+    return {"ok": True, "ordre": [p["name"] for p in ordre], "modifiees": len(actions)}
+
+
+async def _verifier_app(ctx, uid_key: str = "") -> dict:
     async def sql(q):
         r = await grist_post(ctx, "sql", {"sql": q, "args": []})
         return [rec.get("fields", rec) for rec in r.get("records", [])]
@@ -1667,8 +1710,26 @@ async def _verifier_app(ctx) -> dict:
     vues_custom = {s["parentId"] for s in secs if s["parentKey"] == "custom"}
     brutes = [p["name"] for p in pages if p["vue"] not in vues_custom and not p["indentation"]
               and p["name"] not in ("Coder", "CoderBranche", "Artefacts")]
-    if vues_custom and brutes:
-        avert.append(f"tables brutes au premier niveau ({', '.join(brutes[:5])}) — les ranger en sous-pages d'une page « Données », après les écrans")
+    premier_ecran = next((i for i, p in enumerate(pages) if p["vue"] in vues_custom), None)
+    avant = [p["name"] for i, p in enumerate(pages) if premier_ecran is not None and i < premier_ecran
+             and p["vue"] not in vues_custom and (p["name"] or "").lower() not in ("coder", "coderbranche", "artefacts")]
+    if avant:
+        avert.append(f"pages de données avant les écrans ({', '.join(avant[:5])}) — app_ranger_pages les range")
+    # Un écran qui écrit doit avoir réussi un vrai essai (app_essai) depuis sa dernière modification :
+    # sans cela, « la saisie marche » n'est qu'une supposition (observé : une fenêtre qui se fermait
+    # au premier clic, annoncée « vérifiée »).
+    essais = getattr(ctx, "essais_reussis", {}) or {}
+    try:
+        maj = {a["Nom"]: (a.get("UpdatedAt") or 0) for a in await sql("SELECT Nom, UpdatedAt FROM Artefacts")}
+    except Exception:
+        maj = {}
+    widget = bool(uid_key) and _has_live_widget(uid_key, ctx.token)
+    for nom in sorted(controles):
+        if _re.search(r"\b(addRow|updateRow|deleteRow|applyUserActions|applyAndFetch)\s*\(", arts.get(nom, "")):
+            if essais.get(nom, 0) < (maj.get(nom) or 0) or nom not in essais:
+                msg = (f"{nom} : écran de saisie jamais essayé depuis sa dernière modification — "
+                       "app_essai (remplir, cliquer, voir) puis grist_sql pour relire la ligne")
+                (erreurs if widget else avert).append(msg)
     for nom, code in arts.items():
         if nom not in controles and code:
             e, a = _controle_code(nom, code, False)
@@ -3024,6 +3085,36 @@ TOOLS = [
                      "required": ["table_id", "records"]}},
 
     # Document structure
+    {"name": "app_essai",
+     "description": (
+         "Joue de vrais gestes dans un ecran affiche par le widget, comme une personne : remplir un champ, "
+         "choisir une option, cocher, cliquer un bouton, verifier qu'un texte est (ou n'est plus) a l'ecran. "
+         "Les champs se designent par leur libelle (ou name, placeholder, css:selecteur), les boutons par leur "
+         "texte. Rend chaque etape (ok ou l'erreur exacte), les erreurs de la page, les boites du navigateur et le "
+         "texte final de l'ecran. Necessite le widget ouvert. Apres une saisie : relire la table avec grist_sql. "
+         "Exemple : [{action:'cliquer',cible:'Nouvelle intervention'},{action:'remplir',champ:'Titre',valeur:'ESSAI'},"
+         "{action:'choisir',champ:'Batiment',valeur:'Siege Nord'},{action:'remplir',champ:'Date prevue',valeur:'2027-01-15'},"
+         "{action:'cliquer',cible:'Creer'},{action:'voir',texte:'ESSAI'}]"
+     ),
+     "inputSchema": {"type": "object", "properties": {
+         "ecran": {"type": "string", "description": "Nom de l'artefact a essayer (defaut : celui affiche)"},
+         "etapes": {"type": "array", "description": "Gestes, dans l'ordre (30 au plus)", "items": {"type": "object", "properties": {
+             "action": {"type": "string", "enum": ["cliquer", "remplir", "choisir", "cocher", "voir", "absent", "attendre"]},
+             "cible": {"type": "string"}, "champ": {"type": "string"}, "valeur": {}, "texte": {"type": "string"},
+             "ms": {"type": "number"}}, "required": ["action"]}},
+         "confirmer": {"type": "boolean", "description": "Reponse aux confirm() du navigateur (defaut true)"},
+         "continuer": {"type": "boolean", "description": "Continuer apres une etape en echec (defaut false)"},
+         "token": {"type": "string"}},
+         "required": ["etapes"]}},
+
+    {"name": "app_ranger_pages",
+     "description": (
+         "Range les pages du document : les ecrans de l'app d'abord (tableau de bord ou accueil en tete), puis les "
+         "pages de donnees, puis les pages de construction (Coder, Artefacts). Remet tout au premier niveau, sauf les "
+         "sous-pages d'une page nommee Donnees. N'efface rien."
+     ),
+     "inputSchema": {"type": "object", "properties": {"token": {"type": "string"}}}},
+
     {"name": "app_check",
      "description": (
          "Controle d'une app avant d'annoncer qu'elle est finie. Lit le document comme Grist le montre "
@@ -7943,9 +8034,50 @@ async def call_tool(uid_key, mcp_sid, name, args):
         return sortie
 
     # ── Document structure
+    if name == "app_essai":
+        etapes = args.get("etapes")
+        if not isinstance(etapes, list) or not etapes:
+            return {"error": "etapes : une liste de gestes est requise (voir l'exemple de la description)."}
+        if not _has_live_widget(uid_key, ctx.token):
+            return {"error": "Aucun widget ouvert sur ce document : app_essai joue les gestes dans le widget. "
+                             "Ouvrir la page Coder puis recommencer."}
+        ident = secrets.token_hex(6)
+        fut = asyncio.get_event_loop().create_future()
+        _essai_waiters[f"{ctx.token}:{ident}"] = fut
+        _push(uid_key, {"type": "essai_request", "token": ctx.token, "id": ident, "ecran": args.get("ecran") or "",
+                        "etapes": etapes[:30], "confirmer": args.get("confirmer", True),
+                        "continuer": bool(args.get("continuer")), "pause": args.get("pause")})
+        try:
+            res = await asyncio.wait_for(fut, timeout=45.0)
+        except asyncio.TimeoutError:
+            _essai_waiters.pop(f"{ctx.token}:{ident}", None)
+            return {"error": "Pas de reponse du widget en 45 s (page fermee ou ecran bloque)."}
+        if not isinstance(res, dict) or res.get("erreur"):
+            return {"error": (res or {}).get("erreur", "essai impossible")}
+        res["ok"] = res.get("reussies") == res.get("demandees") and not res.get("erreurs_page")
+        if res["ok"]:
+            nom = args.get("ecran") or ctx.current_art_nom or ""
+            essais = getattr(ctx, "essais_reussis", None)
+            if essais is None:
+                essais = ctx.essais_reussis = {}
+            if any(e.get("action") in ("cliquer",) for e in etapes if isinstance(e, dict)):
+                essais[nom] = time.time()
+        if res.get("boites_navigateur"):
+            res["_note"] = ("L'ecran utilise des boites du navigateur (confirm/alert) : preferer "
+                            "await grist.ui.confirmer(message) qui reste dans l'ecran.")
+        res["_hint"] = ("Toutes les etapes ont reussi : relire la table avec grist_sql pour verifier ce qui a ete ecrit."
+                        if res["ok"] else "Une etape a echoue : lire 'erreur', corriger l'ecran, puis rejouer l'essai.")
+        return res
+
+    if name == "app_ranger_pages":
+        try:
+            return await _ranger_pages(ctx)
+        except Exception as e:
+            return {"error": f"Rangement impossible : {e}"}
+
     if name == "app_check":
         try:
-            return await _verifier_app(ctx)
+            return await _verifier_app(ctx, uid_key)
         except Exception as e:
             return {"error": f"Controle impossible : {e}"}
 
@@ -9263,6 +9395,18 @@ async def screenshot(request: Request):
         fut.set_result(image)
         return {"ok": True}
     return {"ok": False, "error": "Pas de waiter actif pour ce token."}
+
+
+@app.post("/essai-result")
+async def essai_result(request: Request):
+    data, err = await _read_json(request)
+    if err: return err
+    cle = f"{data.get('token', '')}:{data.get('id', '')}"
+    fut = _essai_waiters.pop(cle, None)
+    if fut and not fut.done():
+        fut.set_result(data.get("resultat") or {})
+        return {"ok": True}
+    return {"ok": False, "error": "Pas d'essai en attente pour ce jeton."}
 
 
 @app.post("/apply-result/{token}")

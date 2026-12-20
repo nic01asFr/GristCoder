@@ -986,6 +986,208 @@ function reglagesEcranDefaut() {
   if (_currentArt) renderArt(_currentArt);
 }
 
+// ── Aides injectées dans chaque écran (socle) ─────────────────────────────────
+// Écrites comme de vraies fonctions et injectées par toString() : jamais de chaîne de code à la main.
+// AUCUNE séquence de fermeture de balise script ici (le parseur HTML couperait la page).
+
+// 1. Libellés reliés à leur champ, et confirmation dans l'écran (grist.ui.confirmer).
+function aidesEcran() {
+  var n = 0;
+  function relier() {
+    var labels = document.querySelectorAll('label:not([for])');
+    for (var i = 0; i < labels.length; i++) {
+      var l = labels[i];
+      if (l.querySelector('input,select,textarea')) continue;          // le champ est dans le libellé : déjà relié
+      var c = l.nextElementSibling;
+      while (c && /^(BR|SPAN|SMALL)$/.test(c.tagName) && !c.querySelector('input,select,textarea')) c = c.nextElementSibling;
+      if (c && !/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)) c = null;
+      if (!c) {
+        var p = l.parentElement;                                       // bloc d'un seul libellé et d'un seul champ
+        if (p && p.querySelectorAll('label').length === 1 && p.querySelectorAll('input,select,textarea').length === 1)
+          c = p.querySelector('input,select,textarea');
+      }
+      if (!c || c.type === 'hidden') continue;
+      if (!c.id) c.id = 'gc-champ-' + (++n);
+      l.setAttribute('for', c.id);
+    }
+  }
+  function lancer() {
+    relier();
+    try { new MutationObserver(function () { relier(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  }
+  if (document.body) lancer(); else document.addEventListener('DOMContentLoaded', lancer);
+
+  // Confirmation dans l'écran : promesse de booléen, au design system, au clavier (Échap = non).
+  function confirmer(message, opts) {
+    opts = opts || {};
+    return new Promise(function (ok) {
+      var fond = document.createElement('div');
+      fond.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;'
+        + 'background:color-mix(in srgb, var(--kit-texte) 35%, transparent);padding:16px');
+      var boite = document.createElement('div');
+      boite.setAttribute('role', 'alertdialog');
+      boite.setAttribute('aria-modal', 'true');
+      boite.setAttribute('style', 'background:var(--kit-surface);color:var(--kit-texte);border:1px solid var(--kit-bord);'
+        + 'border-radius:var(--rayon-grand);padding:20px;max-width:440px;width:100%;font-size:16px');
+      var p = document.createElement('p');
+      p.id = 'gc-confirmer-texte';
+      p.textContent = String(message || '');
+      p.setAttribute('style', 'margin:0 0 16px');
+      boite.setAttribute('aria-describedby', p.id);
+      var barre = document.createElement('div');
+      barre.setAttribute('style', 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap');
+      var non = document.createElement('button');
+      non.type = 'button';
+      non.textContent = opts.non || 'Annuler';
+      var oui = document.createElement('button');
+      oui.type = 'button';
+      oui.textContent = opts.oui || 'Confirmer';
+      oui.setAttribute('style', 'background:' + (opts.danger ? 'var(--kit-alerte)' : 'var(--kit-action)')
+        + ';color:' + (opts.danger ? 'var(--kit-surface)' : 'var(--kit-action-texte)') + ';border-color:transparent');
+      barre.appendChild(non); barre.appendChild(oui);
+      boite.appendChild(p); boite.appendChild(barre); fond.appendChild(boite);
+      var avant = document.activeElement;
+      function fin(v) {
+        document.removeEventListener('keydown', clavier, true);
+        if (fond.parentNode) fond.parentNode.removeChild(fond);
+        try { if (avant && avant.focus) avant.focus(); } catch (e) {}
+        ok(v);
+      }
+      function clavier(e) { if (e.key === 'Escape') { e.preventDefault(); fin(false); } }
+      non.addEventListener('click', function () { fin(false); });
+      oui.addEventListener('click', function () { fin(true); });
+      fond.addEventListener('mousedown', function (e) { if (e.target === fond) fin(false); });
+      document.addEventListener('keydown', clavier, true);
+      document.body.appendChild(fond);
+      non.focus();
+    });
+  }
+  window.grist = window.grist || {};
+  window.grist.ui = window.grist.ui || {};
+  window.grist.ui.confirmer = confirmer;
+}
+
+// 2. Joueur de gestes pour app_essai : remplit, choisit, coche, clique comme une personne le ferait
+// (pointeur enfoncé puis relâché, puis clic, événements qui remontent), et rend ce qui s'est passé.
+function essaiEcran() {
+  function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim().toLowerCase(); }
+  function visible(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    var r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+  }
+  function texteDe(el) { return norm(el.innerText || el.value || el.getAttribute('aria-label') || el.title || ''); }
+  function parSelecteur(cible) { return /^css:/.test(cible) ? document.querySelector(cible.slice(4)) : null; }
+  function cliquable(cible) {
+    var el = parSelecteur(cible); if (el) return el;
+    var c = norm(cible);
+    var l = [].slice.call(document.querySelectorAll('button,a,[role=button],input[type=submit],input[type=button],summary,[role=tab],[role=menuitem],[onclick]')).filter(visible);
+    var ex = l.filter(function (e) { return texteDe(e) === c; });
+    if (ex.length) return ex[ex.length - 1];                    // le dernier : celui d'une fenêtre ouverte par-dessus
+    var pa = l.filter(function (e) { return texteDe(e).indexOf(c) !== -1; });
+    return pa.length ? pa[pa.length - 1] : null;
+  }
+  function nomsDe(e) {
+    var n = [e.getAttribute('aria-label'), e.name, e.placeholder, e.id];
+    if (e.id) { var lf = document.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(e.id) : e.id) + '"]'); if (lf) n.push(lf.innerText); }
+    var pl = e.closest('label'); if (pl) n.push(pl.innerText);
+    var prec = e.previousElementSibling;                       // le libellé posé juste avant le champ
+    while (prec && !/^(LABEL|INPUT|SELECT|TEXTAREA)$/.test(prec.tagName)) prec = prec.previousElementSibling;
+    if (prec && prec.tagName === 'LABEL' && !prec.getAttribute('for')) n.push(prec.innerText);
+    var p = e.parentElement;                                   // ou celui du bloc, s'il n'y a qu'un champ dedans
+    if (p && p.querySelectorAll('input,select,textarea').length === 1) { var l2 = p.querySelector('label'); if (l2) n.push(l2.innerText); }
+    var lb = e.getAttribute('aria-labelledby'); if (lb) { var x = document.getElementById(lb); if (x) n.push(x.innerText); }
+    return n.filter(Boolean).map(norm);
+  }
+  function champ(cible) {
+    var el = parSelecteur(cible); if (el) return el;
+    var c = norm(cible);
+    var l = [].slice.call(document.querySelectorAll('input,select,textarea')).filter(function (e) { return e.type !== 'hidden' && visible(e); });
+    var ex = l.filter(function (e) { return nomsDe(e).indexOf(c) !== -1; });
+    if (ex.length) return ex[ex.length - 1];
+    var pa = l.filter(function (e) { return nomsDe(e).some(function (x) { return x.indexOf(c) !== -1; }); });
+    return pa.length ? pa[pa.length - 1] : null;
+  }
+  function souris(el, type) {
+    var C = (type.indexOf('pointer') === 0 && window.PointerEvent) ? PointerEvent : MouseEvent;
+    el.dispatchEvent(new C(type, { bubbles: true, cancelable: true, view: window, button: 0 }));
+  }
+  function appuyer(el) {
+    try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (t) { souris(el, t); });
+    if (el.focus) el.focus();
+    el.click();
+  }
+  function poser(el, v) {
+    appuyer(el);                                               // on clique d'abord dans le champ, comme une personne
+    if (!el.isConnected) throw new Error('le champ a disparu au clic (la fenêtre s\'est fermée ?)');
+    if (el.tagName === 'SELECT') {
+      var o = [].find.call(el.options, function (o) { return norm(o.text) === norm(v) || o.value === String(v); })
+        || [].find.call(el.options, function (o) { return norm(o.text).indexOf(norm(v)) !== -1; });
+      if (!o) throw new Error('option introuvable : ' + v + ' (proposées : ' + [].map.call(el.options, function (o) { return o.text; }).join(', ') + ')');
+      el.value = o.value;
+    } else if (el.type === 'checkbox' || el.type === 'radio') {
+      el.checked = !(v === false || v === 'false' || v === 'non' || v === 0);
+    } else {
+      var d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value');
+      if (d && d.set) d.set.call(el, String(v)); else el.value = String(v);
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function attendre(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  window.addEventListener('message', async function (e) {
+    var d = e.data;
+    if (!d || d.type !== 'run-essai') return;
+    var res = [], erreurs = [], dialogues = [];
+    function surErreur(ev) { erreurs.push(String((ev && (ev.message || (ev.reason && (ev.reason.message || ev.reason)))) || ev).slice(0, 300)); }
+    window.addEventListener('error', surErreur);
+    window.addEventListener('unhandledrejection', surErreur);
+    var conf = window.confirm, al = window.alert;
+    window.confirm = function (m) { dialogues.push('confirm : ' + m); return d.confirmer !== false; };
+    window.alert = function (m) { dialogues.push('alert : ' + m); };
+    var etapes = (d.etapes || []).slice(0, 30);
+    for (var i = 0; i < etapes.length; i++) {
+      var s = etapes[i] || {}, a = s.action, el;
+      try {
+        if (a === 'cliquer') {
+          el = cliquable(String(s.cible || ''));
+          if (!el) throw new Error('rien à cliquer qui s\'appelle « ' + s.cible + ' »');
+          appuyer(el);
+        } else if (a === 'remplir' || a === 'choisir' || a === 'cocher') {
+          el = champ(String(s.champ || s.cible || ''));
+          if (!el) throw new Error('champ introuvable : « ' + (s.champ || s.cible) + ' »');
+          poser(el, a === 'cocher' ? (s.valeur === undefined ? true : s.valeur) : s.valeur);
+        } else if (a === 'voir') {
+          await attendre(300);
+          if (norm(document.body.innerText).indexOf(norm(s.texte)) === -1) throw new Error('texte absent de l\'écran : « ' + s.texte + ' »');
+        } else if (a === 'absent') {
+          await attendre(300);
+          if (norm(document.body.innerText).indexOf(norm(s.texte)) !== -1) throw new Error('texte toujours à l\'écran : « ' + s.texte + ' »');
+        } else if (a === 'attendre') {
+          await attendre(Math.min(Number(s.ms) || 500, 5000));
+        } else {
+          throw new Error('action inconnue : ' + a + ' (cliquer, remplir, choisir, cocher, voir, absent, attendre)');
+        }
+        await attendre(Math.min(Number(d.pause) || 450, 2000));
+        res.push({ etape: i + 1, action: a, ok: true });
+      } catch (x) {
+        res.push({ etape: i + 1, action: a, ok: false, erreur: String(x && x.message || x) });
+        if (d.continuer !== true) break;
+      }
+    }
+    await attendre(600);
+    window.confirm = conf; window.alert = al;
+    window.removeEventListener('error', surErreur);
+    window.removeEventListener('unhandledrejection', surErreur);
+    var ouvertes = [].slice.call(document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]')).filter(visible).length;
+    (e.source || window.parent).postMessage({ type: 'essai-data', id: d.id, resultat: {
+      etapes: res, reussies: res.filter(function (r) { return r.ok; }).length, demandees: etapes.length,
+      erreurs_page: erreurs.slice(0, 10), boites_navigateur: dialogues.slice(0, 10), fenetres_ouvertes: ouvertes,
+      ecran: document.body.innerText.replace(/\s+\n/g, '\n').slice(0, 2500) } }, '*');
+  });
+}
+
 // ── prepareWidgetHTML ───────────────────────────────────────────────────────
 function prepareWidgetHTML(html, ctx) {
   ctx = ctx || {};
@@ -1060,7 +1262,8 @@ function prepareWidgetHTML(html, ctx) {
   var apTag = '<' + 'script>(function(r){' + (ap.mode ? 'r.setAttribute("data-mode",' + JSON.stringify(ap.mode) + ');' : '')
     + (ap.taille && ap.taille !== 'normale' ? 'r.setAttribute("data-taille",' + JSON.stringify(ap.taille) + ');' : '')
     + '})(document.documentElement);window.__REGLAGES__=' + jsonForScript(_reglagesValeurs(_nomArt())) + ';<' + '/script>';
-  var init = diagTag + apTag + dsfrInject + bridgeTag + userTag + '<script>window.__APP_STATE__=' + jsonForScript(stateClean) +
+  var aidesTag = '<' + 'script>(' + aidesEcran.toString() + ')();(' + essaiEcran.toString() + ')();<' + '/script>';
+  var init = diagTag + apTag + dsfrInject + bridgeTag + userTag + aidesTag + '<script>window.__APP_STATE__=' + jsonForScript(stateClean) +
     ';window.__APP_ROUTE__=' + jsonForScript(ctx.route || '/') + ';' + APP_RUNTIME_SCRIPT + '<' + '/script>';
   return html.includes('</head>') ? html.replace('</head>', init + '</head>') : init + html;
 }
@@ -1686,6 +1889,7 @@ function listenSSE() {
           renderArtSelect();
         }
         if (ev.type === 'screenshot_request') captureScreenshot();
+        if (ev.type === 'essai_request') jouerEssai(ev);
         if (ev.type === 'apply_request') applyFromServer(ev.actions, ev.token);
         if (ev.type === 'wizard_step')    showWizardCard(ev.step, ev.token);
         if (ev.type === 'wizard_close')   { if(ev.card_id) closeWizardCard(ev.card_id); else closeWizard(); }
@@ -2279,6 +2483,43 @@ function autoSave() {
 }
 
 // ── SCREENSHOT ───────────────────────────────────────────────────────────────
+// app_essai : le serveur demande de jouer des gestes dans un écran. On affiche l'écran demandé, on attend
+// qu'il soit prêt, on transmet les gestes au joueur injecté dans l'écran, puis on renvoie ce qui s'est passé.
+async function jouerEssai(ev) {
+  var resultat;
+  try {
+    if (ev.ecran && (!_currentArt || _currentArt.Nom !== ev.ecran)) {
+      var a = _artefactsMap[ev.ecran];
+      if (!a) throw new Error('écran introuvable : ' + ev.ecran);
+      _currentArt = a;
+      var sel = document.getElementById('artSelect'); if (sel) sel.value = a.Nom;
+      renderArt(a);
+    } else if (ev.recharger !== false && _currentArt) {
+      renderArt(_currentArt);                 // on part d'un écran neuf, sans état laissé par un essai précédent
+    }
+    var frame = document.getElementById('renderFrame');
+    await new Promise(function (r) { var fait = false; frame.addEventListener('load', function () { if (!fait) { fait = true; r(); } }, { once: true }); setTimeout(function () { if (!fait) { fait = true; r(); } }, 2500); });
+    await new Promise(function (r) { setTimeout(r, Math.min(Number(ev.attente) || 1200, 6000)); });   // chargement des données
+    resultat = await new Promise(function (ok, ko) {
+      var minuteur = setTimeout(function () { window.removeEventListener('message', h); ko(new Error('pas de réponse de l\'écran en 30 s')); }, 30000);
+      function h(e) {
+        if (e.data && e.data.type === 'essai-data' && e.data.id === ev.id) {
+          clearTimeout(minuteur); window.removeEventListener('message', h); ok(e.data.resultat);
+        }
+      }
+      window.addEventListener('message', h);
+      frame.contentWindow.postMessage({ type: 'run-essai', id: ev.id, etapes: ev.etapes, confirmer: ev.confirmer,
+                                        continuer: ev.continuer, pause: ev.pause }, '*');
+    });
+  } catch (e) {
+    resultat = { erreur: String(e && e.message || e) };
+  }
+  try {
+    await fetch(BASE + '/essai-result', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: _token, id: ev.id, resultat: resultat }) });
+  } catch (e) { console.warn('essai :', e.message); }
+}
+
 async function captureScreenshot() {
   try {
     var frame = document.getElementById('renderFrame');
@@ -2871,7 +3112,7 @@ var _OUTIL_LIBELLES = {
   canvas_write:'Écrit l\u2019écran', canvas_patch:'Modifie l\u2019écran', canvas_read:'Relit l\u2019écran',
   canvas_select:'Choisit l\u2019écran', canvas_screenshot:'Regarde l\u2019écran', artefact_init:'Prépare un écran',
   artefact_publish:'Publie l\u2019écran', savoir_faire:'Consulte le savoir-faire',
-  plan_design:'Consulte les spécialistes', app_check:'Contrôle l\'app', grist_records_add:'Ajoute des lignes', grist_records_patch:'Modifie des lignes',
+  plan_design:'Consulte les spécialistes', app_check:'Contrôle l\'app', app_essai:'Essaie l\'écran', app_ranger_pages:'Range les pages', grist_records_add:'Ajoute des lignes', grist_records_patch:'Modifie des lignes',
   grist_records_delete:'Supprime des lignes', grist_view_list:'Lit les pages', grist_view_update:'Modifie une page',
   grist_column_update:'Modifie une colonne', canvas_list:'Liste les écrans', artefact_list:'Liste les écrans'
 };

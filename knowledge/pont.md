@@ -97,6 +97,25 @@ police ou un mode dans un écran : écris `var(--kit-…)`, laisse `font-family`
 suivra le document, le mode sombre et les réglages de la personne. N'ajoute aucune valeur de repli
 dans `var()` : le plancher pose toujours les variables.
 
+## Confirmer, relier — `grist.ui`
+
+`const ok = await grist.ui.confirmer('Supprimer « Fuite toiture » ?', { oui: 'Supprimer', danger: true })`
+ouvre une confirmation dans l'écran, au design system et au clavier (Échap = non). N'utilise jamais
+`confirm()` ni `alert()` : ce sont des boîtes du navigateur, hors thème, qui bloquent la page.
+
+Le socle relie chaque `<label>` à son champ (attribut `for`) quand l'écran ne l'a pas fait : le lecteur
+d'écran annonce alors le libellé. Écris quand même `<label for="titre">` et `id="titre"`.
+
+Une fenêtre de saisie posée sur un fond qui la ferme au clic ne se ferme que si `event.target` est le fond
+lui-même : sinon le premier clic dans le formulaire (une liste, une date, le bouton) la ferme avant l'envoi.
+
+## Prouver qu'une saisie marche — `app_essai`
+
+Un écran qui écrit n'est fini qu'après un vrai essai : `app_essai` joue les gestes d'une personne (ouvrir
+le formulaire, remplir chaque champ par son libellé, choisir dans les listes, cliquer « Créer », voir le
+résultat), puis `grist_sql` relit la ligne écrite (références en entiers, dates en secondes) avant qu'on la
+retire. `app_check` échoue tant qu'un écran de saisie n'a pas réussi d'essai depuis sa dernière modification.
+
 ## Ce que la personne peut régler — `grist.reglages`
 
 GristCoder fournit à chaque page d'app un bouton **Apparence** : la personne y choisit les couleurs

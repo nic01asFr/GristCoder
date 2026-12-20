@@ -49,6 +49,9 @@ ANNOTATIONS_EN_PLUS = {
     "canvas_wizard": {"readOnlyHint": True},
     "canvas_wizard_close": {"readOnlyHint": True},
     "session_open": {"readOnlyHint": True},
+    "app_essai": {"destructiveHint": True},
+    "app_ranger_pages": {"destructiveHint": False},
+    "app_check": {"readOnlyHint": True},
 }
 
 

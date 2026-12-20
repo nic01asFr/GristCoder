@@ -110,3 +110,28 @@ def test_la_fenetre_qui_se_ferme_a_tout_clic_est_signalee():
     bon = mauvais.replace("()=>{modal=null", "(e)=>{if(e.target!==b)return;modal=null")
     err, _ = g._controle_code("Ecran", bon, lie=False)
     assert not any("se ferme à tout clic" in e for e in err)
+
+
+def test_les_pages_se_rangent_ecrans_d_abord(monkeypatch):
+    import asyncio
+    pages = [{"id": 1, "pagePos": 1, "indentation": 1, "vue": 1, "name": "Table1"},
+             {"id": 2, "pagePos": 2, "indentation": 0, "vue": 2, "name": "Coder"},
+             {"id": 3, "pagePos": 3, "indentation": 0, "vue": 3, "name": "Artefacts"},
+             {"id": 4, "pagePos": 4, "indentation": 1, "vue": 4, "name": "Données — Batiments"},
+             {"id": 5, "pagePos": 5, "indentation": 0, "vue": 5, "name": "Interventions"},
+             {"id": 6, "pagePos": 6, "indentation": 0, "vue": 6, "name": "Tableau de bord"}]
+    secs = [{"parentId": 2, "parentKey": "custom"}, {"parentId": 5, "parentKey": "custom"},
+            {"parentId": 6, "parentKey": "custom"}, {"parentId": 4, "parentKey": "record"}]
+    ecrit = []
+
+    async def faux_post(ctx, chemin, corps):
+        q = corps["sql"]
+        return {"records": [{"fields": r} for r in (pages if "_grist_Pages" in q else secs)]}
+
+    async def faux_apply(ctx, actions):
+        ecrit.extend(actions)
+    monkeypatch.setattr(g, "grist_post", faux_post)
+    monkeypatch.setattr(g, "_grist_apply_post", faux_apply)
+    r = asyncio.run(g._ranger_pages(object()))
+    assert r["ordre"] == ["Tableau de bord", "Interventions", "Table1", "Données — Batiments", "Coder", "Artefacts"]
+    assert all(a[3]["indentation"] == 0 for a in ecrit)

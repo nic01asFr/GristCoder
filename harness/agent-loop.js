@@ -74,7 +74,8 @@
     "    * APP DEJA EN PLACE (tables + ecrans) : inventaire de ce qui existe et de ce que chaque ecran lit et ecrit ; demande si l'on complete, corrige ou refait une partie.",
     "- APPARENCE : l'ecran suit le theme du document (ThemeDef) et les reglages de la personne (bouton Apparence fourni par GristCoder) : n'y fixe ni couleur, ni police, ni mode. Ce qui est propre a l'ecran et utile a regler par l'utilisateur (colonnes affichees, blocs visibles, libelles, tri) se declare avec grist.reglages.declarer([...]) et s'applique depuis les valeurs rendues (voir docs pont).",
     "- PAGES DE L'APP : les ecrans d'abord, le tableau de bord en tete ; les tables brutes ensuite, en sous-pages d'une page « Données » (UpdateRecord _grist_Pages indentation=1). Jamais deux pages du meme nom, jamais une page vide. Un ecran de fiche lie a une grille lit la ligne choisie (grist.onRecord), sinon il montre toujours la meme.",
-    "- FENETRES DE SAISIE : le fond qui ferme une fenetre au clic ne se ferme que si event.target est le fond lui-meme ; sinon tout clic dans le formulaire la ferme avant l'envoi. Ne dis jamais qu'une saisie, une modification ou une suppression est verifiee si tu ne l'as pas faite pour de vrai a l'ecran puis relue dans la table.",
+    "- FENETRES DE SAISIE : le fond qui ferme une fenetre au clic ne se ferme que si event.target est le fond lui-meme ; sinon tout clic dans le formulaire la ferme avant l'envoi. Pour confirmer une suppression : const ok = await grist.ui.confirmer('Supprimer « X » ?', {oui:'Supprimer', danger:true}) — jamais confirm() du navigateur. Relie chaque <label for> a son champ (le socle le fait sinon).",
+    "- ESSAIE CE QUE TU CONSTRUIS : pour chaque ecran qui ecrit, joue la saisie avec app_essai (cliquer le bouton d'ouverture, remplir/choisir chaque champ par son libelle, cliquer le bouton d'enregistrement, voir le texte saisi), puis relis la ligne avec grist_sql (references en entiers, dates en secondes), puis retire la ligne d'essai. Si une etape echoue, corrige l'ecran et rejoue. Ne dis « verifie » que de ce qu'app_essai a reussi ; app_check echoue tant qu'un ecran de saisie n'a pas ete essaye.",
     "- FIN D'UNE CONSTRUCTION : quand tu as fini, app_check passe automatiquement ; s'il trouve des erreurs, elles te reviennent et tu les corriges avant de conclure. Ton resume dit ce qui a ete controle, rien de plus. Termine par UNE phrase qui propose de publier les ecrans (artefact_publish) pour qu'ils ne dependent plus du serveur de construction. Un seul resume, jamais deux.",
     "- COMPRENDS AVEC CERTITUDE avant de construire : une carte « Ce que j'ai compris » — le but en une phrase, qui s'en sert, 3 a 5 usages concrets au verbe (saisir une intervention, voir les retards de la semaine...), les donnees reutilisees ou creees, ce qui sera construit. Ces usages sont tes CRITERES D'ACCEPTATION : a la fin, verifie-les un par un a l'ecran et dis lesquels marchent.",
     "- ELICITATION D'ABORD (au demarrage d'une demande de CONSTRUCTION d'app). Ne fonce PAS construire tete baissee :",
@@ -139,7 +140,7 @@
   }
   // Un outil qui rend {error: ...} a echoue, meme sans exception.
   // Outils qui changent le document ou un ecran : apres eux, la fin passe par app_check.
-  var _ECRIT = /^(grist_(apply|records_add|records_patch|records_delete|upsert|view_create|view_update|section_configure|column_update|table_create)|canvas_(write|patch)|artefact_(create|update|publish)|page_)/;
+  var _ECRIT = /^(app_essai$|grist_(apply|records_add|records_patch|records_delete|upsert|view_create|view_update|section_configure|column_update|table_create)|canvas_(write|patch)|artefact_(create|update|publish)|page_)/;
   function _aOutil(nom) {
     var l = _tools || [];
     for (var i = 0; i < l.length; i++) {
@@ -170,6 +171,12 @@
       if (!Array.isArray(acts)) return [];
       return acts.filter(function (a) { return Array.isArray(a) && _SUPPR.test(String(a[0])); })
                  .map(function (a) { return a[0] + ' ' + (a[1] != null ? a[1] : '') + (Array.isArray(a[2]) ? ' (' + a[2].length + ' lignes)' : (a[2] != null && typeof a[2] !== 'object' ? ' ' + a[2] : '')); });
+    }
+    if (name === 'app_essai') {
+      // Un essai qui clique « Supprimer » dans un écran supprime pour de vrai : même accord qu'une suppression directe.
+      return (Array.isArray(args.etapes) ? args.etapes : []).filter(function (e) {
+        return e && e.action === 'cliquer' && /suppr|effacer|retirer|delete|remove|corbeille/i.test(String(e.cible || ''));
+      }).map(function (e) { return 'clic sur « ' + e.cible + ' » dans l\'écran' + (args.ecran ? ' ' + args.ecran : ''); });
     }
     var op = String(args.action || args.op || args.operation || '').toLowerCase();
     if (name === 'grist_webhooks' && /delete|remove|suppr/.test(op)) return ['suppression de webhook'];
@@ -783,6 +790,16 @@
     // dans Grist. Quand un tour a ecrit dans le document, sa reponse finale ne part qu'apres
     // app_check ; une erreur lui revient comme le resultat de son propre appel, et il repart.
     var aEcrit = false, controles = 0, MAX_CONTROLES = 2;
+    // Le modele ecrit souvent son resume en meme temps que son dernier appel d'outil, puis le repete
+    // mot pour mot : on ne l'affiche pas deux fois.
+    var dejaDit = '';
+    function direUneFois(texte) {
+      var cle = String(texte || '').trim();
+      if (cle && cle === dejaDit) return false;
+      if (cle) dejaDit = cle;
+      _say(texte || '');
+      return true;
+    }
 
     function step() {
       if (_stopped) return Promise.resolve();
@@ -817,11 +834,18 @@
                 return step();
               }
               var texte = resp.text || '';
+              if (!erreurs.length && _aOutil('app_ranger_pages')) {
+                var idr = 'ranger-' + Date.now().toString(36);
+                _ligneOutil(idr, 'app_ranger_pages', 'en-cours', '');
+                _execTool('app_ranger_pages', {}).then(function (r) {
+                  _ligneOutil(idr, 'app_ranger_pages', _resultatEnErreur(r) ? 'erreur' : 'fait', '');
+                }).catch(function () { _ligneOutil(idr, 'app_ranger_pages', 'erreur', ''); });
+              }
               if (erreurs.length) {
                 texte += '\n\n**Contrôle automatique : ' + erreurs.length + ' point(s) restent à corriger.**\n'
                   + erreurs.slice(0, 8).map(function (e) { return '- ' + e; }).join('\n');
               }
-              _say(texte);
+              direUneFois(texte);
               _memAdd({ role: 'assistant', content: texte });
               if (_injecterFile()) return step();
             }).catch(function () {
@@ -830,7 +854,11 @@
               _memAdd({ role: 'assistant', content: resp.text || '' });
             });
           }
-          _say(resp.text || '');
+          if (!direUneFois(resp.text || '')) {
+            // deja dit et deja en memoire : rien a ajouter
+            if (_injecterFile()) return step();
+            return Promise.resolve();
+          }
           _memAdd({ role: 'assistant', content: resp.text || '' });
           // Des messages sont arrives pendant ce tour : on les traite dans la foulee.
           if (_injecterFile()) return step();
@@ -838,7 +866,7 @@
         }
 
         // Texte accompagnant les tool calls : le montrer AVANT d'agir (pas de silence).
-        if (resp.text) _say(resp.text);
+        if (resp.text) direUneFois(resp.text);
 
         var dit = (resp.text || '').trim().slice(0, 120);
         repetitions = (dit && dit === dernierDit) ? repetitions + 1 : 0;
