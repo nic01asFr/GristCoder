@@ -64,8 +64,9 @@ Or with Docker: `docker compose up -d`
   `gristcoder/contrats.py`; `tests/test_wizard_contrat.py` runs the same cases in Node
   and Python and checks every advertised list matches.
 - **New tool**: add entry to `TOOLS[]` + handle in `call_tool()`. Return `{"error": ...}`
-  on failure — the protocol layer turns it into `isError: true`. Add an annotation in
-  `ANNOTATIONS_EN_PLUS` (protocole.py) if the tool writes or deletes.
+  on failure — the protocol layer turns it into `isError: true`. Give it a title and its
+  read/write/destructive hints in `OUTILS_META` (protocole.py) — `tests/test_protocole.py` fails
+  for a tool without them. Required arguments are checked by the protocol layer from `inputSchema`.
 - **New prompt**: add entry to `PROMPTS[]` + handle in `_prompt_messages()`
 - **New resource**: add entry to `STATIC_RESOURCES[]` + handle in `_read_resource()`
 - **New HTTP helper**: add `async def grist_X(ctx, path, ...)` next to existing helpers

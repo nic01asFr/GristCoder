@@ -267,3 +267,26 @@ def test_une_faute_d_outil_revient_lisible(serveur, monkeypatch):
             return await c.call_tool("grist_sql", {"sql": "SELECT Date_prevue FROM Interventions"})
     r = _executer(f())
     assert r.is_error and "no such column: Date_prevue" in r.content[0].text
+
+
+def test_chaque_outil_a_titre_marque_et_arguments_decrits():
+    from gristcoder import protocole as P
+    for t in g.TOOLS:
+        o = P._outil(t)
+        assert t["name"] in P.OUTILS_META, f"{t['name']} sans entree dans OUTILS_META"
+        assert o.title and o.annotations.title, t["name"]
+        assert o.annotations.read_only_hint is not None, t["name"]
+        if not o.annotations.read_only_hint:
+            assert o.annotations.destructive_hint is not None, t["name"]
+        for k, v in (o.input_schema.get("properties") or {}).items():
+            assert v.get("description"), f"{t['name']}.{k} sans description"
+    assert set(P.OUTILS_META) == {t["name"] for t in g.TOOLS}
+
+
+def test_un_argument_requis_manquant_est_dit_clairement(serveur):
+    async def f():
+        hc, c = _client(serveur, "auto")
+        async with hc, c:
+            return await c.call_tool("grist_records", {})
+    r = _executer(f())
+    assert r.is_error and "Argument requis manquant : table_id" in r.content[0].text
