@@ -29,6 +29,8 @@ COPY grist_coder.py .
 COPY gristcoder/ ./gristcoder/
 COPY widget.html .
 COPY harness/ ./harness/
+# Le thème du widget (feuille maison, polices, lecteur ThemeDef), servi par /theme/{fichier}.
+COPY theme/ ./theme/
 # Le corpus de savoir doit etre dans l'image : un index qui n'existe qu'en dev ne
 # sert a rien en production. Vecu avec shared/ et docs/, absents du conteneur.
 COPY knowledge/ ./knowledge/
