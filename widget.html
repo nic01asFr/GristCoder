@@ -2439,11 +2439,13 @@ function _wzResumeReponse(step, rep) {
     return a ? (a.label || a.id) : String(v.action);
   }
   if (v.text != null) return String(v.text);
-  var parts = [];
+  var parts = [], libs = {};
+  (step.fields || []).forEach(function (f) { if (f && f.colId) libs[f.colId] = String(f.label || f.colId).replace(/\s*\?$/, ''); });
   Object.keys(v).forEach(function (k) {
     var x = v[k]; if (x === '' || x == null) return;
+    var nomChamp = libs[k] ? (libs[k].length > 48 ? libs[k].slice(0, 46) + '…' : libs[k]) : k;
     if (Array.isArray(x)) x = x.join(', '); else if (typeof x === 'object') { try { x = JSON.stringify(x); } catch (_) { x = '…'; } }
-    parts.push(k + ' : ' + x);
+    parts.push(nomChamp + ' : ' + x);
   });
   return parts.join(' · ') || 'répondu';
 }
@@ -2519,7 +2521,7 @@ function _vueCode() { return document.getElementById('fen').getAttribute('data-v
 function _sceneRemplir() {
   var noms = {qualifying:'Cadrage',assessing:'Exploration',designing:'Conception',building:'Construction',verifying:'Vérification',done:'Livré'};
   var p = _planDernier || {};
-  document.getElementById('scPhase').textContent = noms[p.phase || _currentContext] || 'Au travail';
+  document.getElementById('scPhase').textContent = (p.phase && noms[p.phase]) || 'Au travail';
   var pct = typeof p.progress === 'number' ? Math.max(0, Math.min(100, p.progress)) : null;
   document.getElementById('scPct').textContent = pct != null ? pct + ' %' : '';
   document.getElementById('scBarre').style.width = (pct != null ? pct : 8) + '%';
@@ -2543,8 +2545,17 @@ var _OUTIL_LIBELLES = {
   canvas_write:'Écrit l\u2019écran', canvas_patch:'Modifie l\u2019écran', canvas_read:'Relit l\u2019écran',
   canvas_select:'Choisit l\u2019écran', canvas_screenshot:'Regarde l\u2019écran', artefact_init:'Prépare un écran',
   artefact_publish:'Publie l\u2019écran', savoir_faire:'Consulte le savoir-faire',
-  plan_design:'Consulte les spécialistes'
+  plan_design:'Consulte les spécialistes', grist_records_add:'Ajoute des lignes', grist_records_patch:'Modifie des lignes',
+  grist_records_delete:'Supprime des lignes', grist_view_list:'Lit les pages', grist_view_update:'Modifie une page',
+  grist_column_update:'Modifie une colonne', canvas_list:'Liste les écrans', artefact_list:'Liste les écrans'
 };
+function _libOutil(nom) {
+  if (_OUTIL_LIBELLES[nom]) return _OUTIL_LIBELLES[nom];
+  var n = String(nom || '');
+  if (/^grist_/.test(n)) return 'Travaille dans le document';
+  if (/^(canvas|artefact)_/.test(n)) return 'Travaille sur un écran';
+  return n;
+}
 function filOutil(id, nom, etat, detail) {
   var fil = _filEl(); if (!fil) return;
   var el = fil.querySelector('.fil-outil[data-oid="' + _wzCss(id) + '"]');
@@ -2554,11 +2565,11 @@ function filOutil(id, nom, etat, detail) {
     _filInserer(el);
   }
   el.setAttribute('data-etat', etat);
-  el.querySelector('.fo-lib').textContent = _OUTIL_LIBELLES[nom] || nom;
+  el.querySelector('.fo-lib').textContent = _libOutil(nom);
   el.querySelector('.fo-lib').title = nom;
   el.querySelector('.fo-etat').textContent = ({'en-cours':'en cours', fait:'fait', erreur:'erreur', refuse:'refusé'})[etat] || etat;
   if (detail != null) el.querySelector('.fo-detail').textContent = String(detail).slice(0, 4000);
-  var lib = _OUTIL_LIBELLES[nom] || nom;
+  var lib = _libOutil(nom);
   if (etat === 'en-cours') _sceneMaintenant(lib + '…');
   else if (etat === 'fait' || etat === 'erreur') { _scFait.push({lib: lib + (etat === 'erreur' ? ' (erreur)' : ''), etat: etat}); if (_scFait.length > 30) _scFait.shift(); }
   _sceneMaj();
@@ -3372,10 +3383,13 @@ function _wzUpdateChatState() {
   var hasBlocking = _wzOrder.some(function(id){
     var c = _wzCards[id]; return c && _wzIsBlocking(c.step);
   });
+  // Agent intégré : on peut répondre à une question en écrivant (« ajuste ceci… ») ; le texte devient la réponse.
+  var parEcrit = hasBlocking && window.HarnessRender && HarnessRender.getDriver && HarnessRender.getDriver() === 'local';
+  if (parEcrit) hasBlocking = false;
   inp.disabled = hasBlocking;
   btn.disabled = hasBlocking;
   if (typeof _refletSaisie === 'function') setTimeout(_refletSaisie, 0);
-  inp.placeholder = hasBlocking ? 'Réponds d\'abord à la question' : 'Décris ce que tu veux…';
+  inp.placeholder = hasBlocking ? 'Réponds d\'abord à la question' : (parEcrit ? 'Réponds à la question, ou écris ta réponse ici' : 'Décris ce que tu veux…');
 }
 
 // Refus explicite d'une card bloquante : l'agent recoit status:'cancelled' et un

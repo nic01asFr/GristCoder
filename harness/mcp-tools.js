@@ -59,7 +59,8 @@
         '    (operateurs ==, !=, >, >=, <, <=, contains, in, notIn, truthy, empty, notEmpty ; {op:and|or|not, rules}).\n' +
         '    Reponse typee : nombres en nombres, cases en booleens, multiselect en liste.\n' +
         '  - texte libre : {"type":"input","title":"...","placeholder":"..."} -> reponse {text}\n' +
-        'Pour un choix, TOUJOURS fournir choices en tableau d\'objets {id,label}.',
+        'Pour un choix, TOUJOURS fournir choices en tableau d\'objets {id,label}.\n' +
+        'La personne peut aussi repondre en ECRIVANT au lieu de cliquer : la reponse est alors {type:"chat", values:{text}} — lis ce texte comme sa reponse (un ajustement, une autre option, une precision).',
       inputSchema: {
         type: 'object',
         properties: {

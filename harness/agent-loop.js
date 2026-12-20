@@ -604,10 +604,9 @@
       { label: pages.length > 1 ? 'Pages' : 'Page', style: (pages.length ? 'code' : 'warn'), content: String(pages.length) }
     ];
     if (quality.length) sections.push({ label: 'A finaliser', style: 'warn', content: quality.length + ' point(s)' });
-    return {
-      id: 'ctx-plan-progress', type: 'progress', phase: phase, progress: pct,
-      title: 'Plan · construction en cours', sections: sections
-    };
+    // La phase et le pourcentage que le serveur deduit de l'etat du document ne disent pas ou en est l'agent
+    // (des tables existent -> « verification 89 % » alors qu'il construit) : on ne garde que les comptes.
+    return { id: 'ctx-plan-progress', type: 'progress', title: 'Document', sections: sections };
   }
 
   function _refreshPlanFromContext(force) {

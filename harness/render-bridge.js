@@ -258,14 +258,25 @@
   window.sendChat = function () {
     if (_driver === 'local') {
       var inp = document.getElementById('chatInput');
-      // Reprise fidele des gardes de l'original : rien si vide ou desactive
-      // (une carte bloquante ouverte desactive l'input -> pas de userTurn
-      // concurrent).
+      // Reprise fidele des gardes de l'original : rien si vide ou desactive.
       if (!inp || !inp.value.trim() || inp.disabled) return;
       var text = inp.value.trim();
       inp.value = '';
       inp.style.height = '';
       echoUser(text);
+      // Une question de l'agent attend : le texte ecrit EST la reponse (« ajuste le plan : … »).
+      var ordre = (typeof _wzOrder !== 'undefined') ? _wzOrder : [];
+      for (var i = 0; i < ordre.length; i++) {
+        var cid = ordre[i];
+        if (_local[cid]) {
+          var w = _local[cid];
+          try { if (typeof window._wzNoterReponse === 'function') window._wzNoterReponse(cid, 'chat', { text: text }); } catch (e) {}
+          try { if (typeof closeWizardCard === 'function') closeWizardCard(cid); } catch (e) {}
+          delete _local[cid];
+          try { w.resolve({ type: 'chat', values: { text: text } }); } catch (e) { _log('reponse ecrite', e); }
+          return;
+        }
+      }
       try {
         if (window.HarnessAgent && typeof window.HarnessAgent.userTurn === 'function') {
           window.HarnessAgent.userTurn(text);
