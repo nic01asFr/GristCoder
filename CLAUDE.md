@@ -81,6 +81,20 @@ Or with Docker: `docker compose up -d`
 - **Artefacts get the variables in clear** in the floor (`BASE_KIT_CLAIR`, `BASE_KIT_SOMBRE`), never a pod address.
   The agent is told to write `var(--kit-…)`; DSFR only when asked for (State sites).
 
+## Showcase and agent-facing files (`site/`)
+
+- `node site/generate.mjs` writes everything under `docs/` (GitHub Pages) from `site/vitrine.json` and the code:
+  the showcase for people (`index.html`, `en/index.html`), `llms.txt` per language for visiting LLMs, `SKILL.md`
+  for MCP clients and `fiche-capacites.json` (contract fiche-capacites-0.1). The README stays the developer document.
+  Never edit the generated files by hand; `node --test site/generate.test.mjs` checks them.
+- Tool counts, versions and the tool list are read from `grist_coder.py` and `OUTILS_META`. A new tool must also be
+  classified under one verb in `vitrine.json` (`capacites.verbes`), or the test fails.
+- The page follows the house design system and the hub rules: impersonal tone (no tu/vous), no em dash, no emoji,
+  no link to another project that the hub does not document, French and English with the same structure.
+- `site/seo.mjs` is the shared hub file (same in every repository): do not modify it here. Keep
+  `site/seo.json` descriptions equal to `vitrine.json` `description`.
+- Screenshots: same frame for all (1120 x 700 window, scale 2), taken from the real widget.
+
 ## Auth model
 
 Identity is based on `uid:{grist_user_id}` — stable numeric ID shared between widget and Claude Desktop sessions.

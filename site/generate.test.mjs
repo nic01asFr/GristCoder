@@ -326,6 +326,12 @@ test("chaque outil a un verbe, un seul, et le skill comme la fiche les citent to
   assert.deepEqual(Object.values(fiche.verbes).flat().sort(), noms);
 });
 
+test("le référencement commun reprend la description de la vitrine", () => {
+  const v = chargerVitrine(VITRINE);
+  const seo = JSON.parse(fs.readFileSync(path.join(ROOT, "seo.json"), "utf8"));
+  for (const p of seo.pages) assert.equal(p.description, v.langues[p.lang].description, p.lang);
+});
+
 test("le marqueur .nojekyll est posé", () => {
   const dist = tmp("gc-dist-");
   const r = generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
