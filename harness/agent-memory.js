@@ -77,23 +77,29 @@
 
     // -- Persistance legere (best-effort) --------------------------------------
 
+    // Ce qu'on garde d'une conversation entre deux visites : les tours (pas les consignes ni le schema, resemes
+    // a chaque demarrage), et les resultats d'outils ecourtes. Avant, tout etait garde puis rogne par le debut :
+    // les gros resultats (ecran ecrit, capture) faisaient sortir en premier... la demande de la personne.
+    var LS_MAX_OUTIL = 1500;
+    function pourStockage(msgs) {
+      return msgs.filter(function (m) { return !isSystem(m); }).map(function (m) {
+        if (m.role === 'tool' && typeof m.content === 'string' && m.content.length > LS_MAX_OUTIL) {
+          var c = {}; for (var k in m) if (Object.prototype.hasOwnProperty.call(m, k)) c[k] = m[k];
+          c.content = m.content.slice(0, LS_MAX_OUTIL) + ' …[ecourte a la sauvegarde]';
+          return c;
+        }
+        return m;
+      });
+    }
+
     function persist() {
       if (!hasLocalStorage()) return;
       try {
-        var payload = {
-          v: 1,
-          docKey: key,
-          messages: state.messages,
-          plan: state.plan,
-          docSnapshot: state.docSnapshot
-        };
+        var payload = { v: 2, docKey: key, messages: pourStockage(state.messages), plan: state.plan };
         var s = safeStringify(payload);
         if (s.length > LS_MAX_CHARS) {
-          // Tronquer en jetant les messages les plus vieux (hors system) jusqu'a
-          // rentrer dans le budget, plutot que de perdre toute la persistance.
-          var trimmed = trimForStorage(payload);
-          s = safeStringify(trimmed);
-          if (s.length > LS_MAX_CHARS) return; // toujours trop gros -> on abandonne
+          s = safeStringify(trimForStorage(payload));
+          if (s.length > LS_MAX_CHARS) return;
         }
         global.localStorage.setItem(lsKey, s);
       } catch (e) {
@@ -101,25 +107,19 @@
       }
     }
 
+    // Trop gros quand meme : on retire d'abord les plus vieux resultats d'outils (l'agent sait relire le
+    // document), puis seulement les plus vieux messages.
     function trimForStorage(payload) {
       var msgs = payload.messages.slice();
-      // Garder tous les system + une queue recente ; supprimer le milieu.
-      while (safeStringify({ messages: msgs }).length > LS_MAX_CHARS && msgs.length > 1) {
-        // trouver le premier message non-system a supprimer
+      function taille() { return safeStringify({ messages: msgs }).length; }
+      while (taille() > LS_MAX_CHARS) {
         var idx = -1;
-        for (var i = 0; i < msgs.length; i++) {
-          if (!isSystem(msgs[i])) { idx = i; break; }
-        }
-        if (idx === -1) break; // que des system -> stop
+        for (var i = 0; i < msgs.length; i++) { if (msgs[i].role === 'tool') { idx = i; break; } }
+        if (idx === -1) break;
         msgs.splice(idx, 1);
       }
-      return {
-        v: payload.v,
-        docKey: payload.docKey,
-        messages: msgs,
-        plan: payload.plan,
-        docSnapshot: payload.docSnapshot
-      };
+      while (taille() > LS_MAX_CHARS && msgs.length > 1) msgs.splice(0, 1);
+      return { v: payload.v, docKey: payload.docKey, messages: msgs, plan: payload.plan };
     }
 
     function restore() {

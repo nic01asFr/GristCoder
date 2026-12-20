@@ -689,6 +689,12 @@
     });
   }
   function _completerOrphelins(msgs) {
+    // Un resultat d'outil sans l'appel qui l'a demande (sauvegarde ecourtee) serait refuse par l'API : on l'ecarte.
+    var appels = {};
+    msgs = msgs.filter(function (m) {
+      if (m.role === 'assistant') { (m.toolCalls || []).forEach(function (tc) { appels[tc.id] = 1; }); return true; }
+      return m.role !== 'tool' || appels[m.toolCallId];
+    });
     var out = [];
     for (var i = 0; i < msgs.length; i++) {
       var m = msgs[i]; out.push(m);
