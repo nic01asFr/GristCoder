@@ -143,6 +143,35 @@ body{container-type:inline-size;container-name:gc}
 .ag-departs button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--kit-bord-champ,var(--border));background:var(--bg);
   color:var(--text);font:inherit;font-size:14px;cursor:pointer}
 .ag-departs button:hover{border-color:var(--accent);color:var(--accent)}
+/* La scène, au centre : la question en cours en grand, ou le chantier */
+#scene{position:absolute;inset:0;z-index:5;overflow:auto;background:var(--bg2);padding:clamp(16px,4vw,40px) 16px}
+#scene[hidden]{display:none}
+#sceneQuestion:empty{display:none}
+#sceneQuestion{max-width:640px;margin:0 auto}
+#sceneQuestion .wz-card{width:100%;box-shadow:0 8px 32px -12px var(--kit-ombre,rgba(0,0,0,.25))}
+#sceneQuestion .wz-title{font-size:20px}
+#sceneChantier{max-width:640px;margin:0 auto;display:grid;gap:14px}
+#sceneChantier[hidden]{display:none}
+.sc-phase{margin:0;display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:var(--accent)}
+.sc-barre{height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+.sc-barre span{display:block;height:100%;width:0;background:var(--accent);transition:width .4s ease}
+#scMaintenant{margin:0;font:700 22px/1.3 var(--ff-titre,inherit);color:var(--text)}
+.sc-etapes{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.sc-etapes:empty{display:none}
+.sc-etapes li{display:flex;gap:10px;align-items:baseline;font-size:16px;color:var(--text)}
+.sc-etapes li .sc-etat{min-width:72px;font-size:14px;font-weight:700;color:var(--text2)}
+.sc-etapes li[data-etat="done"] .sc-etat{color:var(--success)}
+.sc-etapes li[data-etat="active"] .sc-etat{color:var(--accent)}
+.sc-etapes li[data-etat="error"] .sc-etat{color:var(--error)}
+.sc-fait h3{margin:0 0 6px;font-size:14px;color:var(--text2)}
+.sc-fait ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;color:var(--text)}
+.sc-fait ul:empty::before{content:'Rien encore.';color:var(--text2)}
+.sc-fait li[data-etat="erreur"]{color:var(--error)}
+.fil-renvoi{all:unset;box-sizing:border-box;display:block;cursor:pointer;padding:8px 12px;border-left:3px solid var(--accent);font-size:14px;color:var(--text)}
+.fil-renvoi:focus-visible{outline:2px solid var(--kit-focus,var(--accent))}
+.fil-renvoi b{display:block;color:var(--accent);font-size:14px}
+/* Tiroir Agent ouvert par-dessus (sous 1024 px) : la scène se centre dans la place qui reste visible */
+@container gc (max-width:1023px){ #fen[data-agent="ouvert"] #scene{padding-right:calc(min(416px,100%) + 16px)} }
 /* Le fil : messages, questions, outils, résumés de réponses */
 .fil-carte .wz-card{width:100%}
 .fil-carte{scroll-margin:12px}
@@ -408,6 +437,18 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
 <main id="appBody">
   <div id="previewPane">
     <iframe id="renderFrame" title="Rendu de l'artefact" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
+    <!-- La scène : ce qui se passe, au centre, pendant que l'agent travaille (principe du wizard).
+         Une question attend : elle est ici, en grand. L'agent construit sans écran à montrer : le chantier. -->
+    <section id="scene" hidden aria-label="Ce qui se passe">
+      <div id="sceneQuestion"></div>
+      <div id="sceneChantier" hidden>
+        <p class="sc-phase"><span id="scPhase">Construction</span><span id="scPct"></span></p>
+        <div class="sc-barre" aria-hidden="true"><span id="scBarre"></span></div>
+        <h2 id="scMaintenant" aria-live="polite">L'agent réfléchit…</h2>
+        <ol id="scEtapes" class="sc-etapes"></ol>
+        <div class="sc-fait"><h3>Déjà fait</h3><ul id="scFait"></ul></div>
+      </div>
+    </section>
   </div>
   <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Largeur du code"></div>
   <div id="editorPane" aria-label="Code de l'artefact">
@@ -1606,6 +1647,7 @@ function _kitVarsCss() {
 
 // ── RENDER ───────────────────────────────────────────────────────────────────
 function renderEmpty() {
+  setTimeout(_sceneMaj, 0);
   var frame = document.getElementById('renderFrame');
   var doc = document.getElementById('sbDoc').textContent || 'Coder';
   var n = _artefacts.length;
@@ -1667,6 +1709,7 @@ function setFrameContent(frame, html) {
 }
 
 function renderArt(art) {
+  setTimeout(_sceneMaj, 0);
   if (!art) { renderEmpty(); return; }
   _bridgeOnRecordRelays = []; // Reset relays: new iframe will re-register
   _bridgeOnOptionsRelays = [];
@@ -2093,7 +2136,12 @@ function _refletPilote() {
   _refletNote();
 }
 // Appelé par l'agent intégré à chaque changement d'état (tour commencé / fini).
-window.harnessEtat = function (etat) { _agentOccupe = !!(etat && etat.occupe); _refletSaisie(); _refletPilote(); };
+window.harnessEtat = function (etat) {
+  var avant = _agentOccupe;
+  _agentOccupe = !!(etat && etat.occupe);
+  if (_agentOccupe && !avant) _scFait = [];
+  _refletSaisie(); _refletPilote(); _sceneMaj();
+};
 function _refletSaisie() {
   var b = document.getElementById('chatSend'), i = document.getElementById('chatInput'); if (!b || !i) return;
   var arret = _agentOccupe && !i.value.trim();
@@ -2220,9 +2268,12 @@ function updatePlanBanner(step) {
     banner.style.display = 'none'; return;
   }
   banner.style.display = 'block';
+  _planDernier = {phase: step.phase || _currentContext, progress: step.progress, steps: step.steps || (_planDernier && _planDernier.steps) || null, title: step.title};
+  _planMaj = Date.now();
   _agentActivite(false);
   var secs = step.sections || [];
   // Une carte « progress » (étapes) devient le détail du plan : chaque étape avec son état, en mots.
+  if (Array.isArray(step.steps) && step.steps.length && _planDernier) _planDernier.steps = step.steps;
   if (!secs.length && Array.isArray(step.steps) && step.steps.length) {
     var mots = {done:'fait', active:'en cours', pending:'à faire', error:'erreur'};
     var styles = {done:'success', active:'info', pending:'default', error:'warn'};
@@ -2305,23 +2356,34 @@ function _filInserer(el) {
   if (act && act.parentNode === fil) fil.insertBefore(el, act); else fil.appendChild(el);
   _filDefiler();
 }
-function _wzCarteEl(id) { return document.querySelector('#chatMsgs .fil-carte[data-wid="' + _wzCss(id) + '"]'); }
+function _wzCarteEl(id) { return document.querySelector('.fil-carte[data-wid="' + _wzCss(id) + '"]'); }
 function _wzCss(s) { return String(s == null ? '' : s).replace(/["\\]/g, '\\$&'); }
 
 function _wzRendreCarte(id) {
   var c = _wzCards[id]; if (!c) return;
   var el = _wzCarteEl(id);
   var neuf = !el;
+  var bloquante = _wzIsBlocking(c.step);
   if (neuf) { el = document.createElement('div'); el.className = 'fil-carte'; el.setAttribute('data-wid', id); }
   // Une carte déjà affichée et en cours de saisie n'est pas redessinée : on perdrait ce qui est tapé.
   if (!neuf && el.contains(document.activeElement) && _wzIsBlocking(c.step)) return;
   el.innerHTML = _wzBuildCard(id, c.step);
-  if (neuf) _filInserer(el);
+  if (neuf) {
+    if (bloquante) {
+      // Principe du wizard : la question se pose au centre, en grand. Le fil en garde une ligne qui y renvoie.
+      document.getElementById('sceneQuestion').appendChild(el);
+      var r = document.createElement('button'); r.type = 'button'; r.className = 'fil-renvoi'; r.setAttribute('data-renvoi', id);
+      r.innerHTML = '<b>Question posée à l\u2019écran</b>' + _wzEsc(c.step.title || 'Question');
+      r.onclick = function () { _sceneMontrerQuestion(); };
+      _filInserer(r);
+      _sceneMaj();
+    } else _filInserer(el);
+  }
   _wzBind(el);
   el.querySelectorAll('iframe[data-srcdoc-b64]').forEach(function(fr) {
     try { fr.srcdoc = decodeURIComponent(escape(atob(fr.getAttribute('data-srcdoc-b64')))); } catch(e) {}
   });
-  if (_wzIsBlocking(c.step) && !el.contains(document.activeElement)) {
+  if (bloquante && !el.contains(document.activeElement)) {
     var premier = el.querySelector('.wz-body input:not([type=hidden]):not([disabled]),.wz-body select,.wz-body textarea,.wz-body button');
     if (premier) setTimeout(function(){ try { premier.focus({preventScroll:true}); el.scrollIntoView({block:'nearest'}); } catch(e) {} }, 0);
   }
@@ -2355,7 +2417,7 @@ function showWizardCard(step, token) {
   }
   _wzCards[id] = {step:step, token:token||_token};
   if (_wzOrder.indexOf(id) < 0) _wzOrder.push(id);
-  if (_wzIsBlocking(step)) { _wzFileBloquante(); _agentActivite(true); _signalAgent(); }
+  if (_wzIsBlocking(step)) { _wzFileBloquante(); _signalAgent(); _sceneMontrerQuestion(); }
   else { _wzRendreCarte(id); _agentActivite(false); }
   _updateChatVisibility();
 }
@@ -2392,18 +2454,20 @@ function closeWizardCard(id) {
   var rep = _wzReponses[id]; delete _wzReponses[id];
   _wzOrder = _wzOrder.filter(function(x){return x!==id;});
   delete _wzCards[id];
-  if (el) {
-    if (c && _wzIsBlocking(c.step)) {
-      // Repliée en une ligne : la question et la réponse restent dans le fil.
-      var r = document.createElement('div'); r.className = 'fil-resume';
-      r.innerHTML = '<span class="fil-resume-q">' + _wzEsc(c.step.title || 'Question') + '</span>'
-        + '<span class="fil-resume-r">' + _wzEsc(_wzResumeReponse(c.step, rep)).slice(0, 400) + '</span>';
-      el.replaceWith(r);
-    } else { el.remove(); }
-  }
+  if (c && _wzIsBlocking(c.step)) {
+    // Repliée en une ligne dans le fil : la question et la réponse restent ; la carte quitte la scène.
+    var r = document.createElement('div'); r.className = 'fil-resume';
+    r.innerHTML = '<span class="fil-resume-q">' + _wzEsc(c.step.title || 'Question') + '</span>'
+      + '<span class="fil-resume-r">' + _wzEsc(_wzResumeReponse(c.step, rep)).slice(0, 400) + '</span>';
+    var renvoi = document.querySelector('.fil-renvoi[data-renvoi="' + _wzCss(id) + '"]');
+    if (renvoi) renvoi.replaceWith(r); else if (el && el.closest('#chatMsgs')) { el.replaceWith(r); el = null; } else _filInserer(r);
+    if (el) el.remove();
+  } else if (el) { el.remove(); }
   _wzFileBloquante();
   _updateChatVisibility();
   _signalAgent();
+  _sceneMaj();
+  if (_agentReplie && !_sceneQuestionActive()) { _agentReplie = false; ouvrirAgent(false); }
 }
 function _wzRemove(id) { closeWizardCard(id); }
 function _wzNoterReponse(cid, type, values) { _wzReponses[cid] = {type:type, values:values}; }
@@ -2420,6 +2484,56 @@ function _updateChatVisibility() {
   // la saisie se met en attente (sinon le message partait dans le vide).
   _wzUpdateChatState();
 }
+
+// ── La scène ──
+// Au centre, selon ce qui se passe : une question attend -> la question ; l'agent travaille et aucun écran n'est
+// affiché -> le chantier (phase, ce qu'il fait maintenant, étapes, déjà fait) ; sinon -> le rendu de l'écran.
+var _planDernier = null, _planMaj = 0, _scFait = [], _agentReplie = false;
+function _sceneQuestionActive() { return !!document.querySelector('#sceneQuestion .fil-carte'); }
+function _sceneTravail() {
+  var planRecent = _planDernier && _planDernier.phase !== 'done' && (Date.now() - _planMaj) < 5 * 60 * 1000;
+  return _agentOccupe || (planRecent && _piloteExterne());
+}
+function _sceneMaj() {
+  var sc = document.getElementById('scene'); if (!sc) return;
+  var q = _sceneQuestionActive();
+  var chantier = !q && _sceneTravail() && !_currentArt;
+  document.getElementById('sceneChantier').hidden = !chantier;
+  sc.hidden = !(q || chantier);
+  if (chantier) _sceneRemplir();
+}
+function _sceneMontrerQuestion() {
+  _sceneMaj();
+  if (_vueCode()) choisirVue('rendu');
+  // En étroit, le panneau Agent couvre le centre : on le replie pour laisser voir la question.
+  if (document.body.clientWidth < 1024 && document.getElementById('fen').getAttribute('data-agent') === 'ouvert') {
+    document.getElementById('fen').setAttribute('data-agent', 'ferme');
+    document.getElementById('agentToggle').setAttribute('aria-pressed', 'false');
+    _agentReplie = true;   // on le rouvrira une fois la question répondue
+  }
+  var c = document.querySelector('#sceneQuestion .fil-carte');
+  if (c) { var f = c.querySelector('.wz-body input:not([type=hidden]),.wz-body select,.wz-body textarea,.wz-body button');
+    if (f && !c.contains(document.activeElement)) setTimeout(function () { try { f.focus({preventScroll:true}); } catch (e) {} }, 0); }
+}
+function _vueCode() { return document.getElementById('fen').getAttribute('data-vue') === 'code' && document.body.clientWidth < 768; }
+function _sceneRemplir() {
+  var noms = {qualifying:'Cadrage',assessing:'Exploration',designing:'Conception',building:'Construction',verifying:'Vérification',done:'Livré'};
+  var p = _planDernier || {};
+  document.getElementById('scPhase').textContent = noms[p.phase || _currentContext] || 'Au travail';
+  var pct = typeof p.progress === 'number' ? Math.max(0, Math.min(100, p.progress)) : null;
+  document.getElementById('scPct').textContent = pct != null ? pct + ' %' : '';
+  document.getElementById('scBarre').style.width = (pct != null ? pct : 8) + '%';
+  var et = document.getElementById('scEtapes'); et.innerHTML = '';
+  var mots = {done:'fait', active:'en cours', pending:'à faire', error:'erreur'};
+  (p.steps || []).forEach(function (s) {
+    var li = document.createElement('li'); li.setAttribute('data-etat', s.status || 'pending');
+    li.innerHTML = '<span class="sc-etat">' + (mots[s.status] || '') + '</span><span>' + _wzEsc(s.label || '') + '</span>';
+    et.appendChild(li);
+  });
+  var f = document.getElementById('scFait'); f.innerHTML = '';
+  _scFait.slice(-6).forEach(function (x) { var li = document.createElement('li'); li.textContent = x.lib; if (x.etat === 'erreur') li.setAttribute('data-etat', 'erreur'); f.appendChild(li); });
+}
+function _sceneMaintenant(texte) { var h = document.getElementById('scMaintenant'); if (h && texte) h.textContent = texte; }
 
 // ── L'activité de l'agent dans le fil : appels d'outils, et « travaille… » pendant qu'il réfléchit ──
 var _OUTIL_LIBELLES = {
@@ -2444,6 +2558,10 @@ function filOutil(id, nom, etat, detail) {
   el.querySelector('.fo-lib').title = nom;
   el.querySelector('.fo-etat').textContent = ({'en-cours':'en cours', fait:'fait', erreur:'erreur', refuse:'refusé'})[etat] || etat;
   if (detail != null) el.querySelector('.fo-detail').textContent = String(detail).slice(0, 4000);
+  var lib = _OUTIL_LIBELLES[nom] || nom;
+  if (etat === 'en-cours') _sceneMaintenant(lib + '…');
+  else if (etat === 'fait' || etat === 'erreur') { _scFait.push({lib: lib + (etat === 'erreur' ? ' (erreur)' : ''), etat: etat}); if (_scFait.length > 30) _scFait.shift(); }
+  _sceneMaj();
 }
 function filActivite(on, texte) {
   var fil = _filEl(); if (!fil) return;
@@ -2452,6 +2570,7 @@ function filActivite(on, texte) {
   if (!el) { el = document.createElement('div'); el.id = 'filActivite'; el.className = 'fil-activite';
     el.innerHTML = '<span class="fa-tourne" aria-hidden="true"></span><span class="fa-texte"></span>'; fil.appendChild(el); }
   el.querySelector('.fa-texte').textContent = texte || 'L\u2019agent travaille…';
+  _sceneMaintenant(texte || 'L\u2019agent travaille…');
   _filDefiler();
 }
 // Des suites proposées sous le dernier message (« Continuer », « Ouvrir l'écran »…) : un clic les envoie.
