@@ -67,18 +67,10 @@ test("chargerVitrine refuse un JSON incomplet plutôt que de trouer la page", ()
   assert.throws(() => chargerVitrine(f), /champ requis/);
 });
 
-const THEME_MINIMAL = {
-  primaire: "#000091",
-  secondaire: "#C9191E",
-  surface: "#EEE",
-  fond: "#FFF",
-  encre: "#161616",
-  attenue: "#666",
-  bordure: "#DDD",
-  police: "Marianne",
-  policeBase: "https://exemple.invalid/",
-  marque: { chevrons: "#3E5DE7", point: "#10B981", libelle: "Coder" },
-};
+const MODE_MINIMAL = { fond: "#FFFFFF", surface: "#FFFFFF", douce: "#EEEEEE", ligne: "#DDDDDD", encre: "#161616",
+  second: "#555555", accent: "#1DA46F", surAccent: "#0A0F0C", accentTexte: "#047C51", accentFond: "#D8F7E6",
+  bleu: "#3E5DE7", attention: "#84590C", attentionFond: "#FEEDD7" };
+const THEME_MINIMAL = { pack: "maison", clair: MODE_MINIMAL, sombre: MODE_MINIMAL, marque: { signature: "s", libelle: "Coder" } };
 
 test("chargerVitrine exige le français, page par défaut", () => {
   const f = path.join(tmp("gc-vit-"), "sansfr.json");
@@ -98,7 +90,7 @@ test("chargerVitrine exige le français, page par défaut", () => {
 
 test("chargerVitrine refuse une charte incomplète", () => {
   const f = path.join(tmp("gc-vit-"), "sanstheme.json");
-  const { police, ...ampute } = THEME_MINIMAL;
+  const { marque, ...ampute } = THEME_MINIMAL;
   fs.writeFileSync(
     f,
     JSON.stringify({
@@ -110,7 +102,7 @@ test("chargerVitrine refuse une charte incomplète", () => {
       langues: { fr: { sspcloud: { etapes: [{ titre: "a", texte: "b" }] } } },
     })
   );
-  assert.throws(() => chargerVitrine(f), /theme\.police/);
+  assert.throws(() => chargerVitrine(f), /theme\.marque/);
 });
 
 /**
@@ -121,10 +113,45 @@ test("chargerVitrine refuse une charte incomplète", () => {
 test("aucune couleur n'est codée en dur dans le générateur", () => {
   const src = fs.readFileSync(path.join(ROOT, "generate.mjs"), "utf8");
   const sansCommentaires = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  const enDur = sansCommentaires.match(/#[0-9a-fA-F]{3,8}\b/g) || [];
-  // Les gris neutres de mise en page restent tolérés ; une couleur de marque, non.
-  const marque = enDur.filter((c) => !/^#(1b1b35|f4f4fb|3a3a3a|1b2f96|fff)$/i.test(c));
-  assert.deepEqual(marque, [], `couleurs de marque en dur : ${marque.join(", ")}`);
+  assert.deepEqual(sansCommentaires.match(/#[0-9a-fA-F]{3,8}\b/g) || [], []);
+});
+
+/** Contraste WCAG entre deux couleurs #RRGGBB. */
+function contraste(a, b) {
+  const lum = (h) => {
+    const [r, g, bl] = h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+test("les couleurs de la vitrine tiennent les planchers du design system, en clair et en sombre", () => {
+  const t = chargerVitrine(VITRINE).theme;
+  const paires = [["encre", "fond", 4.5], ["encre", "douce", 4.5], ["second", "fond", 4.5], ["second", "douce", 4.5],
+    ["second", "surface", 4.5], ["accentTexte", "fond", 4.5], ["accentTexte", "douce", 4.5], ["accentTexte", "accentFond", 4.5],
+    ["surAccent", "accent", 4.5], ["bleu", "fond", 4.5], ["encre", "attentionFond", 4.5], ["attention", "attentionFond", 4.5],
+    ["ligne", "fond", 1.1], ["fond", "accentTexte", 4.5], ["encre", "surface", 4.5]];
+  for (const mode of ["clair", "sombre"]) for (const [a, b, s] of paires) {
+    const c = contraste(t[mode][a], t[mode][b]);
+    assert.ok(c >= s, `${mode} : ${a} sur ${b} = ${c.toFixed(2)} < ${s}`);
+  }
+});
+
+test("la page suit le design system : thème maison servi avec elle, aucun texte sous 14 px", () => {
+  const dist = tmp("gc-dist-");
+  generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  for (const [page, prefixe] of [["index.html", ""], ["en/index.html", "../"]]) {
+    const html = fs.readFileSync(path.join(dist, page), "utf8");
+    assert.match(html, /data-pack="maison"/);
+    assert.ok(html.includes(`<link rel="stylesheet" href="${prefixe}theme/maison.css">`), page);
+    assert.doesNotMatch(html, /Marianne|cdn\.jsdelivr/);
+    for (const [, v, u] of html.matchAll(/font-size:\s*([\d.]+)(px|rem)/g)) {
+      assert.ok(parseFloat(v) * (u === "rem" ? 16 : 1) >= 14, `${page} : font-size:${v}${u}`);
+    }
+  }
+  const css = fs.readFileSync(path.join(dist, "theme", "maison.css"), "utf8");
+  for (const [, f] of css.matchAll(/url\(([^)]+\.woff2)\)/g)) assert.ok(fs.existsSync(path.join(dist, "theme", f)), f);
 });
 
 test("compterEntrees casse si la liste attendue a disparu du source", () => {
@@ -158,7 +185,7 @@ test("la page française porte ses sections et ses métadonnées de partage", ()
   const dist = tmp("gc-dist-");
   generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
   const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
-  assert.match(html, /<html lang="fr">/);
+  assert.match(html, /<html lang="fr"[ >]/);
   assert.match(html, /id="mcp"/);
   assert.match(html, /id="parcours"/);
   assert.match(html, /id="fonctionnalites"/);
@@ -173,7 +200,7 @@ test("la page anglaise existe et ne laisse pas fuir le français", () => {
   const dist = tmp("gc-dist-");
   generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
   const html = fs.readFileSync(path.join(dist, "en", "index.html"), "utf8");
-  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<html lang="en"[ >]/);
   assert.match(html, /MCP tools/);
   assert.doesNotMatch(html, /Ce que tu peux faire/);
   assert.doesNotMatch(html, /outils MCP/);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-pack="maison">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,8 @@
   <link rel="alternate" hreflang="fr" href="https://nic01asfr.github.io/GristCoder/">
   <link rel="alternate" hreflang="en" href="https://nic01asfr.github.io/GristCoder/en/">
   <link rel="alternate" hreflang="x-default" href="https://nic01asfr.github.io/GristCoder/">
-  <meta name="theme-color" content="#2845C1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FEF9F4">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#130E09">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Grist Coder">
   <meta property="og:locale" content="fr_FR">
@@ -21,237 +22,122 @@
   <meta name="twitter:title" content="Grist Coder — un document Grist devient une application métier">
   <meta name="twitter:description" content="Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Grist Coder","description":"Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.","applicationCategory":"DeveloperApplication","operatingSystem":"Linux, macOS, Windows","softwareVersion":"6.0","url":"https://nic01asfr.github.io/GristCoder/","codeRepository":"https://github.com/nic01asFr/GristCoder","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Nicolas LAVAL"},"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="theme/maison.css">
   <style>
-    @font-face {
-      font-family: "Marianne";
-      src: url("https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/fonts/Marianne-Regular.woff2") format("woff2");
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Marianne";
-      src: url("https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/fonts/Marianne-Medium.woff2") format("woff2");
-      font-weight: 500;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Marianne";
-      src: url("https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/fonts/Marianne-Bold.woff2") format("woff2");
-      font-weight: 700;
-      font-style: normal;
-      font-display: swap;
-    }
-    :root {
-      --bleu: #2845C1;
-      --rouge: #C83F49;
-      --surface: #EEF1F4;
-      --fond: #FFFFFF;
-      --encre: #242424;
-      --attenue: #666666;
-      --bordure: #DDDDDD;
-      --police: "Marianne", "Segoe UI", system-ui, sans-serif;
-    }
+    /* Design system maison : polices et forme par theme/maison.css (copie de la référence), couleurs de la vitrine
+       ci-dessous (clair, puis sombre selon le système). Aucune couleur hors de ces variables. */
+    :root { color-scheme: light dark; --v-fond: #FEF9F4; --v-surface: #FFFFFF; --v-douce: #F6EFE6; --v-ligne: #E1D7CE; --v-encre: #1C140B; --v-second: #665C51; --v-accent: #1DA46F; --v-sur-accent: #0A0F0C; --v-accent-texte: #047C51; --v-accent-fond: #D8F7E6; --v-bleu: #3E5DE7; --v-attention: #84590C; --v-attention-fond: #FEEDD7; }
+    @media (prefers-color-scheme: dark) { :root { --v-fond: #130E09; --v-surface: #1E1812; --v-douce: #27221C; --v-ligne: #3E372F; --v-encre: #F5EDE5; --v-second: #B7B0A8; --v-accent: #25BA7E; --v-sur-accent: #0A0F0C; --v-accent-texte: #16B378; --v-accent-fond: #03321F; --v-bleu: #7798FC; --v-attention: #EBB25F; --v-attention-fond: #352206; } }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: var(--police);
+      font-family: var(--ff-texte, "Atkinson Hyperlegible", system-ui, sans-serif);
       font-size: 1.0625rem;
       line-height: 1.6;
-      color: var(--encre);
-      background: var(--fond);
-      -webkit-font-smoothing: antialiased;
+      color: var(--v-encre);
+      background: var(--v-fond);
     }
-    a { color: var(--bleu); }
-    .wrap { width: min(1080px, calc(100% - 3rem)); margin: 0 auto; }
+    h1, h2, h3 { font-family: var(--ff-titre, Figtree, system-ui, sans-serif); text-wrap: balance; color: var(--v-encre); }
+    a { color: var(--v-accent-texte); }
+    :focus-visible { outline: 2px solid var(--v-encre); outline-offset: 2px; }
+    .wrap { width: min(72rem, calc(100% - 3rem)); margin: 0 auto; }
 
-    /* Le filet tricolore reprend le logo Grist de La Suite : bleu, blanc, rouge. */
-    .tricolore { display: flex; height: 4px; }
-    .tricolore i { flex: 1; }
-    .tricolore i:nth-child(1) { background: var(--bleu); }
-    .tricolore i:nth-child(2) { background: var(--fond); }
-    .tricolore i:nth-child(3) { background: var(--rouge); }
-
-    .barre {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.9rem 0;
-      border-bottom: 1px solid var(--bordure);
-    }
-    .marque { display: flex; align-items: center; gap: 4px; font-size: 0.95rem; }
-    .marque b { color: #3E5DE7; font-weight: 700; letter-spacing: 0.01em; margin-left: 3px; }
-    .marque .point {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #10B981;
-      box-shadow: 0 0 0 2px #10B9812e;
-    }
-    .barre a { color: var(--attenue); text-decoration: none; font-size: 0.9rem; }
-    .barre a:hover { color: var(--bleu); }
+    .entete { position: sticky; top: 0; z-index: 2; background: var(--v-surface); border-bottom: 1px solid var(--v-ligne); }
+    .barre { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; }
+    .marque { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; }
+    .marque .signature { font-weight: 700; }
+    .marque b { font-weight: 600; padding-left: 0.75rem; border-left: 1px solid var(--v-ligne); }
+    .barre a { color: var(--v-second); font-size: 0.9375rem; display: inline-flex; align-items: center; min-height: 2.75rem; }
+    .barre a:hover { color: var(--v-encre); }
 
     header.hero { padding: clamp(3rem, 8vw, 5.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
-    .brand {
-      font-size: clamp(2.4rem, 6vw, 3.75rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.05;
-      margin: 0 0 1.1rem;
-      max-width: 20ch;
-    }
-    .pitch { font-size: clamp(1.05rem, 2vw, 1.3rem); max-width: 46rem; color: #3a3a3a; margin: 0 0 1.75rem; }
+    .brand { font-size: clamp(2.25rem, 5.5vw, 2.5rem); font-weight: 700; line-height: 1.1; margin: 0 0 1.1rem; max-width: 22ch; }
+    .pitch { font-size: 1.125rem; line-height: 1.5; max-width: 40rem; color: var(--v-second); margin: 0 0 1.75rem; }
     .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
-    .tag {
-      font-size: 0.75rem;
-      font-weight: 500;
-      letter-spacing: 0.02em;
-      padding: 0.3rem 0.7rem;
-      border-radius: 999px;
-      background: var(--surface);
-      color: var(--bleu);
-    }
+    .tag { font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--v-accent-fond); color: var(--v-accent-texte); }
     .cta { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-    .btn {
-      font-family: var(--police);
-      font-weight: 500;
-      text-decoration: none;
-      padding: 0.75rem 1.35rem;
-      border-radius: 4px;
-      display: inline-block;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .btn.primary { background: var(--bleu); color: #fff; }
-    .btn.primary:hover { background: #1b2f96; }
-    .btn.ghost { border: 1px solid var(--bleu); color: var(--bleu); }
-    .btn.ghost:hover { background: var(--surface); }
+    .btn { font-weight: 600; text-decoration: none; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 3px; display: inline-flex; align-items: center; }
+    .btn.primary { background: var(--v-accent); color: var(--v-sur-accent); }
+    .btn.primary:hover { background: var(--v-accent-texte); color: var(--v-fond); }
+    .btn.ghost { border: 1.5px solid var(--v-ligne); color: var(--v-encre); background: var(--v-surface); }
+    .btn.ghost:hover { border-color: var(--v-second); }
 
-    .bande { padding: clamp(2.75rem, 6vw, 4.5rem) 0; }
-    .bande.alt { background: var(--surface); }
-    .surtitre {
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--bleu);
-      margin: 0 0 0.6rem;
-    }
-    .surtitre.rouge { color: var(--rouge); }
-    h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 700; letter-spacing: -0.02em; margin: 0 0 1.6rem; }
-    h3 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.5rem; }
-    .accroche { font-size: 1.15rem; max-width: 46rem; color: #3a3a3a; margin: -0.6rem 0 2rem; }
+    .bande { padding: clamp(2.75rem, 6vw, 4.5rem) 0; border-top: 1px solid var(--v-ligne); }
+    .bande.alt { background: var(--v-douce); }
+    .surtitre { font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v-accent-texte); margin: 0 0 0.5rem; }
+    .surtitre.bleu { color: var(--v-bleu); }
+    h2 { font-size: clamp(1.5rem, 3vw, 1.75rem); font-weight: 700; line-height: 1.2; margin: 0 0 1.5rem; max-width: 30ch; }
+    h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.3; margin: 0 0 0.5rem; }
+    .accroche { font-size: 1.125rem; max-width: 40rem; color: var(--v-second); margin: -0.5rem 0 2rem; }
 
     .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
-    .chiffres div { padding: 1.2rem 1.3rem; background: var(--fond); border: 1px solid var(--bordure); border-top: 3px solid var(--bleu); border-radius: 4px; }
-    .bande:not(.alt) .chiffres div { background: var(--surface); border-color: transparent; }
-    .chiffres strong { font-size: 2.1rem; font-weight: 700; display: block; line-height: 1.1; color: var(--bleu); letter-spacing: -0.03em; }
-    .chiffres span { color: var(--attenue); font-size: 0.9rem; }
-    .note { color: var(--attenue); font-size: 0.9rem; margin: 1rem 0 0; max-width: 46rem; }
+    .chiffres div { padding: 1.2rem 1.3rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .chiffres strong { font-family: var(--ff-titre, inherit); font-size: 1.75rem; font-weight: 700; display: block; line-height: 1.1; color: var(--v-accent-texte); font-variant-numeric: tabular-nums; }
+    .chiffres span { color: var(--v-second); font-size: 0.9375rem; }
+    .note { color: var(--v-second); font-size: 0.9375rem; margin: 1rem 0 0; max-width: 46rem; }
 
-    .ident { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 2rem 0 0; font-size: 0.95rem; }
-    .ident dt { font-weight: 700; color: var(--attenue); }
+    .ident { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 2rem 0 0; font-size: 0.9375rem; }
+    .ident dt { font-weight: 700; color: var(--v-second); }
     .ident dd { margin: 0; }
-    code { font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.9em; }
+    code { font-family: var(--ff-code, "JetBrains Mono", ui-monospace, monospace); font-size: 0.875rem; }
     .clients { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.2rem; margin-top: 2rem; }
     .clients article { min-width: 0; }
-    .clients pre {
-      margin: 0;
-      padding: 1rem 1.1rem;
-      background: #1b1b35;
-      color: #f4f4fb;
-      border-radius: 4px;
-      overflow-x: auto;
-      font-size: 0.82rem;
-      line-height: 1.55;
-    }
+    .clients pre { margin: 0; padding: 1rem 1.1rem; background: var(--v-surface); color: var(--v-encre); border: 1px solid var(--v-ligne); border-radius: 3px; overflow-x: auto; font-size: 0.875rem; line-height: 1.55; }
 
     .points { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.4rem; }
-    .points li { display: grid; gap: 0.3rem; padding-left: 1.1rem; border-left: 3px solid var(--bleu); }
-    .points b { font-size: 1.05rem; }
-    .points span { color: #3a3a3a; }
+    .points li { display: grid; gap: 0.3rem; padding-left: 1.1rem; border-left: 3px solid var(--v-accent); }
+    .points b { font-size: 1.0625rem; }
+    .points span { color: var(--v-second); }
 
     .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
     .shots figure { margin: 0; }
-    .shots img { width: 100%; display: block; border: 1px solid var(--bordure); border-radius: 4px; background: var(--fond); }
-    .shots figcaption { color: var(--attenue); font-size: 0.88rem; margin-top: 0.6rem; }
+    .shots img { width: 100%; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); }
+    .shots figcaption { color: var(--v-second); font-size: 0.9375rem; margin-top: 0.6rem; }
 
     .feat-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .feat-list article {
-      padding: 1.4rem 1.5rem;
-      background: var(--surface);
-      border-radius: 4px;
-      border-top: 3px solid var(--bleu);
-    }
-    .bande.alt .feat-list article { background: var(--fond); }
-    .feat-list h3 { color: var(--bleu); }
-    .feat-list p { margin: 0; color: #3a3a3a; }
-    .pour-qui { margin-top: 0.8rem !important; font-size: 0.9rem; color: var(--attenue) !important; }
+    .feat-list article { padding: 1.4rem 1.5rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .feat-list p { margin: 0; color: var(--v-second); }
+    .pour-qui { margin-top: 0.8rem !important; font-size: 0.9375rem; }
 
-    .sequence { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem; counter-reset: etape; }
+    .sequence { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem; }
     .sequence li { display: grid; grid-template-columns: 2.6rem 1fr; gap: 1rem; align-items: start; }
-    .sequence .n {
-      width: 2.1rem;
-      height: 2.1rem;
-      display: grid;
-      place-items: center;
-      border-radius: 999px;
-      background: var(--bleu);
-      color: #fff;
-      font-weight: 700;
-      font-size: 0.95rem;
-    }
-    .sequence b { font-size: 1.05rem; }
-    .sequence p { margin: 0.15rem 0 0; color: #3a3a3a; }
+    .sequence .n { width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border-radius: 999px; background: var(--v-accent); color: var(--v-sur-accent); font-weight: 700; font-size: 0.9375rem; }
+    .sequence b { font-size: 1.0625rem; }
+    .sequence p { margin: 0.15rem 0 0; color: var(--v-second); }
 
-    .garde-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .garde-grid article { padding: 1.3rem 1.4rem; background: var(--fond); border-radius: 4px; }
-    .garde-grid h3 { color: var(--bleu); font-size: 1.02rem; }
-    .garde-grid p { margin: 0; color: #3a3a3a; }
-    .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; }
-    .ctx-grid article { padding: 1.4rem 1.5rem; border: 1px solid var(--bordure); border-radius: 4px; }
-    .ctx-grid p { color: #3a3a3a; margin: 0; }
-    .pourquoi { color: var(--attenue) !important; font-size: 0.92rem; margin-top: 0.8rem !important; padding-top: 0.8rem; border-top: 1px solid var(--bordure); }
+    .garde-grid, .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; }
+    .garde-grid article, .ctx-grid article { padding: 1.3rem 1.4rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .garde-grid p, .ctx-grid p { margin: 0; color: var(--v-second); }
+    .pourquoi { font-size: 0.9375rem; margin-top: 0.8rem !important; padding-top: 0.8rem; border-top: 1px solid var(--v-ligne); }
 
-    .encart { padding: 1.8rem 2rem; background: var(--surface); border-left: 4px solid var(--bleu); border-radius: 4px; }
+    .encart { padding: 1.8rem 2rem; background: var(--v-attention-fond); border-left: 4px solid var(--v-attention); border-radius: 4px; }
     .encart h2 { margin-bottom: 0.8rem; }
-    .encart p { color: #3a3a3a; max-width: 52rem; }
+    .encart p { max-width: 52rem; }
     .cta-line { margin-bottom: 0; }
 
     .journal { display: grid; gap: 1.1rem; }
     .journal div { display: grid; grid-template-columns: 4rem 1fr; gap: 1rem; align-items: baseline; }
-    .journal b { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; color: var(--bleu); }
-    .journal p { margin: 0; color: #3a3a3a; }
+    .journal b { font-family: var(--ff-code, ui-monospace, monospace); font-size: 0.875rem; color: var(--v-accent-texte); }
+    .journal p { margin: 0; color: var(--v-second); }
 
-    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--bordure); color: var(--attenue); font-size: 0.9rem; }
+    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--v-ligne); background: var(--v-surface); color: var(--v-second); font-size: 0.9375rem; }
     footer p { margin: 0 0 0.4rem; }
 
     @media (max-width: 560px) {
       .ident { grid-template-columns: 1fr; gap: 0.1rem 0; }
       .ident dd { margin-bottom: 0.7rem; }
       .journal div { grid-template-columns: 1fr; gap: 0.1rem; }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .hero .brand, .hero .pitch, .hero .tags, .hero .cta { animation: rise 0.6s ease both; }
-      .hero .pitch { animation-delay: 0.06s; }
-      .hero .tags { animation-delay: 0.1s; }
-      .hero .cta { animation-delay: 0.14s; }
-      @keyframes rise {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: none; }
-      }
+      .marque .signature { display: none; }
+      .marque b { padding-left: 0; border-left: 0; }
     }
   </style>
 </head>
 <body>
-  <div class="tricolore"><i></i><i></i><i></i></div>
-  <div class="wrap barre">
-    <span class="marque"><svg width="7" height="14" viewBox="0 0 24 24" fill="none" stroke="#3E5DE7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14 6 8 12 14 18"/></svg><span class="point"></span><svg width="7" height="14" viewBox="0 0 24 24" fill="none" stroke="#3E5DE7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="10 18 16 12 10 6"/></svg><b>Coder</b></span>
+  <div class="entete"><div class="wrap barre">
+    <span class="marque"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5" fill="var(--v-accent)"/><rect x="11" y="1" width="8" height="8" rx="1.5" fill="var(--v-bleu)"/><rect x="1" y="11" width="8" height="8" rx="1.5" fill="var(--v-bleu)"/><rect x="11" y="11" width="8" height="8" rx="1.5" fill="var(--v-bleu)" opacity=".55"/></svg><span class="signature">nic01asFr</span><b>GristCoder</b></span>
     <a href="/GristCoder/en/">English</a>
-  </div>
+  </div></div>
   <header class="hero">
     <div class="wrap">
       <h1 class="brand">Un document Grist devient une application métier</h1>
@@ -265,47 +151,6 @@
     </div>
   </header>
   <main>
-    <section class="bande" id="mcp">
-  <div class="wrap">
-    <p class="surtitre">Serveur MCP</p>
-    <h2>Ce que le serveur expose</h2>
-    <div class="chiffres">
-      <div><strong>38</strong><span>outils MCP</span></div>
-      <div><strong>8</strong><span>prompts</span></div>
-      <div><strong>18</strong><span>ressources</span></div>
-      <div><strong>v6.0</strong><span>streamable-http</span></div>
-    </div>
-    <p class="note">Chiffres relus dans le code source à chaque génération de cette page — ils ne peuvent pas dériver de ce que le serveur expose réellement.</p>
-    <dl class="ident">
-      <dt>Identifiant</dt><dd><code>io.github.nic01asFr/gristcoder</code></dd>
-      <dt>Transport</dt><dd><code>streamable-http</code> — 2026-07-28, sur <code>/mcp</code></dd>
-      <dt>Image</dt><dd><code>ghcr.io/nic01asfr/grist-coder</code></dd>
-    </dl>
-    <div class="clients">
-      <article>
-        <h3>Claude Code</h3>
-        <pre><code>claude mcp add grist-coder --transport http http://localhost:8742/mcp \
-  --header &quot;Authorization: Bearer &lt;clé Grist&gt;&quot; \
-  --header &quot;X-Grist-Site: https://&lt;instance&gt;&quot;</code></pre>
-      </article>
-      <article>
-        <h3>Claude Desktop</h3>
-        <pre><code>{
-  &quot;mcpServers&quot;: {
-    &quot;grist-coder&quot;: {
-      &quot;type&quot;: &quot;http&quot;,
-      &quot;url&quot;: &quot;http://localhost:8742/mcp&quot;,
-      &quot;headers&quot;: {
-        &quot;Authorization&quot;: &quot;Bearer &lt;clé Grist&gt;&quot;,
-        &quot;X-Grist-Site&quot;: &quot;https://&lt;instance&gt;&quot;
-      }
-    }
-  }
-}</code></pre>
-      </article>
-    </div>
-  </div>
-</section>
     <section class="bande alt" id="promesse">
       <div class="wrap">
         <p class="surtitre">La promesse</p>
@@ -352,6 +197,29 @@
     </div>
   </div>
 </section>
+    <section class="bande" id="usages">
+  <div class="wrap">
+    <p class="surtitre">Cas d'usage</p>
+    <h2>Quand ça compte</h2>
+    <div class="ctx-grid">
+      <article>
+        <h3>Un tableur qui a dépassé sa condition</h3>
+        <p>Le fichier fait vivre un processus réel, mais chaque nouvelle demande se traduit par une colonne de plus et un onglet de plus.</p>
+        <p class="pourquoi">Sans interface propre, on empile jusqu'à ce que plus personne n'ose y toucher.</p>
+      </article>
+      <article>
+        <h3>Une équipe sans développeur disponible</h3>
+        <p>Le besoin est clair et la file d'attente est longue. Ici, la personne qui connaît le métier construit et corrige elle-même.</p>
+        <p class="pourquoi">Un outil livré six mois trop tard décrit un métier qui a changé entre-temps.</p>
+      </article>
+      <article>
+        <h3>Des données qui ne doivent pas sortir</h3>
+        <p>Serveur auto-hébergé, un déploiement par utilisateur, clés gardées côté serveur. Le document ne part pas chez un tiers pour être outillé.</p>
+        <p class="pourquoi">Un service mutualisé demanderait de confier le document à quelqu'un d'autre.</p>
+      </article>
+    </div>
+  </div>
+</section>
     <section class="bande" id="fonctionnalites">
   <div class="wrap">
     <p class="surtitre">Fonctionnalités</p>
@@ -390,25 +258,6 @@
     </div>
   </div>
 </section>
-    <section class="bande" id="sspcloud">
-  <div class="wrap">
-    <p class="surtitre">SSPCloud Onyxia</p>
-    <h2>Installer ton serveur sur SSPCloud</h2>
-    <p class="accroche">Un pod Grist Coder par utilisateur, dans ton namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.</p>
-    <ol class="sequence">
-      <li><span class="n">1</span><div><b>Préparer le profil IA</b><p>Sur datalab : Mon compte → Assistant IA — clé compatible OpenAI (llm.lab.sspcloud.fr), URL de base et modèle outillé (ex. qwen3-6-35b-moe).</p></div></li>
-      <li><span class="n">2</span><div><b>Ouvrir un pod avec accès Kubernetes</b><p>Lance un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin (comme pour QGIS-sspcloud). Sans ce rôle, l'install Helm peut échouer ; fournis LLM_API_KEY à la main si besoin.</p></div></li>
-      <li><span class="n">3</span><div><b>Déployer en une commande</b><p>Dans le terminal du pod, exécute la commande ci-dessous. Recommandé : OWNER_UID = identifiant numérique Grist (Paramètres du profil).</p></div></li>
-      <li><span class="n">4</span><div><b>Brancher Grist</b><p>Ouvre l'URL du service (notes Onyxia) : widget avec ?app_token=…, MCP sur /mcp (OAuth ou en-têtes). Catalogue régional : les admins peuvent ajouter le dépôt Helm GitHub Pages ; sinon « Mes services » suffit après install.sh.</p></div></li>
-    </ol>
-    <h3>Commande (terminal du pod)</h3>
-    <pre><code>curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</code></pre>
-    <p class="note"># optionnel : OWNER_UID=&lt;id Grist&gt; LLM_API_KEY=... curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</p>
-    <p class="note">Image tirée à l'exécution : <code>ghcr.io/nic01asfr/grist-coder:&lt;version&gt;</code> (voir <a href="https://github.com/nic01asFr/GristCoder">GitHub Packages</a>).</p>
-    <p class="note">Registre Helm (GitHub Pages) : ajouté automatiquement par install.sh. <code>https://nic01asfr.github.io/GristCoder/helm</code></p>
-    <p class="note"><a href="https://github.com/nic01asFr/GristCoder/blob/master/charts/grist-coder/README.md">Mettre en ligne — chart Helm</a></p>
-  </div>
-</section>
     <section class="bande alt" id="parcours">
   <div class="wrap">
     <p class="surtitre">Prise en main</p>
@@ -422,32 +271,9 @@
     </ol>
   </div>
 </section>
-    <section class="bande" id="usages">
-  <div class="wrap">
-    <p class="surtitre">Cas d'usage</p>
-    <h2>Quand ça compte</h2>
-    <div class="ctx-grid">
-      <article>
-        <h3>Un tableur qui a dépassé sa condition</h3>
-        <p>Le fichier fait vivre un processus réel, mais chaque nouvelle demande se traduit par une colonne de plus et un onglet de plus.</p>
-        <p class="pourquoi">Sans interface propre, on empile jusqu'à ce que plus personne n'ose y toucher.</p>
-      </article>
-      <article>
-        <h3>Une équipe sans développeur disponible</h3>
-        <p>Le besoin est clair et la file d'attente est longue. Ici, la personne qui connaît le métier construit et corrige elle-même.</p>
-        <p class="pourquoi">Un outil livré six mois trop tard décrit un métier qui a changé entre-temps.</p>
-      </article>
-      <article>
-        <h3>Des données qui ne doivent pas sortir</h3>
-        <p>Serveur auto-hébergé, un déploiement par utilisateur, clés gardées côté serveur. Le document ne part pas chez un tiers pour être outillé.</p>
-        <p class="pourquoi">Un service mutualisé demanderait de confier le document à quelqu'un d'autre.</p>
-      </article>
-    </div>
-  </div>
-</section>
     <section class="bande alt" id="securite">
   <div class="wrap">
-    <p class="surtitre rouge">Mise en ligne</p>
+    <p class="surtitre bleu">Mise en ligne</p>
     <h2>En ligne, et tenu</h2>
     <p class="accroche">Le serveur ne sert pas qu'en local. Déployé en ligne, il expose la même surface MCP, avec des gardes qui ne dépendent pas de la bonne volonté du client.</p>
     <div class="garde-grid">
@@ -474,6 +300,66 @@
       <article>
         <h3>La clé du modèle ne descend jamais au navigateur</h3>
         <p>Le widget demande au serveur ce qu'il sait du modèle et reçoit une base, un nom et un booléen — jamais la clé. Les sessions inactives sont purgées, et la diffusion temps réel est routée par utilisateur.</p>
+      </article>
+    </div>
+  </div>
+</section>
+    <section class="bande" id="sspcloud">
+  <div class="wrap">
+    <p class="surtitre">SSPCloud Onyxia</p>
+    <h2>Installer ton serveur sur SSPCloud</h2>
+    <p class="accroche">Un pod Grist Coder par utilisateur, dans ton namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.</p>
+    <ol class="sequence">
+      <li><span class="n">1</span><div><b>Préparer le profil IA</b><p>Sur datalab : Mon compte → Assistant IA — clé compatible OpenAI (llm.lab.sspcloud.fr), URL de base et modèle outillé (ex. qwen3-6-35b-moe).</p></div></li>
+      <li><span class="n">2</span><div><b>Ouvrir un pod avec accès Kubernetes</b><p>Lance un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin (comme pour QGIS-sspcloud). Sans ce rôle, l'install Helm peut échouer ; fournis LLM_API_KEY à la main si besoin.</p></div></li>
+      <li><span class="n">3</span><div><b>Déployer en une commande</b><p>Dans le terminal du pod, exécute la commande ci-dessous. Recommandé : OWNER_UID = identifiant numérique Grist (Paramètres du profil).</p></div></li>
+      <li><span class="n">4</span><div><b>Brancher Grist</b><p>Ouvre l'URL du service (notes Onyxia) : widget avec ?app_token=…, MCP sur /mcp (OAuth ou en-têtes). Catalogue régional : les admins peuvent ajouter le dépôt Helm GitHub Pages ; sinon « Mes services » suffit après install.sh.</p></div></li>
+    </ol>
+    <h3>Commande (terminal du pod)</h3>
+    <pre><code>curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</code></pre>
+    <p class="note"># optionnel : OWNER_UID=&lt;id Grist&gt; LLM_API_KEY=... curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</p>
+    <p class="note">Image tirée à l'exécution : <code>ghcr.io/nic01asfr/grist-coder:&lt;version&gt;</code> (voir <a href="https://github.com/nic01asFr/GristCoder">GitHub Packages</a>).</p>
+    <p class="note">Registre Helm (GitHub Pages) : ajouté automatiquement par install.sh. <code>https://nic01asfr.github.io/GristCoder/helm</code></p>
+    <p class="note"><a href="https://github.com/nic01asFr/GristCoder/blob/master/charts/grist-coder/README.md">Mettre en ligne — chart Helm</a></p>
+  </div>
+</section>
+    <section class="bande" id="mcp">
+  <div class="wrap">
+    <p class="surtitre">Serveur MCP</p>
+    <h2>Ce que le serveur expose</h2>
+    <div class="chiffres">
+      <div><strong>38</strong><span>outils MCP</span></div>
+      <div><strong>8</strong><span>prompts</span></div>
+      <div><strong>18</strong><span>ressources</span></div>
+      <div><strong>v6.0</strong><span>streamable-http</span></div>
+    </div>
+    <p class="note">Chiffres relus dans le code source à chaque génération de cette page — ils ne peuvent pas dériver de ce que le serveur expose réellement.</p>
+    <dl class="ident">
+      <dt>Identifiant</dt><dd><code>io.github.nic01asFr/gristcoder</code></dd>
+      <dt>Transport</dt><dd><code>streamable-http</code> — 2026-07-28, sur <code>/mcp</code></dd>
+      <dt>Image</dt><dd><code>ghcr.io/nic01asfr/grist-coder</code></dd>
+    </dl>
+    <div class="clients">
+      <article>
+        <h3>Claude Code</h3>
+        <pre><code>claude mcp add grist-coder --transport http http://localhost:8742/mcp \
+  --header &quot;Authorization: Bearer &lt;clé Grist&gt;&quot; \
+  --header &quot;X-Grist-Site: https://&lt;instance&gt;&quot;</code></pre>
+      </article>
+      <article>
+        <h3>Claude Desktop</h3>
+        <pre><code>{
+  &quot;mcpServers&quot;: {
+    &quot;grist-coder&quot;: {
+      &quot;type&quot;: &quot;http&quot;,
+      &quot;url&quot;: &quot;http://localhost:8742/mcp&quot;,
+      &quot;headers&quot;: {
+        &quot;Authorization&quot;: &quot;Bearer &lt;clé Grist&gt;&quot;,
+        &quot;X-Grist-Site&quot;: &quot;https://&lt;instance&gt;&quot;
+      }
+    }
+  }
+}</code></pre>
       </article>
     </div>
   </div>

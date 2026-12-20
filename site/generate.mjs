@@ -16,11 +16,13 @@
  * parce que la version recopiée dérive toujours — au moment d'écrire ces lignes,
  * le README annonçait 34 outils et la docstring 32, pour 35 réellement exposés.
  *
- * LA CHARTE EST UNE DONNÉE, PAS DU CODE. `vitrine.json.theme` porte la palette
- * et la typographie ; ce fichier ne connaît aucune couleur en dur. Un produit de
- * la gamme se présente donc avec l'identité de l'application qu'il sert, sans
- * forker le générateur. Ici, le tricolore vient du logo Grist de La Suite
- * numérique et le rythme typographique du DSFR.
+ * LA CHARTE EST UNE DONNÉE, PAS DU CODE. La page suit le design system maison :
+ * polices et forme par `theme/maison.css` (copiée avec la page), couleurs par
+ * `vitrine.json.theme` (clair et sombre, rôles du gabarit commun des vitrines) ;
+ * ce fichier ne connaît aucune couleur en dur. Service hébergé par Grist : la
+ * couleur du service est la principale, le bleu de la marque reste dans le carré.
+ * Ordre de lecture du registre « métier » : promesse, aperçu, usages, capacités,
+ * parcours, puis démarrer et à savoir.
  *
  * Usage : node site/generate.mjs
  */
@@ -49,7 +51,9 @@ export function echapper(s) {
 }
 
 const CHAMPS_LANGUE = ["nom", "titreHero", "titrePage", "pitch", "tags", "libelles", "points", "produit"];
-const CHAMPS_THEME = ["primaire", "secondaire", "surface", "fond", "encre", "attenue", "bordure", "police", "policeBase", "marque"];
+const CHAMPS_THEME = ["pack", "clair", "sombre", "marque"];
+/** Rôles de couleur d'une vitrine, par mode : ceux du gabarit commun des vitrines du design system maison. */
+export const ROLES = ["fond", "surface", "douce", "ligne", "encre", "second", "accent", "surAccent", "accentTexte", "accentFond", "bleu", "attention", "attentionFond"];
 
 export function chargerVitrine(fichier = VITRINE) {
   const v = JSON.parse(fs.readFileSync(fichier, "utf8"));
@@ -66,6 +70,11 @@ export function chargerVitrine(fichier = VITRINE) {
   }
   for (const k of CHAMPS_THEME) {
     if (!v.theme[k]) throw new Error(`vitrine.json : champ requis manquant : theme.${k}`);
+  }
+  for (const mode of ["clair", "sombre"]) {
+    for (const r of ROLES) {
+      if (!/^#[0-9a-fA-F]{6}$/.test(v.theme[mode][r] || "")) throw new Error(`vitrine.json : theme.${mode}.${r} doit être une couleur #RRGGBB`);
+    }
   }
   if (!v.langues.fr) throw new Error("vitrine.json : la langue fr est obligatoire (page par défaut)");
   for (const [code, l] of Object.entries(v.langues)) {
@@ -174,7 +183,8 @@ function blocTete(v, code, l, inv) {
   return `  <link rel="canonical" href="${echapper(url)}">
   ${alternes}
   <link rel="alternate" hreflang="x-default" href="${echapper(ORIGINE + v.base)}">
-  <meta name="theme-color" content="${echapper(v.theme.primaire)}">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="${echapper(v.theme.clair.fond)}">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${echapper(v.theme.sombre.fond)}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="${echapper(l.nom)}">
   <meta property="og:locale" content="${code === "fr" ? "fr_FR" : "en_US"}">
@@ -189,16 +199,14 @@ function blocTete(v, code, l, inv) {
 }
 
 /**
- * La marque du produit, telle qu'elle apparaît déjà dans le widget : deux
- * chevrons encadrant le point d'état, puis « Coder ». Le point est vert parce
- * que, dans le widget, vert veut dire connecté — la vitrine montre donc le
- * produit dans l'état où l'utilisateur le voit quand tout va bien.
+ * La marque maison : le carré à quatre briques, trois bleues, le coin à la couleur du service ;
+ * puis la signature et le nom du service. Les couleurs viennent des variables posées par le thème.
  */
 function blocMarque(t) {
-  const m = t.marque;
-  const chevron = (points) =>
-    `<svg width="7" height="14" viewBox="0 0 24 24" fill="none" stroke="${echapper(m.chevrons)}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="${points}"/></svg>`;
-  return `<span class="marque">${chevron("14 6 8 12 14 18")}<span class="point"></span>${chevron("10 18 16 12 10 6")}<b>${echapper(m.libelle)}</b></span>`;
+  const brique = (x, y, remplissage, extra = "") =>
+    `<rect x="${x}" y="${y}" width="8" height="8" rx="1.5" fill="${remplissage}"${extra}/>`;
+  const carre = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">${brique(1, 1, "var(--v-accent)")}${brique(11, 1, "var(--v-bleu)")}${brique(1, 11, "var(--v-bleu)")}${brique(11, 11, "var(--v-bleu)", ' opacity=".55"')}</svg>`;
+  return `<span class="marque">${carre}<span class="signature">${echapper(t.marque.signature)}</span><b>${echapper(t.marque.libelle)}</b></span>`;
 }
 
 function blocSecurite(l) {
@@ -206,7 +214,7 @@ function blocSecurite(l) {
   if (!s?.items?.length) return "";
   return `<section class="bande alt" id="securite">
   <div class="wrap">
-    ${surtitre(s.surtitre, "rouge")}
+    ${surtitre(s.surtitre, "bleu")}
     <h2>${echapper(s.titre)}</h2>
     <p class="accroche">${echapper(s.chapo)}</p>
     <div class="garde-grid">
@@ -417,19 +425,9 @@ ${j.map((x) => `      <div><b>${echapper(x.version)}</b><p>${echapper(x.texte)}<
 /* Rendu                                                               */
 /* ------------------------------------------------------------------ */
 
-function policeMarianne(theme) {
-  const face = (poids, fichier) => `    @font-face {
-      font-family: "${theme.police}";
-      src: url("${theme.policeBase}${fichier}") format("woff2");
-      font-weight: ${poids};
-      font-style: normal;
-      font-display: swap;
-    }`;
-  return [
-    face(400, "Marianne-Regular.woff2"),
-    face(500, "Marianne-Medium.woff2"),
-    face(700, "Marianne-Bold.woff2"),
-  ].join("\n");
+/** Les variables de couleur d'un mode, préfixées --v- comme dans le gabarit commun des vitrines. */
+function variables(couleurs) {
+  return ROLES.map((r) => `--v-${r.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}: ${echapper(couleurs[r])};`).join(" ");
 }
 
 export function rendreHtml(v, code, inv, maj) {
@@ -441,224 +439,129 @@ export function rendreHtml(v, code, inv, maj) {
   const depotCourt = v.depot.replace(/^https?:\/\//, "");
 
   return `<!DOCTYPE html>
-<html lang="${echapper(code)}">
+<html lang="${echapper(code)}" data-pack="${echapper(t.pack)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${echapper(l.titrePage)}</title>
   <meta name="description" content="${echapper(l.pitch)}">
 ${blocTete(v, code, l, inv)}
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="${code === "fr" ? "" : "../"}theme/maison.css">
   <style>
-${policeMarianne(t)}
-    :root {
-      --bleu: ${echapper(t.primaire)};
-      --rouge: ${echapper(t.secondaire)};
-      --surface: ${echapper(t.surface)};
-      --fond: ${echapper(t.fond)};
-      --encre: ${echapper(t.encre)};
-      --attenue: ${echapper(t.attenue)};
-      --bordure: ${echapper(t.bordure)};
-      --police: "${echapper(t.police)}", "Segoe UI", system-ui, sans-serif;
-    }
+    /* Design system maison : polices et forme par theme/maison.css (copie de la référence), couleurs de la vitrine
+       ci-dessous (clair, puis sombre selon le système). Aucune couleur hors de ces variables. */
+    :root { color-scheme: light dark; ${variables(t.clair)} }
+    @media (prefers-color-scheme: dark) { :root { ${variables(t.sombre)} } }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: var(--police);
+      font-family: var(--ff-texte, "Atkinson Hyperlegible", system-ui, sans-serif);
       font-size: 1.0625rem;
       line-height: 1.6;
-      color: var(--encre);
-      background: var(--fond);
-      -webkit-font-smoothing: antialiased;
+      color: var(--v-encre);
+      background: var(--v-fond);
     }
-    a { color: var(--bleu); }
-    .wrap { width: min(1080px, calc(100% - 3rem)); margin: 0 auto; }
+    h1, h2, h3 { font-family: var(--ff-titre, Figtree, system-ui, sans-serif); text-wrap: balance; color: var(--v-encre); }
+    a { color: var(--v-accent-texte); }
+    :focus-visible { outline: 2px solid var(--v-encre); outline-offset: 2px; }
+    .wrap { width: min(72rem, calc(100% - 3rem)); margin: 0 auto; }
 
-    /* Le filet tricolore reprend le logo Grist de La Suite : bleu, blanc, rouge. */
-    .tricolore { display: flex; height: 4px; }
-    .tricolore i { flex: 1; }
-    .tricolore i:nth-child(1) { background: var(--bleu); }
-    .tricolore i:nth-child(2) { background: var(--fond); }
-    .tricolore i:nth-child(3) { background: var(--rouge); }
-
-    .barre {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.9rem 0;
-      border-bottom: 1px solid var(--bordure);
-    }
-    .marque { display: flex; align-items: center; gap: 4px; font-size: 0.95rem; }
-    .marque b { color: ${echapper(t.marque.chevrons)}; font-weight: 700; letter-spacing: 0.01em; margin-left: 3px; }
-    .marque .point {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: ${echapper(t.marque.point)};
-      box-shadow: 0 0 0 2px ${echapper(t.marque.point)}2e;
-    }
-    .barre a { color: var(--attenue); text-decoration: none; font-size: 0.9rem; }
-    .barre a:hover { color: var(--bleu); }
+    .entete { position: sticky; top: 0; z-index: 2; background: var(--v-surface); border-bottom: 1px solid var(--v-ligne); }
+    .barre { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; }
+    .marque { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; }
+    .marque .signature { font-weight: 700; }
+    .marque b { font-weight: 600; padding-left: 0.75rem; border-left: 1px solid var(--v-ligne); }
+    .barre a { color: var(--v-second); font-size: 0.9375rem; display: inline-flex; align-items: center; min-height: 2.75rem; }
+    .barre a:hover { color: var(--v-encre); }
 
     header.hero { padding: clamp(3rem, 8vw, 5.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
-    .brand {
-      font-size: clamp(2.4rem, 6vw, 3.75rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.05;
-      margin: 0 0 1.1rem;
-      max-width: 20ch;
-    }
-    .pitch { font-size: clamp(1.05rem, 2vw, 1.3rem); max-width: 46rem; color: #3a3a3a; margin: 0 0 1.75rem; }
+    .brand { font-size: clamp(2.25rem, 5.5vw, 2.5rem); font-weight: 700; line-height: 1.1; margin: 0 0 1.1rem; max-width: 22ch; }
+    .pitch { font-size: 1.125rem; line-height: 1.5; max-width: 40rem; color: var(--v-second); margin: 0 0 1.75rem; }
     .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
-    .tag {
-      font-size: 0.75rem;
-      font-weight: 500;
-      letter-spacing: 0.02em;
-      padding: 0.3rem 0.7rem;
-      border-radius: 999px;
-      background: var(--surface);
-      color: var(--bleu);
-    }
+    .tag { font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--v-accent-fond); color: var(--v-accent-texte); }
     .cta { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-    .btn {
-      font-family: var(--police);
-      font-weight: 500;
-      text-decoration: none;
-      padding: 0.75rem 1.35rem;
-      border-radius: 4px;
-      display: inline-block;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .btn.primary { background: var(--bleu); color: #fff; }
-    .btn.primary:hover { background: #1b2f96; }
-    .btn.ghost { border: 1px solid var(--bleu); color: var(--bleu); }
-    .btn.ghost:hover { background: var(--surface); }
+    .btn { font-weight: 600; text-decoration: none; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 3px; display: inline-flex; align-items: center; }
+    .btn.primary { background: var(--v-accent); color: var(--v-sur-accent); }
+    .btn.primary:hover { background: var(--v-accent-texte); color: var(--v-fond); }
+    .btn.ghost { border: 1.5px solid var(--v-ligne); color: var(--v-encre); background: var(--v-surface); }
+    .btn.ghost:hover { border-color: var(--v-second); }
 
-    .bande { padding: clamp(2.75rem, 6vw, 4.5rem) 0; }
-    .bande.alt { background: var(--surface); }
-    .surtitre {
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--bleu);
-      margin: 0 0 0.6rem;
-    }
-    .surtitre.rouge { color: var(--rouge); }
-    h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 700; letter-spacing: -0.02em; margin: 0 0 1.6rem; }
-    h3 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.5rem; }
-    .accroche { font-size: 1.15rem; max-width: 46rem; color: #3a3a3a; margin: -0.6rem 0 2rem; }
+    .bande { padding: clamp(2.75rem, 6vw, 4.5rem) 0; border-top: 1px solid var(--v-ligne); }
+    .bande.alt { background: var(--v-douce); }
+    .surtitre { font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v-accent-texte); margin: 0 0 0.5rem; }
+    .surtitre.bleu { color: var(--v-bleu); }
+    h2 { font-size: clamp(1.5rem, 3vw, 1.75rem); font-weight: 700; line-height: 1.2; margin: 0 0 1.5rem; max-width: 30ch; }
+    h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.3; margin: 0 0 0.5rem; }
+    .accroche { font-size: 1.125rem; max-width: 40rem; color: var(--v-second); margin: -0.5rem 0 2rem; }
 
     .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
-    .chiffres div { padding: 1.2rem 1.3rem; background: var(--fond); border: 1px solid var(--bordure); border-top: 3px solid var(--bleu); border-radius: 4px; }
-    .bande:not(.alt) .chiffres div { background: var(--surface); border-color: transparent; }
-    .chiffres strong { font-size: 2.1rem; font-weight: 700; display: block; line-height: 1.1; color: var(--bleu); letter-spacing: -0.03em; }
-    .chiffres span { color: var(--attenue); font-size: 0.9rem; }
-    .note { color: var(--attenue); font-size: 0.9rem; margin: 1rem 0 0; max-width: 46rem; }
+    .chiffres div { padding: 1.2rem 1.3rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .chiffres strong { font-family: var(--ff-titre, inherit); font-size: 1.75rem; font-weight: 700; display: block; line-height: 1.1; color: var(--v-accent-texte); font-variant-numeric: tabular-nums; }
+    .chiffres span { color: var(--v-second); font-size: 0.9375rem; }
+    .note { color: var(--v-second); font-size: 0.9375rem; margin: 1rem 0 0; max-width: 46rem; }
 
-    .ident { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 2rem 0 0; font-size: 0.95rem; }
-    .ident dt { font-weight: 700; color: var(--attenue); }
+    .ident { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 2rem 0 0; font-size: 0.9375rem; }
+    .ident dt { font-weight: 700; color: var(--v-second); }
     .ident dd { margin: 0; }
-    code { font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.9em; }
+    code { font-family: var(--ff-code, "JetBrains Mono", ui-monospace, monospace); font-size: 0.875rem; }
     .clients { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.2rem; margin-top: 2rem; }
     .clients article { min-width: 0; }
-    .clients pre {
-      margin: 0;
-      padding: 1rem 1.1rem;
-      background: #1b1b35;
-      color: #f4f4fb;
-      border-radius: 4px;
-      overflow-x: auto;
-      font-size: 0.82rem;
-      line-height: 1.55;
-    }
+    .clients pre { margin: 0; padding: 1rem 1.1rem; background: var(--v-surface); color: var(--v-encre); border: 1px solid var(--v-ligne); border-radius: 3px; overflow-x: auto; font-size: 0.875rem; line-height: 1.55; }
 
     .points { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.4rem; }
-    .points li { display: grid; gap: 0.3rem; padding-left: 1.1rem; border-left: 3px solid var(--bleu); }
-    .points b { font-size: 1.05rem; }
-    .points span { color: #3a3a3a; }
+    .points li { display: grid; gap: 0.3rem; padding-left: 1.1rem; border-left: 3px solid var(--v-accent); }
+    .points b { font-size: 1.0625rem; }
+    .points span { color: var(--v-second); }
 
     .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
     .shots figure { margin: 0; }
-    .shots img { width: 100%; display: block; border: 1px solid var(--bordure); border-radius: 4px; background: var(--fond); }
-    .shots figcaption { color: var(--attenue); font-size: 0.88rem; margin-top: 0.6rem; }
+    .shots img { width: 100%; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); }
+    .shots figcaption { color: var(--v-second); font-size: 0.9375rem; margin-top: 0.6rem; }
 
     .feat-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .feat-list article {
-      padding: 1.4rem 1.5rem;
-      background: var(--surface);
-      border-radius: 4px;
-      border-top: 3px solid var(--bleu);
-    }
-    .bande.alt .feat-list article { background: var(--fond); }
-    .feat-list h3 { color: var(--bleu); }
-    .feat-list p { margin: 0; color: #3a3a3a; }
-    .pour-qui { margin-top: 0.8rem !important; font-size: 0.9rem; color: var(--attenue) !important; }
+    .feat-list article { padding: 1.4rem 1.5rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .feat-list p { margin: 0; color: var(--v-second); }
+    .pour-qui { margin-top: 0.8rem !important; font-size: 0.9375rem; }
 
-    .sequence { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem; counter-reset: etape; }
+    .sequence { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem; }
     .sequence li { display: grid; grid-template-columns: 2.6rem 1fr; gap: 1rem; align-items: start; }
-    .sequence .n {
-      width: 2.1rem;
-      height: 2.1rem;
-      display: grid;
-      place-items: center;
-      border-radius: 999px;
-      background: var(--bleu);
-      color: #fff;
-      font-weight: 700;
-      font-size: 0.95rem;
-    }
-    .sequence b { font-size: 1.05rem; }
-    .sequence p { margin: 0.15rem 0 0; color: #3a3a3a; }
+    .sequence .n { width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border-radius: 999px; background: var(--v-accent); color: var(--v-sur-accent); font-weight: 700; font-size: 0.9375rem; }
+    .sequence b { font-size: 1.0625rem; }
+    .sequence p { margin: 0.15rem 0 0; color: var(--v-second); }
 
-    .garde-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .garde-grid article { padding: 1.3rem 1.4rem; background: var(--fond); border-radius: 4px; }
-    .garde-grid h3 { color: var(--bleu); font-size: 1.02rem; }
-    .garde-grid p { margin: 0; color: #3a3a3a; }
-    .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; }
-    .ctx-grid article { padding: 1.4rem 1.5rem; border: 1px solid var(--bordure); border-radius: 4px; }
-    .ctx-grid p { color: #3a3a3a; margin: 0; }
-    .pourquoi { color: var(--attenue) !important; font-size: 0.92rem; margin-top: 0.8rem !important; padding-top: 0.8rem; border-top: 1px solid var(--bordure); }
+    .garde-grid, .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; }
+    .garde-grid article, .ctx-grid article { padding: 1.3rem 1.4rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .garde-grid p, .ctx-grid p { margin: 0; color: var(--v-second); }
+    .pourquoi { font-size: 0.9375rem; margin-top: 0.8rem !important; padding-top: 0.8rem; border-top: 1px solid var(--v-ligne); }
 
-    .encart { padding: 1.8rem 2rem; background: var(--surface); border-left: 4px solid var(--bleu); border-radius: 4px; }
+    .encart { padding: 1.8rem 2rem; background: var(--v-attention-fond); border-left: 4px solid var(--v-attention); border-radius: 4px; }
     .encart h2 { margin-bottom: 0.8rem; }
-    .encart p { color: #3a3a3a; max-width: 52rem; }
+    .encart p { max-width: 52rem; }
     .cta-line { margin-bottom: 0; }
 
     .journal { display: grid; gap: 1.1rem; }
     .journal div { display: grid; grid-template-columns: 4rem 1fr; gap: 1rem; align-items: baseline; }
-    .journal b { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; color: var(--bleu); }
-    .journal p { margin: 0; color: #3a3a3a; }
+    .journal b { font-family: var(--ff-code, ui-monospace, monospace); font-size: 0.875rem; color: var(--v-accent-texte); }
+    .journal p { margin: 0; color: var(--v-second); }
 
-    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--bordure); color: var(--attenue); font-size: 0.9rem; }
+    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--v-ligne); background: var(--v-surface); color: var(--v-second); font-size: 0.9375rem; }
     footer p { margin: 0 0 0.4rem; }
 
     @media (max-width: 560px) {
       .ident { grid-template-columns: 1fr; gap: 0.1rem 0; }
       .ident dd { margin-bottom: 0.7rem; }
       .journal div { grid-template-columns: 1fr; gap: 0.1rem; }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .hero .brand, .hero .pitch, .hero .tags, .hero .cta { animation: rise 0.6s ease both; }
-      .hero .pitch { animation-delay: 0.06s; }
-      .hero .tags { animation-delay: 0.1s; }
-      .hero .cta { animation-delay: 0.14s; }
-      @keyframes rise {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: none; }
-      }
+      .marque .signature { display: none; }
+      .marque b { padding-left: 0; border-left: 0; }
     }
   </style>
 </head>
 <body>
-  <div class="tricolore"><i></i><i></i><i></i></div>
-  <div class="wrap barre">
+  <div class="entete"><div class="wrap barre">
     ${blocMarque(t)}
     <a href="${echapper(urlAutre)}">${echapper(l.libelles.autreLangue)}</a>
-  </div>
+  </div></div>
   <header class="hero">
     <div class="wrap">
       <h1 class="brand">${echapper(l.titreHero)}</h1>
@@ -672,7 +575,6 @@ ${policeMarianne(t)}
     </div>
   </header>
   <main>
-    ${blocInventaire(v, l, inv)}
     <section class="bande alt" id="promesse">
       <div class="wrap">
         ${surtitre(l.libelles.surtitrePromesse)}
@@ -682,11 +584,12 @@ ${policeMarianne(t)}
       </div>
     </section>
     ${blocCaptures(v, code, l)}
-    ${blocFonctionnalites(l)}
-    ${blocSspcloud(v, l)}
-    ${blocSequence(l)}
     ${blocContextes(l)}
+    ${blocFonctionnalites(l)}
+    ${blocSequence(l)}
     ${blocSecurite(l)}
+    ${blocSspcloud(v, l)}
+    ${blocInventaire(v, l, inv)}
     ${blocEncart(l)}
     ${blocJournal(l)}
   </main>
@@ -729,6 +632,17 @@ export function generate({ vitrinePath = VITRINE, distDir = DIST, serveurPath = 
     const out = path.join(dossier, "index.html");
     fs.writeFileSync(out, rendreHtml(v, code, inv, maj), "utf8");
     ecrits.push(out);
+  }
+
+  // La feuille du design system et ses polices, servies avec la page : la vitrine ne dépend d'aucun hôte externe.
+  const theme = path.join(distDir, "theme");
+  fs.mkdirSync(theme, { recursive: true });
+  for (const f of fs.readdirSync(path.join(racine, "theme")).sort()) {
+    if (f === "maison.css" || f.endsWith(".woff2") || f.startsWith("OFL-")) {
+      const out = path.join(theme, f);
+      fs.copyFileSync(path.join(racine, "theme", f), out);
+      ecrits.push(out);
+    }
   }
 
   const sitemap = path.join(distDir, "sitemap.xml");

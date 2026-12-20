@@ -1,20 +1,42 @@
 {
   "base": "/GristCoder/",
   "theme": {
-    "primaire": "#2845C1",
-    "secondaire": "#C83F49",
-    "surface": "#EEF1F4",
-    "fond": "#FFFFFF",
-    "encre": "#242424",
-    "attenue": "#666666",
-    "bordure": "#DDDDDD",
-    "police": "Marianne",
-    "policeBase": "https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/fonts/",
-    "origine": "Marque du produit reprise du widget (chevrons #3E5DE7, point d'état vert #10B981). Tricolore du logo Grist de La Suite numérique (#2845C1 / #C83F49), employé avec parcimonie ; typographie et rythme DSFR.",
+    "pack": "maison",
+    "registre": "métier",
+    "origine": "Design system maison (kit-theme/0.1). Vitrine d'un service hébergé par Grist : la couleur du service (vert Grist, ajusté aux contrastes) est la principale, le bleu de la marque reste dans le carré à quatre briques dont le coin prend le vert. Neutres chauds, Figtree en titres, Atkinson Hyperlegible en texte. Valeurs reprises de l'atelier de style, onglet « Vitrines harmonisées ».",
+    "clair": {
+      "fond": "#FEF9F4",
+      "surface": "#FFFFFF",
+      "douce": "#F6EFE6",
+      "ligne": "#E1D7CE",
+      "encre": "#1C140B",
+      "second": "#665C51",
+      "accent": "#1DA46F",
+      "surAccent": "#0A0F0C",
+      "accentTexte": "#047C51",
+      "accentFond": "#D8F7E6",
+      "bleu": "#3E5DE7",
+      "attention": "#84590C",
+      "attentionFond": "#FEEDD7"
+    },
+    "sombre": {
+      "fond": "#130E09",
+      "surface": "#1E1812",
+      "douce": "#27221C",
+      "ligne": "#3E372F",
+      "encre": "#F5EDE5",
+      "second": "#B7B0A8",
+      "accent": "#25BA7E",
+      "surAccent": "#0A0F0C",
+      "accentTexte": "#16B378",
+      "accentFond": "#03321F",
+      "bleu": "#7798FC",
+      "attention": "#EBB25F",
+      "attentionFond": "#352206"
+    },
     "marque": {
-      "chevrons": "#3E5DE7",
-      "point": "#10B981",
-      "libelle": "Coder"
+      "signature": "nic01asFr",
+      "libelle": "GristCoder"
     }
   },
   "depot": "https://github.com/nic01asFr/GristCoder",
