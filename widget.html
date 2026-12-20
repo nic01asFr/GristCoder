@@ -2245,7 +2245,12 @@ function updatePlanBanner(step) {
   chip.textContent = phaseLabels[ctx] || ctx;
   // Stats (from code sections, sinon %)
   var parts = [];
-  secs.forEach(function(s) { if (s.style === 'code') parts.push(s.content); });
+  // Les chiffres du plan, avec leur nom : « 2 tables · 1 écran · 5 pages » plutôt que « 2 — Table1, Essai · 1 · 5 ».
+  secs.forEach(function(s) {
+    if (s.style !== 'code') return;
+    var m = /^(\d+)/.exec(String(s.content || ''));
+    parts.push(m && s.label ? m[1] + ' ' + String(s.label).toLowerCase() : s.content);
+  });
   document.getElementById('pbStats').textContent = parts.join(' · ') || (pct + '%');
   // Detail sections + toggle masque si rien a deplier
   var detail = document.getElementById('pbSections');
@@ -2418,12 +2423,12 @@ function _updateChatVisibility() {
 
 // ── L'activité de l'agent dans le fil : appels d'outils, et « travaille… » pendant qu'il réfléchit ──
 var _OUTIL_LIBELLES = {
-  grist_schema:'Lit la structure du document', grist_apply:'Modifie le document', grist_sql:'Interroge les données',
+  sessions_list:'Repère le document', session_info:'Lit l\u2019état de la session', grist_schema:'Lit la structure du document', grist_apply:'Modifie le document', grist_sql:'Interroge les données',
   grist_records:'Lit des lignes', grist_upsert:'Écrit des lignes', grist_view_create:'Crée une page',
   grist_view_add_widget:'Ajoute une vue à une page', grist_webhooks:'Règle les webhooks',
   canvas_write:'Écrit l\u2019écran', canvas_patch:'Modifie l\u2019écran', canvas_read:'Relit l\u2019écran',
   canvas_select:'Choisit l\u2019écran', canvas_screenshot:'Regarde l\u2019écran', artefact_init:'Prépare un écran',
-  artefact_publish:'Publie l\u2019écran', savoir_faire:'Consulte le savoir-faire', session_info:'Lit l\u2019état de la session',
+  artefact_publish:'Publie l\u2019écran', savoir_faire:'Consulte le savoir-faire',
   plan_design:'Consulte les spécialistes'
 };
 function filOutil(id, nom, etat, detail) {

@@ -598,10 +598,10 @@
     var pages = snap.pages || [];
     var quality = snap._quality || [];
     var sections = [
-      { label: 'Tables', style: 'code',
+      { label: tables.length > 1 ? 'Tables' : 'Table', style: 'code',
         content: String(tables.length) + (tables.length ? ' — ' + tables.slice(0, 4).join(', ') + (tables.length > 4 ? '…' : '') : '') },
-      { label: 'Artefacts', style: 'code', content: String(arts.length) },
-      { label: 'Pages', style: (pages.length ? 'code' : 'warn'), content: String(pages.length) }
+      { label: arts.length > 1 ? 'Écrans' : 'Écran', style: 'code', content: String(arts.length) },
+      { label: pages.length > 1 ? 'Pages' : 'Page', style: (pages.length ? 'code' : 'warn'), content: String(pages.length) }
     ];
     if (quality.length) sections.push({ label: 'A finaliser', style: 'warn', content: quality.length + ' point(s)' });
     return {
