@@ -19,7 +19,7 @@
 | Transport | `streamable-http` on `/mcp` — official MCP SDK, spec 2026-07-28 (stateless) and earlier versions |
 | Manifest | [`server.json`](server.json) |
 | Image | `ghcr.io/nic01asfr/grist-coder` |
-| Exposes | 35 tools · 8 prompts · 18 resources |
+| Exposes | 38 tools · 8 prompts · 18 resources |
 
 > **Project status**: This is an experimental, work-in-progress project. It works reliably for a single user on localhost, but several features (wizard, sub-agents, chat) are in beta. We publish it to share the approach, gather feedback from the Grist community, and invite contributions toward a complete Grist Coder.
 
@@ -58,31 +58,18 @@ Layer          Built with                       What it is
 4. Integration grist_webhooks → external APIs   What the document triggers outside
 ```
 
-### Contextual navigation — progressive tool disclosure
+### Contextual navigation — phases guide the reading, never hide tools
 
-The server does **not** expose all 35 tools at once. Instead, it tracks a **session context** that evolves through 6 phases:
+Every tool is always available — the same list for the built-in agent and for any MCP client. The server
+tracks a **session context** through 6 phases:
 
 ```
 qualifying → assessing → designing → building → verifying → done
 ```
 
-At each phase, only the relevant tools are visible to the LLM client:
-
-| Phase | Tools available | Purpose |
-|-------|----------------|---------|
-| **qualifying** (15 tools) | sessions, wizard, plan, grist read, subagent, chat | Understand what the user needs |
-| **assessing** (19 tools) | + canvas_read, screenshot, views_list | Audit the existing document |
-| **designing** (22 tools) | + canvas_write, canvas_patch, canvas_type | Prototype the UI |
-| **building** (35 tools) | All tools | Full construction |
-| **verifying** (35 tools) | All tools | Quality check |
-| **done** (17 tools) | = qualifying | Delivered, ready for next project |
-
-Phase transitions are triggered by `plan_update(status=...)` which:
-1. Updates the session context
-2. Pushes a `notifications/tools/list_changed` MCP notification to the client
-3. The client re-fetches the tool list and sees the new set
-
-This prevents the LLM from jumping ahead (e.g., writing code before understanding the schema) and reduces token waste from unused tool descriptions.
+`plan_update(status=...)` moves between phases. The phase decides what the agent is advised to read next
+(`_next_resources`, below), not what it is allowed to call. Hiding tools by phase was tried and dropped: it
+broke the built-in agent, which must see what an external client sees.
 
 ### Contextual MCP resources
 
@@ -211,7 +198,7 @@ docker compose up -d
 
 ```bash
 curl http://localhost:8742/health
-# → {"ok": true, "version": "6.0", "tools": 35, ...}
+# → {"ok": true, "version": "6.0", "tools": 38, ...}
 ```
 
 ---
@@ -300,7 +287,7 @@ Online, the pod exposes the same MCP surface, with guards that do not depend on 
 
 ---
 
-## MCP Tools (35)
+## MCP Tools (38)
 
 ### Sessions
 | Tool | Description |
@@ -347,6 +334,13 @@ Online, the pod exposes the same MCP surface, with guards that do not depend on 
 | `artefact_init` | Create the `Artefacts` table if missing (idempotent) |
 | `artefact_publish` | Freeze a finished HTML artefact as a **fully standalone widget stored inside the doc** (gallery "Custom widget builder") — no MCP server needed at runtime. Bundles npm imports automatically (esbuild), and refuses any artefact that would depend on the pod. `mode="app"` publishes a shell that lazily mounts the `app/…` rows as screens of a multi-screen application |
 
+### App — prove and finish
+| Tool | Description |
+|------|-------------|
+| `app_essai` | Plays **real gestures** on a screen shown by the widget — fill, choose, tick, click, see — and returns each step's result. A button repeated on every row is targeted with `dans` (the row's text); a record card linked to the selection gets its row with `ligne`. Deleting clicks need the person's consent |
+| `app_check` | Checks an app before it is announced as finished: Ref columns without display, dates written in days, duplicate pages, screen code (text size, hard-coded colours, unknown variables, emoji, unlinked record cards), screens that write and were never tried. An app is finished only with `ok: true` |
+| `app_ranger_pages` | Orders the document's pages: app screens first (dashboard on top), then data pages, then building pages (Coder, Artefacts). Deletes nothing |
+
 ### Grist — Read
 | Tool | Description |
 |------|-------------|
@@ -384,11 +378,12 @@ Online, the pod exposes the same MCP surface, with guards that do not depend on 
 | Method | Route | Purpose |
 |--------|-------|---------|
 | `POST` | `/mcp` | MCP JSON-RPC (tools, resources, prompts) |
-| `GET` | `/mcp` | SSE stream — live canvas updates to widget |
+| `GET` | `/evenements` | Event stream from the server to the open widget (canvas updates, cards, essais) |
 | `DELETE` | `/mcp` | Close an SSE session |
 | `POST` | `/register` | Widget auto-registration |
 | `POST` | `/wizard/{token}` | Wizard form response from widget |
 | `POST` | `/chat/{token}` | Chat reply from widget, unblocks `wait_for_chat` |
+| `POST` | `/essai-result` | Result of an `app_essai` played in the widget |
 | `POST` | `/apply-result/{token}` | Result of a browser-side `applyUserActions` round-trip (WAF bypass) |
 | `POST` | `/art-diag/{token}` | Render diagnostics from the artefact iframe (exceptions, failed resources) |
 | `GET` | `/llm-config` | What the pod knows about the LLM (base, model, *whether* it holds a key — never the key itself) |

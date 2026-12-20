@@ -2892,7 +2892,7 @@ TOOLS = [
          "META-CONTROLE — persiste le plan projet et met a jour l overlay contexte. "
          "Appeler apres chaque decision structurante pour maintenir la source de verite. "
          "Transitions status : qualifying -> assessing (doc existant a explorer) -> designing -> building -> verifying -> done. "
-         "Chaque transition push notifications/tools/list_changed (outils progressivement debloquees). "
+         "La phase oriente les lectures conseillees (_next_resources) ; tous les outils restent disponibles. "
          "Sans actions/input : non bloquant, met a jour le panneau et continue. "
          "Avec actions=[{label,value,style}] : bloquant — l utilisateur choisit (ex: Valider/Modifier). "
          "Avec input='placeholder' : bloquant — l utilisateur saisit une correction ou direction. "
@@ -2908,7 +2908,7 @@ TOOLS = [
          "notes":        {"type": "string",  "description": "Notes libres sur le projet"},
          "status":       {"type": "string",
                           "enum": ["qualifying","assessing","designing","building","verifying","done"],
-                          "description": "Phase courante. assessing=exploration doc existant (debloque schema/canvas read). Chaque transition notifie tools/list_changed."},
+                          "description": "Phase courante. assessing=exploration d un doc existant. Oriente les lectures conseillees ; ne masque aucun outil."},
          "actions":      {"type": "array",   "description": "Boutons [{label,value,style?}] — rend bloquant, retourne la valeur choisie"},
          "input":        {"type": "string",  "description": "Placeholder textarea — rend bloquant, retourne le texte saisi"},
          "timeout":      {"type": "number",  "description": "Timeout en secondes (defaut 300)"},
@@ -7733,8 +7733,8 @@ async def call_tool(uid_key, mcp_sid, name, args):
         if ctx.current_context != prev_context:
             _push(uid_key, {"type": "context_changed", "token": ctx.token,
                             "context": ctx.current_context})
-            _push(uid_key, {"type": "mcp_notification",
-                            "method": "notifications/tools/list_changed", "params": {}})
+            # Plus de notifications/tools/list_changed : la liste des outils ne change pas avec la phase (meme
+            # liste pour l'agent integre et pour un client MCP). La notification annoncait un changement qui n'avait pas lieu.
         _next_resources = {
             "qualifying":  ["docs/qualification", "docs/wizard"],
             "assessing":   [f"context/{ctx.token}", "docs/schema"],

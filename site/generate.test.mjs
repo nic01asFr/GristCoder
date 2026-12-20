@@ -230,10 +230,11 @@ test("la page ne dépend d'aucun hôte externe pour ses images", () => {
   generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
   const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
   assert.doesNotMatch(html, /<img[^>]+src="https?:\/\//);
-  assert.match(html, /<img src="screenshot-widget-home\.png"/);
+  const premiere = chargerVitrine(VITRINE).captures[0].fichier.replace(/\./g, "\\.");
+  assert.match(html, new RegExp(`<img src="${premiere}"`));
   assert.match(html, /id="sspcloud"/);
   const en = fs.readFileSync(path.join(dist, "en", "index.html"), "utf8");
-  assert.match(en, /<img src="\.\.\/screenshot-widget-home\.png"/);
+  assert.match(en, new RegExp(`<img src="\\.\\./${premiere}"`));
 });
 
 test("le marqueur .nojekyll est posé", () => {

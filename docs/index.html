@@ -16,7 +16,7 @@
   <meta property="og:url" content="https://nic01asfr.github.io/GristCoder/">
   <meta property="og:title" content="Grist Coder — un document Grist devient une application métier">
   <meta property="og:description" content="Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.">
-  <meta property="og:image" content="https://nic01asfr.github.io/GristCoder/screenshot-widget-home.png">
+  <meta property="og:image" content="https://nic01asfr.github.io/GristCoder/screenshot-coder-agent.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Grist Coder — un document Grist devient une application métier">
   <meta name="twitter:description" content="Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.">
@@ -270,7 +270,7 @@
     <p class="surtitre">Serveur MCP</p>
     <h2>Ce que le serveur expose</h2>
     <div class="chiffres">
-      <div><strong>35</strong><span>outils MCP</span></div>
+      <div><strong>38</strong><span>outils MCP</span></div>
       <div><strong>8</strong><span>prompts</span></div>
       <div><strong>18</strong><span>ressources</span></div>
       <div><strong>v6.0</strong><span>streamable-http</span></div>
@@ -278,7 +278,7 @@
     <p class="note">Chiffres relus dans le code source à chaque génération de cette page — ils ne peuvent pas dériver de ce que le serveur expose réellement.</p>
     <dl class="ident">
       <dt>Identifiant</dt><dd><code>io.github.nic01asFr/gristcoder</code></dd>
-      <dt>Transport</dt><dd><code>streamable-http</code> — 2025-03-26, sur <code>/mcp</code></dd>
+      <dt>Transport</dt><dd><code>streamable-http</code> — 2026-07-28, sur <code>/mcp</code></dd>
       <dt>Image</dt><dd><code>ghcr.io/nic01asfr/grist-coder</code></dd>
     </dl>
     <div class="clients">
@@ -326,12 +326,28 @@
     <h2>À quoi ça ressemble</h2>
     <div class="shots">
       <figure>
-        <img src="screenshot-widget-home.png" alt="Le widget à l'ouverture : les artefacts du document, en tuiles cliquables." loading="lazy">
-        <figcaption>Le widget à l'ouverture : les artefacts du document, en tuiles cliquables.</figcaption>
+        <img src="screenshot-coder-agent.png" alt="Dans Coder, l'agent intégré construit l'app, puis prouve chaque saisie par de vrais gestes dans l'écran avant d'annoncer qu'elle est finie." loading="lazy">
+        <figcaption>Dans Coder, l'agent intégré construit l'app, puis prouve chaque saisie par de vrais gestes dans l'écran avant d'annoncer qu'elle est finie.</figcaption>
       </figure>
       <figure>
-        <img src="screenshot-map-editor.png" alt="Un artefact carte et son code côte à côte : l'aperçu se rafraîchit à l'écriture." loading="lazy">
-        <figcaption>Un artefact carte et son code côte à côte : l'aperçu se rafraîchit à l'écriture.</figcaption>
+        <img src="screenshot-app-tableau-de-bord.png" alt="Une page de l'app en service : un tableau de bord calculé sur les tables du document, sans aucun outil de construction autour." loading="lazy">
+        <figcaption>Une page de l'app en service : un tableau de bord calculé sur les tables du document, sans aucun outil de construction autour.</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-app-saisie.png" alt="Une saisie : listes tirées des tables liées, libellés reliés aux champs ; dates et références arrivent dans Grist au bon format." loading="lazy">
+        <figcaption>Une saisie : listes tirées des tables liées, libellés reliés aux champs ; dates et références arrivent dans Grist au bon format.</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-app-fiche-batiment.png" alt="Une fiche liée à la grille : elle suit la ligne choisie dans Grist." loading="lazy">
+        <figcaption>Une fiche liée à la grille : elle suit la ligne choisie dans Grist.</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-coder-accord.png" alt="Avant toute suppression, l'agent demande l'accord et nomme la ligne visée." loading="lazy">
+        <figcaption>Avant toute suppression, l'agent demande l'accord et nomme la ligne visée.</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-app-tableau-de-bord-sombre.png" alt="Le même écran en sombre : il suit le thème du document et le mode de Grist, sans couleur écrite en dur." loading="lazy">
+        <figcaption>Le même écran en sombre : il suit le thème du document et le mode de Grist, sans couleur écrite en dur.</figcaption>
       </figure>
     </div>
   </div>
@@ -486,7 +502,7 @@
   </main>
   <footer>
     <div class="wrap">
-      <p>Grist Coder — MIT · <a href="https://github.com/nic01asFr/GristCoder">github.com/nic01asFr/GristCoder</a> · Dernière mise à jour 2026-12-19</p>
+      <p>Grist Coder — MIT · <a href="https://github.com/nic01asFr/GristCoder">github.com/nic01asFr/GristCoder</a> · Dernière mise à jour 2026-12-20</p>
       <p>Serveur MCP auto-hébergé pour Grist. Cette page présente le produit ; la documentation technique vit dans le dépôt.</p>
     </div>
   </footer>
