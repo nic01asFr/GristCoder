@@ -464,7 +464,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
       </button>
     </div>
     <p id="agNote">Aucun agent ne lit encore cette conversation.
-      <button type="button" onclick="lancerAgentIntegre()">Lancer l'agent intégré</button>
+      <button type="button" data-lancer onclick="lancerAgentIntegre()">Lancer l'agent intégré</button>
       <button type="button" onclick="copyToken()">ou copier le jeton pour Claude</button></p>
   </div>
 </aside>
@@ -1043,6 +1043,10 @@ grist.on('message', async function(msg) {
   window._gristMsg = msg;
   if (!_registered) await doRegister(msg);
 });
+// Grist n'envoie pas toujours de message au chargement : sans lui, le widget restait hors ligne et l'agent
+// ne pouvait pas démarrer. On s'inscrit de toute façon, puis on réessaie tant que ce n'est pas fait.
+setTimeout(function () { _refletNote(); if (!_registered && !_registering) doRegister(window._gristMsg || {}); }, 1500);
+setInterval(function () { if (!_registered && !_registering && !_standalone) doRegister(window._gristMsg || {}); }, 15000);
 // React to row selection from linked grid
 grist.onRecord(function(record) {
   if (!record) return;
@@ -1108,7 +1112,15 @@ grist.onOptions(function(options) {
 async function doRegister(msg) {
   if (_registering) return; _registering = true;
   try {
-    var tk = await grist.docApi.getAccessToken({readOnly: false});
+    var tk;
+    try {
+      tk = await Promise.race([grist.docApi.getAccessToken({readOnly: false}),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error('delai')); }, 10000); })]);
+    } catch (e) {
+      // Pas de jeton : le plus souvent, le widget n'a pas l'accès complet au document.
+      _etatConnexion('hors', 'Hors ligne', 'Grist ne donne pas l\u2019accès au document : dans le panneau de création, règle l\u2019accès du widget sur « accès complet ».');
+      return;
+    }
     var parts = (tk.baseUrl||'').split('/api/docs/');
     if (parts.length !== 2) { showToast('baseUrl invalide','error'); return; }
     var siteUrl = parts[0], docId = parts[1].split('/')[0];
@@ -1147,6 +1159,9 @@ async function doRegister(msg) {
       // Mode standalone (hébergement statique sans MCP) — on charge les artefacts
       // directement depuis Grist, sans session MCP ni SSE.
       _standalone = true;
+      _etatConnexion('hors', 'Hors ligne', (data && data.error)
+        ? 'Le serveur a refusé l\u2019inscription du widget : ' + String(data.error).slice(0, 160)
+        : 'Le serveur ne répond pas : les écrans se lisent, mais l\u2019agent ne peut pas travailler.');
       document.getElementById('sbDoc').textContent = docTitle;
       await loadArtefacts();
       return;
@@ -1159,8 +1174,7 @@ async function doRegister(msg) {
     _gristUser = {id: userId || null,
                   email: (msg && msg.userEmail) || (data && data.email) || null,
                   nom: (msg && msg.userName) || (data && data.name) || null};
-    var dot = document.getElementById('dot');
-    dot.className = 'gc-etat on'; dot.textContent = 'Connecté'; dot.title = 'Connecté';
+    _etatConnexion('on', 'Connecté', '');
     document.getElementById('sbDoc').textContent = /^[A-Za-z0-9]{16,}$/.test(docTitle || '') ? '' : docTitle;
     listenSSE();
     // Hook harness agent LLM navigateur : _token défini + SSE lancé. Idempotent
@@ -2030,6 +2044,7 @@ async function _accueilSelonDocument() {
 // L'agent intégré : se lance avec la configuration enregistrée (ou celle du pod) ; s'il manque quelque chose,
 // les réglages s'ouvrent avec le message.
 function lancerAgentIntegre() {
+  if (!_token) { _refletNote(); reconnecter(); return; }
   if (window.HarnessConfig && typeof HarnessConfig.launch === 'function') HarnessConfig.launch();
   _refletNote();
 }
@@ -2040,6 +2055,20 @@ function _agentLocalActif() {
 var _agentAParle = false;
 function _refletNote() {
   var n = document.getElementById('agNote'); if (!n) return;
+  if (!_token) {
+    n.hidden = false;
+    n.innerHTML = '';
+    n.appendChild(document.createTextNode(_raisonHorsLigne || 'Connexion au serveur en cours…'));
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Réessayer'; b.onclick = reconnecter;
+    n.appendChild(b);
+    return;
+  }
+  if (n.getAttribute('data-defaut') === null) n.setAttribute('data-defaut', '');
+  if (!n.querySelector('[data-lancer]')) {
+    n.innerHTML = 'Aucun agent ne lit encore cette conversation. '
+      + '<button type="button" data-lancer onclick="lancerAgentIntegre()">Lancer l\u2019agent intégré</button> '
+      + '<button type="button" onclick="copyToken()">ou copier le jeton pour Claude</button>';
+  }
   n.hidden = _agentAParle || _agentLocalActif() || (typeof _piloteExterne === 'function' && _piloteExterne());
 }
 // ── Qui pilote, et ce que fait la saisie ──
@@ -2140,6 +2169,15 @@ function initSplitter() {
 }
 
 // ── UTILS ────────────────────────────────────────────────────────────────────
+// L'état de connexion au serveur, dit en mots ; la raison d'un échec va aussi dans la saisie de l'agent.
+var _raisonHorsLigne = '';
+function _etatConnexion(etat, mot, raison) {
+  var dot = document.getElementById('dot'); if (!dot) return;
+  dot.className = 'gc-etat' + (etat === 'on' ? ' on' : ''); dot.textContent = mot; dot.title = raison || mot;
+  _raisonHorsLigne = etat === 'on' ? '' : (raison || 'Le widget n\u2019est pas encore connecté au serveur.');
+  if (typeof _refletNote === 'function') _refletNote();
+}
+function reconnecter() { _registered = false; doRegister(window._gristMsg || {}); }
 function copyToken() {
   if (!_token) return;
   navigator.clipboard.writeText(_token);
@@ -3177,6 +3215,7 @@ function appendChatMsg(role, text) {
 async function sendChat() {
   var inp = document.getElementById('chatInput');
   if (!inp || !inp.value.trim() || inp.disabled) return;
+  if (!_token) { _refletNote(); if (!_registering) reconnecter(); return; }   // le texte reste dans la saisie
   // Personne d'autre ne pilote ce document : le message démarre l'agent intégré, qui le reçoit aussitôt.
   // (Le pilote local, une fois lancé, reprend sendChat à son compte : voir harness/render-bridge.js.)
   if (!_piloteExterne() && window.HarnessConfig && typeof HarnessConfig.demarrer === 'function') {

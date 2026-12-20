@@ -515,6 +515,11 @@
   // du pod). S'il manque quelque chose, ouvre les reglages avec le message (sauf opts.silencieux) et rend false.
   function launch(opts) {
     opts = opts || {};
+    // Sans session (widget pas encore inscrit aupres du serveur), l'agent n'a ni outils ni document.
+    if (!window._token) {
+      if (typeof window._refletNote === 'function') window._refletNote();
+      return Promise.resolve(false);
+    }
     var cfg = _saveFromForm();
     if (!cfg) {
       var pn = _q('hcPanel');
