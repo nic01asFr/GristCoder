@@ -116,6 +116,10 @@ le formulaire, remplir chaque champ par son libellé, choisir dans les listes, c
 résultat), puis `grist_sql` relit la ligne écrite (références en entiers, dates en secondes) avant qu'on la
 retire. `app_check` échoue tant qu'un écran de saisie n'a pas réussi d'essai depuis sa dernière modification.
 
+Une fiche liée à la sélection n'affiche rien tant qu'aucune ligne n'est choisie : on lui donne la ligne
+avec `ligne: {table: 'Batiments', id: 2}` ; elle la reçoit par `grist.onRecord` comme si on l'avait
+choisie dans la grille. Ne pas chercher à cliquer dans la grille Grist : elle est hors de l'écran.
+
 ## Ce que la personne peut régler — `grist.reglages`
 
 GristCoder fournit à chaque page d'app un bouton **Apparence** : la personne y choisit les couleurs

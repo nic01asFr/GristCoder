@@ -135,3 +135,32 @@ def test_les_pages_se_rangent_ecrans_d_abord(monkeypatch):
     r = asyncio.run(g._ranger_pages(object()))
     assert r["ordre"] == ["Tableau de bord", "Interventions", "Table1", "Données — Batiments", "Coder", "Artefacts"]
     assert all(a[3]["indentation"] == 0 for a in ecrit)
+
+
+def test_l_essai_peut_donner_une_ligne_a_une_fiche():
+    outil = next(t for t in g.TOOLS if t["name"] == "app_essai")
+    ligne = outil["inputSchema"]["properties"]["ligne"]
+    assert ligne["required"] == ["table", "id"]
+    assert "ligne" in Path("harness/agent-loop.js").read_text(encoding="utf-8").split("ESSAIE CE QUE TU CONSTRUIS")[1][:900]
+
+
+def test_la_lecture_garde_ses_parametres_avec_le_jeton(monkeypatch):
+    import asyncio
+    vus = {}
+
+    class Faux:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def get(self, url, headers=None, params=None):
+            vus["params"] = params
+            class R:
+                status_code = 200
+                def json(self): return {"records": []}
+            return R()
+    monkeypatch.setattr(g, "_grist_client", lambda: Faux())
+    monkeypatch.setattr(g, "_base", lambda ctx: "https://x")
+    monkeypatch.setattr(g, "_gh", lambda ctx: {})
+    monkeypatch.setattr(g, "_aq", lambda ctx: {"auth": "t"})
+    monkeypatch.setattr(g, "_leve_si_erreur", lambda r: None)
+    asyncio.run(g.grist_get(object(), "tables/T/records", params={"filter": '{"id":[2]}'}))
+    assert vus["params"] == {"auth": "t", "filter": '{"id":[2]}'}

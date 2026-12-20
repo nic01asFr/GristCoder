@@ -1439,9 +1439,9 @@ def _est_deterministe(e) -> bool:
     return any(s in txt for s in _ERREUR_DETERMINISTE)
 
 
-async def grist_get(ctx, path):
+async def grist_get(ctx, path, params=None):
     async with _grist_client() as c:
-        r = await c.get(f"{_base(ctx)}/{path}", headers=_gh(ctx), params=_aq(ctx))
+        r = await c.get(f"{_base(ctx)}/{path}", headers=_gh(ctx), params={**_aq(ctx), **(params or {})})
         _leve_si_erreur(r); return r.json()
 
 async def grist_post(ctx, path, body, *, no_token=False):
@@ -3104,6 +3104,10 @@ TOOLS = [
              "ms": {"type": "number"}}, "required": ["action"]}},
          "confirmer": {"type": "boolean", "description": "Reponse aux confirm() du navigateur (defaut true)"},
          "continuer": {"type": "boolean", "description": "Continuer apres une etape en echec (defaut false)"},
+         "ligne": {"type": "object", "description": (
+             "Pour un ecran lie a la selection (fiche) : la ligne a selectionner avant les gestes, "
+             "{table:'Batiments', id:2}. L'ecran la recoit comme si on l'avait choisie dans la grille."),
+             "properties": {"table": {"type": "string"}, "id": {"type": "integer"}}, "required": ["table", "id"]},
          "token": {"type": "string"}},
          "required": ["etapes"]}},
 
@@ -8041,11 +8045,25 @@ async def call_tool(uid_key, mcp_sid, name, args):
         if not _has_live_widget(uid_key, ctx.token):
             return {"error": "Aucun widget ouvert sur ce document : app_essai joue les gestes dans le widget. "
                              "Ouvrir la page Coder puis recommencer."}
+        ligne = None
+        if args.get("ligne") is not None:
+            l = args.get("ligne")
+            if not isinstance(l, dict) or not l.get("table") or not isinstance(l.get("id"), int):
+                return {"error": "ligne : {table:'NomTable', id:<entier>} attendu."}
+            try:
+                lus = await grist_get(ctx, f"tables/{l['table']}/records",
+                                      params={"filter": json.dumps({"id": [l["id"]]})})
+            except Exception as e:
+                return {"error": f"ligne : lecture de {l['table']} impossible ({e})."}
+            trouves = lus.get("records") or []
+            if not trouves:
+                return {"error": f"ligne : aucune ligne {l['id']} dans {l['table']}."}
+            ligne = {"id": trouves[0]["id"], **(trouves[0].get("fields") or {})}
         ident = secrets.token_hex(6)
         fut = asyncio.get_event_loop().create_future()
         _essai_waiters[f"{ctx.token}:{ident}"] = fut
         _push(uid_key, {"type": "essai_request", "token": ctx.token, "id": ident, "ecran": args.get("ecran") or "",
-                        "etapes": etapes[:30], "confirmer": args.get("confirmer", True),
+                        "etapes": etapes[:30], "confirmer": args.get("confirmer", True), "ligne": ligne,
                         "continuer": bool(args.get("continuer")), "pause": args.get("pause")})
         try:
             res = await asyncio.wait_for(fut, timeout=45.0)
@@ -8067,6 +8085,9 @@ async def call_tool(uid_key, mcp_sid, name, args):
                             "await grist.ui.confirmer(message) qui reste dans l'ecran.")
         res["_hint"] = ("Toutes les etapes ont reussi : relire la table avec grist_sql pour verifier ce qui a ete ecrit."
                         if res["ok"] else "Une etape a echoue : lire 'erreur', corriger l'ecran, puis rejouer l'essai.")
+        if not res["ok"] and ligne is None and _re.search(r"s[ée]lectionn", str(res.get("ecran") or ""), _re.I):
+            res["_hint"] = ("L'ecran attend une ligne choisie dans la grille : rejouer l'essai avec "
+                            "ligne={table:'<table liee>', id:<id>} pour la lui donner. Ne pas cliquer au hasard.")
         return res
 
     if name == "app_ranger_pages":

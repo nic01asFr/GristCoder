@@ -2500,6 +2500,15 @@ async function jouerEssai(ev) {
     var frame = document.getElementById('renderFrame');
     await new Promise(function (r) { var fait = false; frame.addEventListener('load', function () { if (!fait) { fait = true; r(); } }, { once: true }); setTimeout(function () { if (!fait) { fait = true; r(); } }, 2500); });
     await new Promise(function (r) { setTimeout(r, Math.min(Number(ev.attente) || 1200, 6000)); });   // chargement des données
+    if (ev.ligne && typeof ev.ligne === 'object') {
+      // Fiche liée à la sélection : on lui donne la ligne comme si on l'avait choisie dans la grille.
+      Object.assign(_sharedState, { record: ev.ligne });
+      _bridgeOnRecordRelays.forEach(function (r) {
+        try { r.src.postMessage({ type: 'grist-bridge-callback', callbackId: r.cid, args: [ev.ligne, null] }, '*'); } catch (_) {}
+      });
+      try { frame.contentWindow.postMessage({ type: 'app-event-relay', event: 'record', data: ev.ligne }, '*'); } catch (_) {}
+      await new Promise(function (r) { setTimeout(r, 900); });
+    }
     resultat = await new Promise(function (ok, ko) {
       var minuteur = setTimeout(function () { window.removeEventListener('message', h); ko(new Error('pas de réponse de l\'écran en 30 s')); }, 30000);
       function h(e) {
