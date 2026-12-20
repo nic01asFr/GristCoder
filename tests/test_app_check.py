@@ -211,3 +211,12 @@ def test_un_bouton_repete_ne_se_devine_pas():
     outil = next(t for t in g.TOOLS if t["name"] == "app_essai")
     assert "dans" in outil["inputSchema"]["properties"]["etapes"]["items"]["properties"]
     assert "sur la ligne" in Path("harness/agent-loop.js").read_text(encoding="utf-8")
+
+
+def test_le_pont_connait_grist_on():
+    w = Path("widget.html").read_text(encoding="utf-8")
+    assert "\"on:function(ev,cb){var o=window.__gristOn" in w and "grist-bridge-event" in w
+
+
+def test_la_page_d_app_ne_garde_pas_la_rangee_de_la_barre():
+    assert "_fenL.style.gridTemplateRows = '0 minmax(0,1fr)'" in Path("widget.html").read_text(encoding="utf-8")

@@ -556,6 +556,9 @@ const GRIST_BRIDGE_SCRIPT =
       "if(p){_p.delete(m.callbackId);if(m.error)p.reject(new Error(m.error));else p.resolve(m.result);}" +
       "else{console.warn('[grist-bridge] late response for cid='+m.callbackId+' (already timed out or unknown)');}}" +
     "if(m.type==='grist-bridge-callback'){var cb=_cbs.get(m.callbackId);if(cb)cb.apply(null,m.args||[]);}" +
+    // grist.on(evenement) : les messages de Grist (donnees modifiees) relayes par le widget. Un evenement
+    // que Grist n'emet pas ne fait rien, mais ne casse plus l'ecran (grist.on manquait : erreur au chargement).
+    "if(m.type==='grist-bridge-event'){var l=(window.__gristOn||{})[m.event]||[];l.forEach(function(f){try{f(m.data);}catch(x){console.error(x);}});}" +
   "});" +
   "function call(a,args){return new Promise(function(res,rej){" +
     "var id=++_id;_p.set(id,{resolve:res,reject:rej});" +
@@ -644,6 +647,8 @@ const GRIST_BRIDGE_SCRIPT =
     "getOptions:function(){return call('getOptions',[]);}," +
     "clearOptions:function(){return call('clearOptions',[]);}," +
     "onOptions:function(cb){reg('onOptions',cb);}," +
+    "on:function(ev,cb){var o=window.__gristOn=window.__gristOn||{};(o[ev]=o[ev]||[]).push(cb);}," +
+    "off:function(ev,cb){var o=window.__gristOn||{};if(o[ev])o[ev]=o[ev].filter(function(f){return f!==cb;});}," +
     "selectedTable:{" +
       "fetch:function(f){return call('selectedTable.fetch',[f||{}]);}," +
       "create:function(r){return call('selectedTable.create',[r]);}," +
@@ -1583,6 +1588,8 @@ window.addEventListener('DOMContentLoaded', function() {
     // L'app livrée n'a pas de panneau Agent : la conversation de construction reste dans la page Coder.
     var _fenL = document.getElementById('fen');
     if (_fenL) _fenL.setAttribute('data-agent', 'ferme');
+    // La rangée de la barre restait réservée (56 px vides en haut de chaque page d'app) : l'écran prend tout.
+    if (_fenL) _fenL.style.gridTemplateRows = '0 minmax(0,1fr)';
     var _ag = document.getElementById('agentPane');
     if (_ag) { _ag.style.display = 'none'; _ag.setAttribute('aria-hidden', 'true'); }
     var _sc = document.getElementById('scene');
@@ -1621,6 +1628,8 @@ function setEditorMode(type) {
 grist.ready({ requiredAccess: 'full' });
 grist.on('message', async function(msg) {
   window._gristMsg = msg;
+  // Relayé à l'écran : un écran qui écoute grist.on('message') apprend que les données ont changé.
+  try { var fr = document.getElementById('renderFrame'); if (fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'grist-bridge-event', event: 'message', data: msg }, '*'); } catch (_) {}
   if (!_registered) await doRegister(msg);
 });
 // Grist n'envoie pas toujours de message au chargement : sans lui, le widget restait hors ligne et l'agent
