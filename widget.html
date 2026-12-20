@@ -538,7 +538,12 @@ const GRIST_BRIDGE_SCRIPT =
   "var util={" +
     "toRows:function(d){if(!d||!d.id)return[];var n=d.id.length,r=[];for(var i=0;i<n;i++){var o={id:d.id[i]};for(var k in d){if(k!=='id'){var col=d[k];o[k]=(col&&col[i]!=null)?col[i]:null;}}r.push(o);}return r;}," +
     "toDate:function(t){return t?new Date(t*1000):null;}," +
-    "fromDate:function(x){if(x==null)return null;if(typeof x==='string')x=new Date(x);return Math.floor(x.getTime()/1000);}," +
+    "fromDate:function(x){if(x==null||x==='')return null;if(typeof x==='string'){if(/^\\d{4}-\\d{2}-\\d{2}$/.test(x)){var q=x.split('-');return Date.UTC(+q[0],+q[1]-1,+q[2])/1000;}x=new Date(x);}return Math.floor(x.getTime()/1000);}," +
+    // Colonne Date : la valeur Grist est en SECONDES (minuit UTC). dateISO donne 'AAAA-MM-JJ'
+    // pour un <input type=date> ; dateTexte l'affiche en francais.
+    "dateISO:function(s){if(s==null||s==='')return '';var d=new Date(s*1000);return isNaN(d)?'':d.toISOString().slice(0,10);}," +
+    "dateTexte:function(s,o){if(s==null||s==='')return '';return new Date(s*1000).toLocaleDateString('fr-FR',o||{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});}," +
+    "aujourdhui:function(){var d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/1000;}," +
     "refIds:function(l){return(l&&l[0]==='L')?l.slice(1):(Array.isArray(l)?l:[]);}," +
     "toRefList:function(a){return(a&&a.length)?['L'].concat(a.map(function(i){return parseInt(i,10);})):null;}," +
     "esc:function(t){var d=document.createElement('div');d.textContent=(t==null?'':String(t));return d.innerHTML;}," +
@@ -550,6 +555,22 @@ const GRIST_BRIDGE_SCRIPT =
     // l agent : le rendu est sauve ET la faute est nommee.
     "tolerant:function(rows,n){if(!n||typeof Proxy==='undefined')return rows;try{return new Proxy(rows,{get:function(t,p){if(p===n&&!(p in t)){console.error('[pont] .'+n+' sur un resultat de loadTable : la fonction renvoie DEJA '+'le tableau de lignes. Ecrire rows.map(...), pas rows.'+n+'. Rendu sauve, source a corriger.');return t;}return t[p];}});}catch(e){return rows;}}" +
   "};" +
+  // Ecritures sures : addRow/updateRow lisent le type de chaque colonne et convertissent ce qu'un
+  // formulaire renvoie (texte) vers ce que Grist attend. Sans cela, l'id '2' d'un <select> part en
+  // texte dans une colonne Ref (lien casse, affiche en rouge dans Grist) et une date en jours
+  // s'affiche 1970 dans les grilles. Chaque correction est dite dans la console.
+  "var _types={};" +
+  "function typesDe(t){if(_types[t])return _types[t];_types[t]=Promise.all([call('fetchTable',['_grist_Tables']),call('fetchTable',['_grist_Tables_column'])]).then(function(r){var ti=r[0].tableId.indexOf(t),tid=ti<0?-1:r[0].id[ti],m={};var c=r[1];for(var i=0;i<c.id.length;i++){if(c.parentId[i]===tid)m[c.colId[i]]=c.type[i];}return m;}).catch(function(){delete _types[t];return {};});return _types[t];}" +
+  "function versGrist(ty,v,col){if(!ty||v===undefined)return v;" +
+    "if(/^Ref:/.test(ty)){if(v==null||v==='')return 0;if(typeof v==='string'&&/^\\d+$/.test(v))return parseInt(v,10);if(typeof v==='object'&&v&&v.id)return v.id;return v;}" +
+    "if(/^RefList:/.test(ty)){if(v==null||v==='')return null;if(Array.isArray(v)&&v[0]!=='L')return ['L'].concat(v.map(function(i){return parseInt(i,10);}));return v;}" +
+    "if(ty==='Date'){if(v==null||v==='')return null;if(typeof v==='string')return util.fromDate(v);if(v instanceof Date)return Date.UTC(v.getUTCFullYear(),v.getUTCMonth(),v.getUTCDate())/1000;if(typeof v==='number'&&Math.abs(v)<1e6){console.error('[pont] '+col+' : '+v+' ressemble a des JOURS. Une colonne Date Grist attend des SECONDES (grist.util.fromDate). Converti.');return v*86400;}return v;}" +
+    "if(ty==='DateTime'){if(v==null||v==='')return null;if(typeof v==='string'||v instanceof Date)return util.fromDate(v);return v;}" +
+    "if(ty==='Numeric'||ty==='Int'){if(v==='')return null;if(typeof v==='string'&&v.trim()!==''&&!isNaN(+v.replace(',','.')))return +v.replace(',','.');return v;}" +
+    "if(ty==='Bool'){if(v==='true'||v==='on')return true;if(v==='false'||v==='')return false;return v;}" +
+    "if(ty==='ChoiceList'&&Array.isArray(v)&&v[0]!=='L')return ['L'].concat(v);" +
+    "return v;}" +
+  "function normaliser(t,f){return typesDe(t).then(function(m){var o={};for(var k in f){if(Object.prototype.hasOwnProperty.call(f,k))o[k]=versGrist(m[k],f[k],k);}return o;});}" +
   "window.grist={" +
     "ready:function(){return Promise.resolve();}," +
     "util:util," +
@@ -568,8 +589,8 @@ const GRIST_BRIDGE_SCRIPT =
       // addRow(t,{col:val}) ajoute ; updateRow(t,id,{col:val}) modifie ; deleteRow(t,id) supprime.
       // addRow = 1 ligne : chaque valeur (listes ChoiceList/RefList ['L',...] incluses)
       // enveloppee dans un tableau 1-element -> 1 cellule, jamais N lignes.
-      "addRow:function(t,f){var c={};for(var k in f){if(Object.prototype.hasOwnProperty.call(f,k))c[k]=[f[k]];}return this.applyAndFetch([['BulkAddRecord',t,[null],c]],t);}," +
-      "updateRow:function(t,id,f){return this.applyAndFetch([['UpdateRecord',t,id,f]],t);}," +
+      "addRow:function(t,f){var s=this;return normaliser(t,f).then(function(g){var c={};for(var k in g)c[k]=[g[k]];return s.applyAndFetch([['BulkAddRecord',t,[null],c]],t);});}," +
+      "updateRow:function(t,id,f){var s=this;return normaliser(t,f).then(function(g){return s.applyAndFetch([['UpdateRecord',t,parseInt(id,10),g]],t);});}," +
       "deleteRow:function(t,id){return this.applyAndFetch([['RemoveRecord',t,id]],t);}," +
       "listTables:function(){return call('listTables',[]);}," +
       "getAccessToken:function(o){return call('getAccessToken',[o||{}]);}}," +
@@ -1048,6 +1069,13 @@ window.addEventListener('DOMContentLoaded', function() {
     if (_ed) { _ed.style.display = 'none'; _ed.setAttribute('aria-hidden', 'true'); }
     var _sp = document.getElementById('splitter');
     if (_sp) { _sp.style.display = 'none'; }
+    // L'app livrée n'a pas de panneau Agent : la conversation de construction reste dans la page Coder.
+    var _fenL = document.getElementById('fen');
+    if (_fenL) _fenL.setAttribute('data-agent', 'ferme');
+    var _ag = document.getElementById('agentPane');
+    if (_ag) { _ag.style.display = 'none'; _ag.setAttribute('aria-hidden', 'true'); }
+    var _sc = document.getElementById('scene');
+    if (_sc) _sc.style.display = 'none';
     return;
   }
   _editor = ace.edit('aceEditor');
@@ -1226,7 +1254,9 @@ async function doRegister(msg) {
     await loadArtefacts();
     _accueilSelonDocument();
     // L'agent intégré pilotait ce document à la dernière visite : il reprend, avec sa conversation.
-    if (window.HarnessConfig && HarnessConfig.etaitActif && HarnessConfig.etaitActif()
+    // Jamais dans une page d'app (mode lecture) : chaque page lancerait son propre agent sur la
+    // même conversation, et l'utilisateur de l'app n'a rien à faire du chantier.
+    if (!_DISPLAY_MODE && window.HarnessConfig && HarnessConfig.etaitActif && HarnessConfig.etaitActif()
         && !(window.HarnessAgent && HarnessAgent.isStarted && HarnessAgent.isStarted())) {
       HarnessConfig.demarrer({silencieux: true});
     }
@@ -2545,7 +2575,7 @@ var _OUTIL_LIBELLES = {
   canvas_write:'Écrit l\u2019écran', canvas_patch:'Modifie l\u2019écran', canvas_read:'Relit l\u2019écran',
   canvas_select:'Choisit l\u2019écran', canvas_screenshot:'Regarde l\u2019écran', artefact_init:'Prépare un écran',
   artefact_publish:'Publie l\u2019écran', savoir_faire:'Consulte le savoir-faire',
-  plan_design:'Consulte les spécialistes', grist_records_add:'Ajoute des lignes', grist_records_patch:'Modifie des lignes',
+  plan_design:'Consulte les spécialistes', app_check:'Contrôle l\'app', grist_records_add:'Ajoute des lignes', grist_records_patch:'Modifie des lignes',
   grist_records_delete:'Supprime des lignes', grist_view_list:'Lit les pages', grist_view_update:'Modifie une page',
   grist_column_update:'Modifie une colonne', canvas_list:'Liste les écrans', artefact_list:'Liste les écrans'
 };

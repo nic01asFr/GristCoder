@@ -1,0 +1,60 @@
+"""Le controle avant la fin (app_check) et les ecritures sures du pont.
+
+Ces cas viennent d'une vraie construction : dates ecrites en jours (1970-01-01 dans Grist),
+references enregistrees en texte depuis un <select>, fiche « liee a la selection » qui ne lisait
+jamais la ligne choisie, textes en 12 px et couleurs en dur. L'agent les annoncait verifies.
+"""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+import grist_coder as g
+
+RACINE = Path(__file__).resolve().parent.parent
+
+
+def test_le_controle_trouve_ce_que_la_construction_reelle_ratait():
+    code = """<style>body{font-family:system-ui,sans-serif;background:var(--kit-fond,#f6f7fb)}
+    .l{font-size:13px;color:#b26a00} th{font-size:12px;color:var(--kit-inexistante)}</style>
+    <label>Titre</label><input id=t><script>new Date(j*86400000)</script>"""
+    err, avert = g._controle_code("Ecran", code, lie=True)
+    texte = " ".join(err)
+    assert "12 px" in texte and "13 px" in texte
+    assert "#b26a00" in texte
+    assert "police" in texte
+    assert "--kit-inexistante" in texte
+    assert "86400000" in texte
+    assert "onRecord" in texte
+    assert any("libellé" in a for a in avert)
+
+
+def test_un_ecran_conforme_passe():
+    code = """<style>body{font-family:var(--ff-texte)} .x{color:var(--kit-texte);border-radius:var(--rayon-moyen)}
+    .y{font-size:16px}</style><label for=t>Titre</label><input id=t>
+    <script>grist.onRecord(function(r){ grist.util.dateTexte(r.Date) })</script>"""
+    err, avert = g._controle_code("Ecran", code, lie=True)
+    assert err == [] and avert == []
+
+
+def test_app_check_est_annonce_et_present():
+    assert any(t["name"] == "app_check" for t in g.TOOLS)
+    assert "app_check" in g.SERVER_INSTRUCTIONS
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node requis")
+def test_le_pont_convertit_selon_le_type_de_colonne():
+    out = subprocess.run(["node", str(RACINE / "tests/js/pont_conversions.js"), str(RACINE / "widget.html")],
+                         capture_output=True, text=True, timeout=30)
+    lignes = [l for l in out.stdout.splitlines() if l.startswith("[[")]
+    ajout, maj = json.loads(lignes[0]), json.loads(lignes[1])
+    champs = ajout[0][3]
+    assert champs["Batiment"] == [2]                 # '2' d'un <select> -> reference 2
+    assert champs["DatePrevue"] == [1799971200]      # 'AAAA-MM-JJ' -> secondes, minuit UTC
+    assert champs["Cout"] == [12.5]                  # '12,5' -> 12.5
+    assert maj[0][2] == 3 and maj[0][3]["Batiment"] == 0   # id texte -> entier ; '' -> reference vide
+    assert maj[0][3]["DatePrevue"] == 1799971200     # jours rattrapes
+    assert "ressemble a des JOURS" in out.stderr
+    assert "2027-01-15 15 janv. 2027 1799971200" in out.stdout

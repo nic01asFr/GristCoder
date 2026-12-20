@@ -16,6 +16,7 @@ MCP   : sampling/createMessage (client capability) -> subagent_call + chat auto-
 
 import unicodedata
 import asyncio, base64, contextlib, contextvars, difflib, hashlib, hmac, io, json, os, re, secrets, shutil, subprocess, sys, tarfile, tempfile, time, uuid, urllib.parse, urllib.request, urllib.error
+import re as _re
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -751,7 +752,7 @@ BOUCLE POST-WIZARD (apres chaque reponse interactive bloquante)
   3. Le wizard ne se ferme que sur plan_update(status='done') ou choix explicite utilisateur
   Objectif : le LLM ne laisse jamais l overlay vide apres une reponse — il enchaine toujours.
 
-OUTILS (35)
+OUTILS (36)
   Savoir   : savoir_faire(besoin=..., code=...)
              <- Recettes et pieges eprouves de l ecosysteme Grist. Aucune session requise :
                 appelable AVANT d ouvrir un document. Rend deux unites au plus, ~1,5 Ko.
@@ -763,6 +764,10 @@ OUTILS (35)
                      code = l extrait fautif).
                 Appliquer ce qui s applique, puis continuer : ne pas le rappeler pour le meme ecran.
   Plan     : plan_update              <- META-CONTROLE : persiste + _next_resources par phase
+  Controle : app_check                <- A APPELER AVANT D'ANNONCER QU'UNE APP EST FINIE. Verifie le document
+             comme Grist le montre (references, dates, pages) et le code des ecrans (design system,
+             liaison a la selection). Tant qu'il rend des erreurs, l'app n'est pas finie : corrige,
+             rappelle-le, et ne dis « verifie » que de ce qu'il a passe.
   Sessions : sessions_list            <- _next hint integre (plan? ou docs/qualification)
              session_select, session_info
              session_open(doc_id)     <- ouvre un doc SANS navigateur (cle de l appelant).
@@ -832,7 +837,7 @@ RESSOURCES — niveaux de contexte
 STANDARDS QUALITE (non-negotiables)
   Donnees  : types corrects (Text/Numeric/Date/Bool/Choice/Ref:Table), FK via Ref:, formules
              Toute valeur derivable d autres colonnes -> colonne isFormula:true (jamais saisie manuelle)
-             Toute colonne Ref: -> visibleCol defini (sinon champ vide dans UI)
+             Toute colonne Ref: -> visibleCol pose par le serveur apres AddTable/AddColumn (verifie _references_configurees)
   UI       : design responsive (Inter, CSS var, mobile-first), palette widget (#3e5de7/#10b981)
   UX       : donnees exemple (BulkAddRecord min 3-5 lignes), pages nommees, widgets lies
   Pages    : toute table metier -> au moins une page Grist avec widget
@@ -1469,6 +1474,173 @@ def _split_bulk_actions(actions, max_rows=None):
         else:
             flat.append(a)
     return flat, split
+
+# Une colonne Ref sans colonne d'affichage montre « Batiments[1] » dans chaque grille du
+# document. Le rappel « definis visibleCol » existait et n'etait pas suivi : l'agent annoncait
+# l'avoir fait et ne l'avait pas fait (et la doc lui disait de l'ecrire dans widgetOptions, ou
+# Grist ne le lit pas). Le serveur le fait donc lui-meme, apres chaque ecriture de structure :
+# pour chaque Ref sans affichage, la premiere colonne de texte lisible de la table visee.
+_NOMS_AFFICHAGE = ("nom", "name", "titre", "title", "libelle", "label", "intitule", "designation")
+
+async def _configurer_references(ctx) -> list:
+    async def sql(q):
+        r = await grist_post(ctx, "sql", {"sql": q, "args": []})
+        return [rec.get("fields", rec) for rec in r.get("records", [])]
+    try:
+        refs = await sql("SELECT c.id AS ref, c.colId, c.type, t.tableId FROM _grist_Tables_column c "
+                         "JOIN _grist_Tables t ON t.id = c.parentId "
+                         "WHERE (c.type LIKE 'Ref:%' OR c.type LIKE 'RefList:%') AND c.visibleCol = 0 "
+                         "AND t.tableId NOT LIKE 'GristHidden%'")
+        if not refs:
+            return []
+        cols = await sql("SELECT c.id AS ref, c.colId, c.label, c.type, t.tableId FROM _grist_Tables_column c "
+                         "JOIN _grist_Tables t ON t.id = c.parentId "
+                         "WHERE c.type IN ('Text','Choice') AND c.colId NOT LIKE 'gristHelper%' ORDER BY c.parentPos")
+    except Exception:
+        return []
+    par_table = {}
+    for c in cols:
+        par_table.setdefault(c["tableId"], []).append(c)
+    actions, faits = [], []
+    for r in refs:
+        cible = r["type"].split(":", 1)[1]
+        candidats = par_table.get(cible) or []
+        if not candidats:
+            continue
+        choisi = next((c for c in candidats if str(c["colId"]).lower() in _NOMS_AFFICHAGE
+                       or str(c.get("label") or "").lower() in _NOMS_AFFICHAGE), candidats[0])
+        actions.append(["ModifyColumn", r["tableId"], r["colId"], {"visibleCol": choisi["ref"]}])
+        actions.append(["SetDisplayFormula", r["tableId"], None, r["ref"], f"${r['colId']}.{choisi['colId']}"])
+        faits.append(f"{r['tableId']}.{r['colId']} affiche {cible}.{choisi['colId']}")
+    if not actions:
+        return []
+    try:
+        await _grist_apply_post(ctx, actions)
+    except Exception as e:
+        return [f"echec de la configuration des references : {e}"]
+    return faits
+
+
+_KIT_VARS = {"fond", "surface", "surface-2", "texte", "texte-2", "bord", "bord-champ", "accent", "accent-texte",
+             "accent-fond", "action", "action-texte", "action-survol", "action-actif", "focus", "ok", "ok-fond",
+             "attention", "attention-fond", "attention-filet", "alerte", "alerte-fond", "info", "info-fond",
+             "papier", "ombre"}
+_VARS_SOCLE = {"rayon-petit", "rayon-moyen", "rayon-grand", "ff-texte", "ff-titre"}
+_EMOJI = _re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]")
+
+
+def _controle_code(nom: str, code: str, lie: bool) -> tuple:
+    """Controles mecaniques d'un ecran. Rend (erreurs, avertissements)."""
+    err, avert = [], []
+    styles = " ".join(_re.findall(r"<style[^>]*>([\s\S]*?)</style>", code, _re.I))
+    styles += " " + " ".join(_re.findall(r'style\s*=\s*"([^"]*)"', code))
+    styles += " " + " ".join(_re.findall(r"style\s*=\s*'([^']*)'", code))
+    petits = sorted({int(x) for x in _re.findall(r"font-size\s*:\s*(\d+(?:\.\d+)?)px", styles)
+                     if float(x) < 14})
+    if petits:
+        err.append(f"{nom} : texte en {', '.join(str(p) + ' px' for p in petits)} — 14 px au moins (design system)")
+    sans_var = _re.sub(r"var\(--[\w-]+\s*,[^)]*\)", "", styles)
+    durs = sorted(set(_re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)", sans_var)))
+    if durs:
+        err.append(f"{nom} : couleurs en dur {', '.join(durs[:6])} — utiliser var(--kit-…) (le thème du document et le mode sombre ne s'appliquent pas)")
+    replis = len(_re.findall(r"var\(--kit-[\w-]+\s*,", styles))
+    if replis:
+        avert.append(f"{nom} : {replis} valeur(s) de repli dans var(--kit-…, …) — inutiles, le socle pose toujours les variables")
+    inconnues = sorted({v for v in _re.findall(r"var\(--([\w-]+)", styles)
+                        if (v.startswith("kit-") and v[4:] not in _KIT_VARS)
+                        or (not v.startswith("kit-") and v not in _VARS_SOCLE
+                            and not _re.search(r"--" + _re.escape(v) + r"\s*:", styles))})
+    if inconnues:
+        err.append(f"{nom} : variables inconnues {', '.join('--' + v for v in inconnues)}")
+    polices = sorted({f.strip() for f in _re.findall(r"font-family\s*:\s*([^;}\"]+)", styles)
+                      if not _re.match(r"\s*(inherit|var\(--ff-|monospace|ui-monospace)", f)})
+    if polices:
+        err.append(f"{nom} : police remplacée ({polices[0][:40]}) — laisser celle du socle (var(--ff-texte), var(--ff-titre))")
+    if _EMOJI.search(code):
+        err.append(f"{nom} : emoji dans l'écran — le design system n'en a pas")
+    if _re.search(r"86400000|86400\s*\*\s*1000", code):
+        err.append(f"{nom} : dates converties en jours (86400000) — une colonne Date Grist est en secondes : grist.util.dateTexte / dateISO / aujourdhui")
+    if lie and not _re.search(r"onRecord|__APP_STATE__\.record|on\(\s*['\"]record", code):
+        err.append(f"{nom} : la page lie cet écran à une sélection, mais il ne lit jamais la ligne choisie (grist.onRecord) — il montre toujours la même")
+    if _re.search(r"\b(confirm|alert|prompt)\s*\(", code):
+        avert.append(f"{nom} : boîte du navigateur (confirm/alert) — préférer une confirmation dans l'écran")
+    labels_sans_for = len(_re.findall(r"<label(?![^>]*\bfor=)[^>]*>(?:(?!</label>).)*</label>\s*<(?:input|select|textarea)(?![^>]*aria-label)",
+                                     code, _re.I | _re.S))
+    if labels_sans_for:
+        avert.append(f"{nom} : {labels_sans_for} champ(s) dont le libellé n'est pas relié (for/id) — illisible au lecteur d'écran")
+    return err, avert
+
+
+async def _verifier_app(ctx) -> dict:
+    async def sql(q):
+        r = await grist_post(ctx, "sql", {"sql": q, "args": []})
+        return [rec.get("fields", rec) for rec in r.get("records", [])]
+    erreurs, avert, vus = [], [], []
+    cols = await sql("SELECT c.id AS ref, c.colId, c.type, c.visibleCol, c.isFormula, t.tableId FROM _grist_Tables_column c "
+                     "JOIN _grist_Tables t ON t.id = c.parentId WHERE t.tableId NOT LIKE 'GristHidden%' "
+                     "AND t.tableId NOT LIKE '_grist%' AND c.colId NOT LIKE 'gristHelper%' AND c.colId != 'manualSort'")
+    for c in cols:
+        T, C, ty = c["tableId"], c["colId"], c["type"] or ""
+        if T == "Artefacts":
+            continue
+        if ty.startswith(("Ref:", "RefList:")):
+            vus.append(f"{T}.{C}")
+            if not c["visibleCol"]:
+                erreurs.append(f"{T}.{C} : référence sans colonne d'affichage — Grist montre « {ty.split(':')[1]}[1] » au lieu d'un nom")
+            if ty.startswith("Ref:") and not c["isFormula"]:
+                n = (await sql(f'SELECT COUNT(*) AS n FROM "{T}" WHERE typeof("{C}") = \'text\''))[0]["n"]
+                if n:
+                    erreurs.append(f"{T}.{C} : {n} lien(s) cassé(s) — une valeur texte au lieu de l'identifiant de la ligne (écriture d'un <select> non convertie)")
+        elif ty == "Date" and not c["isFormula"]:
+            vus.append(f"{T}.{C}")
+            n = (await sql(f'SELECT COUNT(*) AS n FROM "{T}" WHERE typeof("{C}") IN (\'integer\',\'real\') '
+                           f'AND "{C}" != 0 AND abs("{C}") < 1000000'))[0]["n"]
+            if n:
+                erreurs.append(f"{T}.{C} : {n} date(s) écrite(s) en jours — Grist les affiche 1970-01-01 (une Date est en secondes : multiplier par 86400)")
+    pages = await sql("SELECT p.id, p.indentation, v.id AS vue, v.name FROM _grist_Pages p JOIN _grist_Views v ON v.id = p.viewRef ORDER BY p.pagePos")
+    noms = [p["name"] for p in pages]
+    doublons = sorted({n for n in noms if noms.count(n) > 1})
+    if doublons:
+        erreurs.append(f"pages en double : {', '.join(doublons)} — une seule page par écran")
+    secs = await sql("SELECT s.id, s.parentId, s.parentKey, s.linkSrcSectionRef, s.options FROM _grist_Views_section s WHERE s.parentId > 0")
+    try:
+        arts = {a["Nom"]: a.get("Code") or "" for a in await sql("SELECT Nom, Code FROM Artefacts")}
+    except Exception:
+        arts = {}
+    controles = set()
+    for s in secs:
+        if s["parentKey"] != "custom":
+            continue
+        try:
+            cv = json.loads(json.loads(s["options"] or "{}").get("customView") or "{}")
+            wo = json.loads(cv.get("widgetOptions") or "{}")
+        except Exception:
+            continue
+        nom = wo.get("artefact") or (_re.search(r"[?&]a=([^&]+)", cv.get("url") or "") or [None, None])[1]
+        if not nom:
+            continue
+        if nom not in arts:
+            erreurs.append(f"page {next((p['name'] for p in pages if p['vue'] == s['parentId']), s['parentId'])} : écran « {nom} » introuvable dans Artefacts")
+            continue
+        e, a = _controle_code(nom, arts[nom], bool(s["linkSrcSectionRef"]))
+        if nom in controles:
+            continue
+        controles.add(nom)
+        erreurs += e; avert += a
+    vues_custom = {s["parentId"] for s in secs if s["parentKey"] == "custom"}
+    brutes = [p["name"] for p in pages if p["vue"] not in vues_custom and not p["indentation"]
+              and p["name"] not in ("Coder", "CoderBranche", "Artefacts")]
+    if vues_custom and brutes:
+        avert.append(f"tables brutes au premier niveau ({', '.join(brutes[:5])}) — les ranger en sous-pages d'une page « Données », après les écrans")
+    for nom, code in arts.items():
+        if nom not in controles and code:
+            e, a = _controle_code(nom, code, False)
+            avert += [f"(écran sans page) {x}" for x in e]
+    return {"ok": not erreurs, "erreurs": erreurs, "avertissements": avert,
+            "verifie": {"colonnes": len(vus), "pages": len(pages), "ecrans": sorted(controles)},
+            "_hint": ("Corrige chaque erreur puis rappelle app_check. N'annonce la fin qu'avec ok:true."
+                      if erreurs else "Rien de bloquant. Annonce ce qui a été contrôlé, pas davantage.")}
+
 
 async def _grist_apply_post(ctx, actions) -> dict:
     """POST /apply d'UN lot d'actions, avec retry-5xx + backoff + echappement WAF."""
@@ -2135,7 +2307,7 @@ def _infer_status_from_snapshot(snapshot: dict) -> tuple[str, float, list[str]]:
         if custom_no_art:
             next_actions.append(f"{custom_no_art} section(s) custom sans artefact configure — grist_section_configure()")
         if ref_no_visible:
-            next_actions.append(f"{ref_no_visible} colonne(s) Ref: sans visibleCol — grist_apply([UpdateRecord, _grist_Tables_column,...])")
+            next_actions.append(f"{ref_no_visible} colonne(s) Ref: sans visibleCol — refaire un grist_apply de structure ou ModifyColumn visibleCol + SetDisplayFormula")
 
     # Has dashboard?
     art_names_lc = {a.get("nom","").lower() for a in artefacts}
@@ -2815,6 +2987,17 @@ TOOLS = [
                      "required": ["table_id", "records"]}},
 
     # Document structure
+    {"name": "app_check",
+     "description": (
+         "Controle d'une app avant d'annoncer qu'elle est finie. Lit le document comme Grist le montre "
+         "(colonnes Ref sans affichage, liens casses, dates ecrites en jours, pages en double ou vides) "
+         "et le code des ecrans (taille de texte, couleurs en dur, polices, variables inconnues, emoji, "
+         "fiche liee a la selection sans grist.onRecord, dates lues en jours). Rend erreurs et "
+         "avertissements avec l'endroit exact. Une app n'est finie que sans erreur."
+     ),
+     "inputSchema": {"type": "object", "properties": {
+         "token": {"type": "string", "description": "Session (si plusieurs documents ouverts)"}}}},
+
     {"name": "grist_apply",
      "description": (
          "Execute des User Actions Grist (AddTable, AddColumn, BulkAddOrReplaceRecord, UpdateRecord...). "
@@ -3063,7 +3246,7 @@ def _prompt_messages(name, args):
             "3. Proposer schema complet (tables, colonnes, refs, formules)\n"
             "4. Creer les tables : grist_apply([['AddTable','Nom',[{id,type,widgetOptions?}]], ...])\n"
             "   Colonnes derivables -> isFormula:true. Colonnes Ref: -> type 'Ref:AutreTable'.\n"
-            "5. Definir visibleCol sur chaque Ref: via grist_apply(['UpdateRecord','_grist_Tables_column',...])\n"
+            "5. visibleCol : pose par le serveur sur chaque Ref: (lire _references_configurees du retour)\n"
             "6. Donnees exemple : grist_apply([['BulkAddRecord','Nom',[...],{...}]]) — min 3-5 lignes\n"
             "7. Verifier context/{token} (_quality) : Ref avec visibleCol, chaque table -> une page"
         )}}]
@@ -3137,10 +3320,12 @@ Via MCP: grist_records_add(
 
 PHASE 3 - Configurer visibleCol
 PATCH /api/docs/{docId}/tables/{tableId}/columns/{colId}
-{"fields": {"widgetOptions": "{\"visibleCol\": \"Nom\"}"}}
+(fait par le serveur apres chaque AddTable/AddColumn : rien a ecrire.
+ A la main : ["ModifyColumn", T, "Col", {"visibleCol": <id de la colonne Nom>}] puis
+ ["SetDisplayFormula", T, None, <id de la colonne Ref>, "$Col.Nom"] — JAMAIS dans widgetOptions)
 Via MCP: grist_records_patch(
   table_id="_grist_Tables_column",
-  records=[{"id": COL_REF_INT, "fields": {"widgetOptions": "{\"visibleCol\":\"Nom\"}"}}]
+  (le serveur le fait seul ; widgetOptions.visibleCol n'est PAS lu par Grist)
 )
 
 FORMULES (ajouter isFormula:true)
@@ -3264,7 +3449,7 @@ sectionRef : grist_sql("SELECT id FROM _grist_Views_section WHERE parentId=VIEW_
 == ORDRE DE CREATION RECOMMANDE ==
 1. Tables sans Ref: (Entites principales...)
 2. Tables avec Ref: (Tables de jonction, details...)
-3. visibleCol sur toutes les colonnes Ref:
+3. visibleCol sur toutes les colonnes Ref: (pose par le serveur, verifier _references_configurees)
 4. Formules de comptage/somme
 5. grist_view_create() pour chaque table principale -> page grille+widget
 6. grist_apply() pour pages avancees (master-detail, dashboard, multi-sections)
@@ -3588,9 +3773,13 @@ gristList.slice(1)             // -> JS array (lecture)
 // DateTime : secondes Unix (pas ms !)
 Math.floor(Date.now() / 1000)          // JS -> Grist DateTime
 new Date(timestamp * 1000)             // Grist DateTime -> JS Date
-// Date : jours depuis epoch (1970-01-01 = 0)
-Math.floor(Date.now() / 86400000)      // JS -> Grist Date
-new Date(days * 86400 * 1000)          // Grist Date -> JS Date
+// Date : AUSSI des secondes Unix, a minuit UTC (jamais des jours : 20630 s'affiche 1970-01-01 dans Grist)
+grist.util.fromDate('2027-01-15')      // 'AAAA-MM-JJ' -> 1799971200 (Grist Date)
+grist.util.dateISO(s)                  // Grist Date -> 'AAAA-MM-JJ' (valeur d'un <input type=date>)
+grist.util.dateTexte(s)                // Grist Date -> '15 janv. 2027'
+grist.util.aujourdhui()                // aujourd'hui, en Grist Date (pour comparer : en retard si DatePrevue < aujourdhui())
+// addRow/updateRow convertissent seuls d'apres le type de la colonne : 'AAAA-MM-JJ' -> Date,
+// '2' (valeur d'un <select>) -> Ref 2, '' -> Ref vide (0), '12,5' -> Numeric 12.5
 
 ## TABLES SYSTEME (requiredAccess:'full')
 const tables = await grist.docApi.fetchTable('_grist_Tables');
@@ -3892,7 +4081,7 @@ Round 3:
 PHASES SCHEMA (si relations):
   Phase 1 : tables sans Ref: (AddTable en parallele)
   Phase 2 : colonnes Ref:AutreTable (grist_records_add sur _grist_Tables_column)
-  Phase 3 : visibleCol (grist_records_patch pour chaque Ref:)
+  Phase 3 : visibleCol (pose par le serveur apres la structure)
 """,
 
     "full-app": """PLAYBOOK : Application complete (schema + artefacts + pages)
@@ -7717,6 +7906,12 @@ async def call_tool(uid_key, mcp_sid, name, args):
         return sortie
 
     # ── Document structure
+    if name == "app_check":
+        try:
+            return await _verifier_app(ctx)
+        except Exception as e:
+            return {"error": f"Controle impossible : {e}"}
+
     if name == "grist_apply":
         actions = args.get("actions")
         # Pre-vol automatique des batches STRUCTURELS (AddTable/AddColumn) : echouer proprement
@@ -7759,6 +7954,12 @@ async def call_tool(uid_key, mcp_sid, name, args):
             # apres l'ecriture et avant la suite de la construction.
             if has_structural and check.get("warnings"):
                 resp["_avertissements"] = check["warnings"]
+            if any(isinstance(x, list) and x and x[0] in ("AddTable", "AddColumn", "ModifyColumn") for x in actions):
+                refs_faites = await _configurer_references(ctx)
+                if refs_faites:
+                    resp["_references_configurees"] = refs_faites
+                    resp["_avertissements"] = [w for w in resp.get("_avertissements", [])
+                                               if "visibleCol" not in str(w)]
             nxt = _apply_next(actions)
             if nxt:
                 resp["_next"] = nxt

@@ -49,6 +49,12 @@ Grist refuse dans ce contexte (`not controlled`).
 |---|---|
 | `toRows(d)` | réécrire la conversion colonnaire → objets |
 | `toDate(ts)` / `fromDate(d)` | **Grist stocke les dates en SECONDES** — la valeur brute affiche `1704067200` au lieu d'une date |
+| `dateISO(s)` / `dateTexte(s)` / `aujourdhui()` | une colonne **Date** est aussi en secondes, à minuit UTC : jamais des jours (`20630` s'affiche 1970-01-01 dans Grist) |
+
+`addRow` et `updateRow` lisent le type de chaque colonne et convertissent ce qu'un formulaire renvoie :
+`'2027-01-15'` vers une Date, `'2'` (la valeur d'un `<select>`) vers la référence 2, `''` vers une référence
+vide, `'12,5'` vers 12.5. Écris donc la valeur du champ telle quelle ; une conversion faite à la main en jours
+est rattrapée et signalée dans la console.
 | `refIds(l)` / `toRefList(a)` | une RefList est préfixée `'L'` ; la traiter en tableau nu écrit une valeur invalide |
 | `esc(t)` | une valeur de cellule placée dans `innerHTML` fait du contenu du document du code |
 

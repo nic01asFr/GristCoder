@@ -36,7 +36,7 @@
   };
 
   // Prefixes des familles d'outils conservees (garde-fou secondaire, informatif).
-  var ALLOWED_PREFIXES = ['canvas_', 'grist_', 'artefact_', 'session_', 'sessions_', 'subagent_'];
+  var ALLOWED_PREFIXES = ['canvas_', 'grist_', 'artefact_', 'session_', 'sessions_', 'subagent_', 'app_', 'savoir_'];
 
   // Cap de serialisation d'un resultat d'outil renvoye au LLM (evite de saturer
   // le contexte avec un gros dump JSON).

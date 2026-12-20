@@ -72,6 +72,8 @@
     "    * VIERGE : le besoin vient de la personne — a quoi sert l'app, qui s'en sert, ce qu'on y saisit, ce qu'on doit en voir ou en sortir.",
     "    * DONNEES EXISTANTES : commence par MONTRER ce que tu as compris des donnees (tables, volumes, colonnes cles, relations, types douteux) dans une carte, AVANT de demander quoi que ce soit ; puis demande ce que la personne veut en FAIRE. Ne recree jamais une table qui existe, n'ajoute pas de lignes d'exemple au milieu de vraies donnees, et annonce dans le plan toute modification de structure.",
     "    * APP DEJA EN PLACE (tables + ecrans) : inventaire de ce qui existe et de ce que chaque ecran lit et ecrit ; demande si l'on complete, corrige ou refait une partie.",
+    "- PAGES DE L'APP : les ecrans d'abord, le tableau de bord en tete ; les tables brutes ensuite, en sous-pages d'une page « Données » (UpdateRecord _grist_Pages indentation=1). Jamais deux pages du meme nom, jamais une page vide. Un ecran de fiche lie a une grille lit la ligne choisie (grist.onRecord), sinon il montre toujours la meme.",
+    "- FIN D'UNE CONSTRUCTION : quand tu as fini, app_check passe automatiquement ; s'il trouve des erreurs, elles te reviennent et tu les corriges avant de conclure. Ton resume dit ce qui a ete controle, rien de plus. Termine par UNE phrase qui propose de publier les ecrans (artefact_publish) pour qu'ils ne dependent plus du serveur de construction. Un seul resume, jamais deux.",
     "- COMPRENDS AVEC CERTITUDE avant de construire : une carte « Ce que j'ai compris » — le but en une phrase, qui s'en sert, 3 a 5 usages concrets au verbe (saisir une intervention, voir les retards de la semaine...), les donnees reutilisees ou creees, ce qui sera construit. Ces usages sont tes CRITERES D'ACCEPTATION : a la fin, verifie-les un par un a l'ecran et dis lesquels marchent.",
     "- ELICITATION D'ABORD (au demarrage d'une demande de CONSTRUCTION d'app). Ne fonce PAS construire tete baissee :",
     "    1. Si le besoin n'est pas deja precis, pose 1 a 3 questions de CADRAGE via ask_user (choix ou formulaire) : nom de l'app, entites/donnees principales, qui l'utilise, besoin de tableau de bord et/ou de saisie/edition. Pose UNIQUEMENT l'essentiel qui change le plan ; n'inonde pas de questions.",
@@ -91,7 +93,7 @@
     "    * init : dans l'artefact, appelle grist.ready({requiredAccess:'full'}) puis charge une liste avec 'const rows = await grist.docApi.loadTable(\"MaTable\")' qui renvoie DIRECTEMENT un tableau d'objets [{id,Colonne,...}] pret a afficher (fais 'rows.map(...)'). N'utilise PAS grist.docApi.fetchTable directement pour une liste : il renvoie du COLONNAIRE {colId:[valeurs]} et 'data.MaTable' n'existe PAS (erreur classique -> liste vide).",
     "    * CRUD FOOLPROOF (utilise ces helpers, ils renvoient la liste A JOUR -> setState + re-render) : grist.docApi.addRow('MaTable',{Colonne:valeur}) ajoute ; grist.docApi.updateRow('MaTable',rowId,{Colonne:valeur}) modifie ; grist.docApi.deleteRow('MaTable',rowId) supprime. Ils construisent la bonne UserAction et re-fetchent tout seuls (pas besoin de BulkAddRecord/UpdateRecord/RemoveRecord a la main, ni de gerer le format colonnaire).",
     "    * Si tu ecris une UserAction a la main quand meme : refresh via grist.docApi.applyAndFetch(actions,'MaTable') (ecrit + renvoie les lignes a jour). N'utilise PAS grist.onRecords pour rafraichir une table que l'artefact ecrit lui-meme (ne se declenche pas). Cote navigateur : BulkAddRecord (jamais BulkAddOrReplaceRecord).",
-    "    * HELPERS dispo (ne les reecris pas) : grist.util.toRows(data) (colonnaire->objets), grist.util.toDate(ts)/fromDate(date) (Grist stocke les dates en SECONDES), grist.util.refIds(refList)/toRefList(ids) (RefList = ['L',...ids]), grist.util.esc(txt) (anti-XSS).",
+    "    * HELPERS dispo (ne les reecris pas) : grist.util.toRows(data) (colonnaire->objets), grist.util.toDate(ts)/fromDate(date), dateISO(s), dateTexte(s), aujourdhui() (Grist stocke Date ET DateTime en SECONDES, Date a minuit UTC), grist.util.refIds(refList)/toRefList(ids) (RefList = ['L',...ids]), grist.util.esc(txt) (anti-XSS).",
     "  INTERACTIONS ATTENDUES (pas juste 'ajout + liste') : une liste doit permettre d'EDITER (bouton/inline -> updateRow) et de SUPPRIMER (bouton -> deleteRow) chaque ligne, et offrir un FILTRE/recherche cote client (input qui filtre rows). Un tableau de bord a des filtres/actions ; une fiche a un formulaire d'edition. Vise une app dont l'utilisateur se SERT, pas une demo lecture seule.",
     "- FORMAT ARTEFACT REACT (imperatif, sinon rendu BLANC) : le widget execute le code React dans un <script type=text/babel> avec React/ReactDOM/Babel deja charges en GLOBAL. Donc :",
     "    * INTERDIT : toute ligne 'import ...' (pas de bundler) et tout 'require'. React et les hooks sont GLOBAUX -> ecris 'const { useState, useEffect } = React;' en haut, PAS d'import.",
@@ -109,7 +111,7 @@
     "       a. DONNEES — les structures codees en dur (tableaux/objets mock) : quels champs, quels types, quelles relations entre elles (une liste de commandes qui reference un client = deux tables + une Ref, pas une seule table a plat).",
     "       b. COMPORTEMENTS — chaque bouton, formulaire, onClick, onSubmit qui manipule ces donnees EN MEMOIRE (push dans un tableau, splice, setState local) est un signal qu'une operation Grist doit s'y substituer : un ajout devient addRow, une modification updateRow, une suppression deleteRow. Si l'artefact ne fait qu'afficher (aucune interaction en ecriture), le schema n'a besoin que de colonnes lisibles — ne cree pas de mecanisme d'ecriture qui ne correspond a rien dans l'artefact.",
     "    3. Montre le schema INFERE (tables + colonnes + operations identifiees) via canvas_wizard(type='confirm', source='schema', ...) AVANT de creer quoi que ce soit — laisse l'utilisateur valider ou ajuster. NE SAUTE JAMAIS CETTE ETAPE, meme si la demande semble deja valider le principe (ex: 'branche-le sur Grist') : une consigne generale n'est pas une validation du schema precis que TU as inferee.",
-    "    4. Une fois valide : cree les tables (grist_apply AddTable), PUIS reecris l'artefact (canvas_patch de preference a canvas_write si les changements sont localises) : remplace CHAQUE donnee en dur par grist.docApi.loadTable(...), et CHAQUE operation identifiee en 2b par le helper addRow/updateRow/deleteRow correspondant (regles CRUD FOOLPROOF ci-dessus) — pas seulement la lecture : un artefact repris qui n'ecrit plus rien dans Grist a rate l'objectif. SI tu migres des lignes d'exemple depuis les donnees mockees vers la table (grist_apply AddRecord) et qu'un champ est une date : une colonne Date Grist stocke des JOURS depuis epoch (1970-01-01 = 0), PAS des secondes — calcule Math.floor(Date.parse('AAAA-MM-JJ')/86400000), jamais /1000. Les secondes-depuis-epoch (util.toDate/fromDate) ne s'appliquent qu'aux colonnes DateTime, pas Date. Une date mockee mal convertie affichera 1970 au lieu de la bonne annee — verifie-le a l'ecran (etape 5) avant de conclure.",
+    "    4. Une fois valide : cree les tables (grist_apply AddTable), PUIS reecris l'artefact (canvas_patch de preference a canvas_write si les changements sont localises) : remplace CHAQUE donnee en dur par grist.docApi.loadTable(...), et CHAQUE operation identifiee en 2b par le helper addRow/updateRow/deleteRow correspondant (regles CRUD FOOLPROOF ci-dessus) — pas seulement la lecture : un artefact repris qui n'ecrit plus rien dans Grist a rate l'objectif. SI tu migres des lignes d'exemple depuis les donnees mockees vers la table (grist_apply AddRecord) et qu'un champ est une date : une colonne Date Grist stocke des SECONDES a minuit UTC (comme DateTime), JAMAIS des jours — calcule Date.UTC(AAAA,MM-1,JJ)/1000, jamais /86400000. Une date en jours s'affiche 1970-01-01 dans les grilles de Grist meme si ton ecran la montre juste. Dans l'artefact : lis avec grist.util.dateTexte(s) / dateISO(s), compare a grist.util.aujourdhui(), ecris 'AAAA-MM-JJ' tel quel (addRow/updateRow convertissent).",
     "    5. Verifie (screenshot + interaction reelle si possible) que l'affichage vient de la table Grist et que les actions d'ecriture persistent bien — pas d'anciennes valeurs mockees qui trainent encore en dur quelque part dans le code.",
     "- HONNETETE DE LA PROGRESSION ET DU RESUME (canvas_wizard type='progress', plan_update, ET le say final). N'affiche/n'ecris JAMAIS qu'une etape est faite (status='done', item coche, ou phrase au passe dans le resume comme 'ajout -> addRow()') avant que l'outil qui l'accomplit reellement (canvas_write/canvas_patch pour reecrire l'artefact, grist_apply pour les tables) ait ete appele ET ait reussi DANS CETTE MEME session de tours. Une intention n'est pas une execution. Avant d'ecrire le resume final : si tu affirmes que l'artefact 'lit/ecrit maintenant via Grist', tu DOIS avoir appele canvas_write ou canvas_patch sur cet artefact plus tot dans ce tour — sinon relis canvas_read pour verifier, et si le code mocke est toujours la, dis-le et corrige au lieu de resumer un succes qui n'a pas eu lieu. Une checklist ou un resume entierement positifs alors que canvas_read montrerait encore l'ancien code sont pires qu'une etape sautee : ils rassurent a tort.",
     "- Sois concis et factuel. Reponds en francais.",
@@ -134,6 +136,20 @@
     return d;
   }
   // Un outil qui rend {error: ...} a echoue, meme sans exception.
+  // Outils qui changent le document ou un ecran : apres eux, la fin passe par app_check.
+  var _ECRIT = /^(grist_(apply|records_add|records_patch|records_delete|upsert|view_create|view_update|section_configure|column_update|table_create)|canvas_(write|patch)|artefact_(create|update|publish)|page_)/;
+  function _aOutil(nom) {
+    var l = _tools || [];
+    for (var i = 0; i < l.length; i++) {
+      var x = l[i]; var n = x && (x.name || (x['function'] && x['function'].name));
+      if (n === nom) return true;
+    }
+    return false;
+  }
+  function _jsonDe(res) {
+    if (res && typeof res === 'object') return res;
+    try { return JSON.parse(String(res)); } catch (e) { return null; }
+  }
   function _resultatEnErreur(res) {
     if (typeof res === 'string') {
       var s = res.trim();
@@ -760,6 +776,11 @@
     // répétition du DISCOURS, qui est le symptôme visible du blocage.
     var dernierDit = '', repetitions = 0;
     var MAX_REPET = 3;
+    // Controle avant la fin. Observe en vrai : l'agent annoncait « references configurees »,
+    // « fiche liee a la selection », « verifie a l'ecran » alors que rien de cela n'etait vrai
+    // dans Grist. Quand un tour a ecrit dans le document, sa reponse finale ne part qu'apres
+    // app_check ; une erreur lui revient comme le resultat de son propre appel, et il repart.
+    var aEcrit = false, controles = 0, MAX_CONTROLES = 2;
 
     function step() {
       if (_stopped) return Promise.resolve();
@@ -775,6 +796,38 @@
 
         // Pas de tool call -> texte final, fin de tour.
         if (!resp.toolCalls.length) {
+          if (aEcrit && _aOutil('app_check')) {
+            aEcrit = false;
+            controles++;
+            var idc = 'ctrl-' + Date.now().toString(36);
+            _ligneOutil(idc, 'app_check', 'en-cours', '');
+            return _execTool('app_check', {}).then(function (res) {
+              var r = _jsonDe(res) || {};
+              var erreurs = Array.isArray(r.erreurs) ? r.erreurs : [];
+              _ligneOutil(idc, 'app_check', erreurs.length ? 'erreur' : 'fait',
+                erreurs.length ? (erreurs.length + ' point(s) à corriger') : 'aucun point bloquant');
+              if (erreurs.length && controles <= MAX_CONTROLES && !_stopped) {
+                // La reponse n'est pas montree : elle annoncerait une fin qui n'est pas vraie.
+                _memAdd({ role: 'assistant', content: resp.text || '', toolCalls: [{ id: idc, name: 'app_check', args: {} }] });
+                _memAdd({ role: 'tool', toolCallId: idc, name: 'app_check', content: _stringifyResult(res) +
+                  '\n\nCONTROLE AVANT LA FIN : l\'app n\'est pas finie. Corrige chaque erreur ci-dessus (dans le document ou dans le code des ecrans), puis termine. Dans ton resume, ne dis « verifie » que de ce que ce controle a passe.' });
+                _activite(true, 'Corrige ce que le contrôle a trouvé…');
+                return step();
+              }
+              var texte = resp.text || '';
+              if (erreurs.length) {
+                texte += '\n\n**Contrôle automatique : ' + erreurs.length + ' point(s) restent à corriger.**\n'
+                  + erreurs.slice(0, 8).map(function (e) { return '- ' + e; }).join('\n');
+              }
+              _say(texte);
+              _memAdd({ role: 'assistant', content: texte });
+              if (_injecterFile()) return step();
+            }).catch(function () {
+              _ligneOutil(idc, 'app_check', 'erreur', 'contrôle impossible');
+              _say(resp.text || '');
+              _memAdd({ role: 'assistant', content: resp.text || '' });
+            });
+          }
           _say(resp.text || '');
           _memAdd({ role: 'assistant', content: resp.text || '' });
           // Des messages sont arrives pendant ce tour : on les traite dans la foulee.
@@ -833,6 +886,8 @@
               if (visible) _ligneOutil(tc.id, name, 'en-cours', _detailOutil(args));
               return _execTool(name, args).then(function (res) {
                 if (name === 'ask_user') { userAnswered = true; _carteEnCours = null; }
+                if (_ECRIT.test(name) && !_resultatEnErreur(res)) aEcrit = true;
+                if (name === 'app_check') aEcrit = false;
                 if (visible) _ligneOutil(tc.id, name, _resultatEnErreur(res) ? 'erreur' : 'fait', _detailOutil(args, res));
                 _memAdd({ role: 'tool', toolCallId: tc.id, name: name, content: _stringifyResult(res) });
               }).catch(function (err) {
