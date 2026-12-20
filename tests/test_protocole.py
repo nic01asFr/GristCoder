@@ -203,3 +203,23 @@ def test_requete_du_widget(serveur, method, params, nom):
                    json={"jsonrpc": "2.0", "id": 1, "method": method, "params": {**params, "_meta": meta}})
     assert r.status_code == 200, r.text[:300]
     assert "result" in r.json(), r.text[:300]
+
+
+def test_un_client_mcp_qui_pilote_est_signale_au_widget(monkeypatch):
+    """Un client MCP autre que le widget qui appelle un outil : le widget l'apprend (« Piloté par … »),
+    une fois par minute au plus ; les appels du widget lui-même ne comptent pas."""
+    import types as _t
+    from gristcoder import protocole as P
+    pousses = []
+    m = _t.SimpleNamespace(_push=lambda uid, ev: pousses.append((uid, ev)))
+    P._DERNIER_SIGNAL.clear()
+    def params(nom):
+        return _t.SimpleNamespace(meta={"io.modelcontextprotocol/clientInfo": {"name": nom, "version": "1"}})
+    ctx = _t.SimpleNamespace(session=None)
+    P._signaler_pilote(m, ctx, params("grist-coder-widget"), "uid:1", {})
+    assert pousses == []
+    P._signaler_pilote(m, ctx, params("claude-ai"), "uid:1", {"token": "gc-x"})
+    P._signaler_pilote(m, ctx, params("claude-ai"), "uid:1", {})
+    assert len(pousses) == 1
+    uid, ev = pousses[0]
+    assert uid == "uid:1" and ev["type"] == "pilote" and ev["nom"] == "claude-ai" and ev["token"] == "gc-x"

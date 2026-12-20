@@ -237,6 +237,7 @@
   window.wzPost = function (cid, type, values) {
     var w = _local[cid];
     if (_driver === 'local' && w) {
+      try { if (typeof window._wzNoterReponse === 'function') window._wzNoterReponse(cid, type, values); } catch (e) {}
       try {
         if (typeof closeWizardCard === 'function') closeWizardCard(cid);
       } catch (e) { _log('wzPost(local): closeWizardCard a echoue', e); }

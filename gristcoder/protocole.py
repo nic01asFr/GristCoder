@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import os
 from contextlib import asynccontextmanager
 from typing import Any
@@ -142,6 +143,45 @@ def _resultat(m, name: str, res: Any) -> types.CallToolResult:
                                 structured_content=structure, is_error=faute)
 
 
+# ── Qui pilote ─────────────────────────────────────────────────────────────
+
+_DERNIER_SIGNAL: dict = {}   # uid -> (nom du client, instant du dernier signal)
+
+
+def _nom_client(ctx, params) -> str:
+    """Le nom que le client MCP donne de lui-meme : dans _meta (2026-07-28) ou a l'initialisation."""
+    meta = getattr(params, "meta", None)
+    if isinstance(meta, dict):
+        info = meta.get("io.modelcontextprotocol/clientInfo") or {}
+        if isinstance(info, dict) and info.get("name"):
+            return str(info["name"])
+    try:
+        info = ctx.session.client_params.clientInfo
+        return str(getattr(info, "name", "") or "")
+    except Exception:
+        return ""
+
+
+def _signaler_pilote(m, ctx, params, uid: str, args: dict) -> None:
+    """Un client MCP autre que le widget appelle un outil : le widget le dit (« Piloté par … ») et garde
+    sa saisie pour les moments ou ce client attend une reponse. Au plus un signal par minute et par compte."""
+    nom = _nom_client(ctx, params)
+    if not nom or nom == "grist-coder-widget":
+        return
+    maintenant = time.time()
+    dernier = _DERNIER_SIGNAL.get(uid)
+    if dernier and dernier[0] == nom and maintenant - dernier[1] < 60:
+        return
+    _DERNIER_SIGNAL[uid] = (nom, maintenant)
+    ev = {"type": "pilote", "nom": nom[:60], "ts": maintenant}
+    if isinstance(args.get("token"), str):
+        ev["token"] = args["token"]
+    try:
+        m._push(uid, ev)
+    except Exception:
+        pass
+
+
 # ── Wizard dans le client (elicitation) ────────────────────────────────────
 
 def _peut_eliciter(ctx) -> bool:
@@ -229,6 +269,7 @@ def construire(m) -> Server:
         gc = _identite(ctx)
         m._portee_session.set(gc["portee"])
         name, args = params.name, dict(params.arguments or {})
+        _signaler_pilote(m, ctx, params, gc["uid"], args)
         moderne = ctx.protocol_version == MODERNE
         # Suite d'un aller-retour d'elicitation : le client rappelle avec les memes
         # arguments, les reponses et l'etat ; on ne repasse pas par le metier.

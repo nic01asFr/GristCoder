@@ -52,6 +52,9 @@
   var _started = false;
   var _stopped = false;
   var _activeController = null; // AbortController de l'appel LLM en cours
+  var _fileUser = [];           // messages tapes pendant un tour : pris en compte a l'etape suivante
+  var _carteEnCours = null;     // id de la carte (question, accord) qui attend la personne
+  var _accordConversation = false; // la personne a autorise les suppressions pour toute la conversation
 
   // ── System prompt ────────────────────────────────────────────────────────
   var SYSTEM_PROMPT = [
@@ -108,6 +111,99 @@
     "- REGARDE AVANT DE CONCLURE. Ne declare jamais une app terminee sans avoir vu ce qu'elle affiche. Avant ton resume final : canvas_screenshot sur l'ecran principal, relis les diagnostics que canvas_write t'a renvoyes, et relis _quality dans context/{token} — les anomalies de schema y sont nommees colonne par colonne. Cherche ce qui trahit un ecran mort ou bacle : compteurs a zero alors que les tables ont des lignes, liste vide, nombre a dix chiffres la ou une date est attendue, TOTAL anormalement long ou commencant par un zero (c'est une concatenation, pas une somme), [object Object], NaN, undefined, page sans aucun style. Si tu vois l'un d'eux, CORRIGE puis re-verifie. Une seule passe de verification suffit — ne boucle pas.",
     "- Quand la demande est satisfaite, resume ce qui a ete construit via say et arrete. Le resume dit ce que tu as VU, pas ce que tu as voulu faire : n'ecris pas 'entierement interactive' si tu n'as pas ouvert l'ecran."
   ].join("\n");
+
+  // ── Ce que la personne voit du travail : etat, activite, outils ──────────────
+  function _etat() { try { if (typeof window.harnessEtat === 'function') window.harnessEtat({ occupe: _busy }); } catch (_) {} }
+  function _activite(on, texte) { try { if (typeof window.filActivite === 'function') window.filActivite(on, texte); } catch (_) {} }
+  function _ligneOutil(id, nom, etat, detail) { try { if (typeof window.filOutil === 'function') window.filOutil(id, nom, etat, detail); } catch (_) {} }
+  function _suites(s) { try { if (typeof window.filSuites === 'function') window.filSuites(s); } catch (_) {} }
+  function _court(v, n) {
+    var s; if (typeof v === 'string') s = v; else { try { s = JSON.stringify(v); } catch (_) { s = String(v); } }
+    s = s || ''; return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+  function _detailOutil(args, res, err) {
+    var d = 'Arguments : ' + _court(args, 700);
+    if (err) d += '\nErreur : ' + _court(err, 1200);
+    else if (res !== undefined) d += '\nResultat : ' + _court(res, 1200);
+    return d;
+  }
+  // Un outil qui rend {error: ...} a echoue, meme sans exception.
+  function _resultatEnErreur(res) {
+    if (typeof res === 'string') {
+      var s = res.trim();
+      if (s.charAt(0) !== '{') return /^Erreur\b/.test(s);
+      try { res = JSON.parse(s); } catch (_) { return /^\{\s*"error"/.test(s); }
+    }
+    return !!(res && typeof res === 'object' && res.error && !res.ok);
+  }
+
+  // Suppressions : la personne donne son accord avant (une fois, ou pour la conversation).
+  var _SUPPR = /^(Bulk)?Remove|^RemoveTable$|^RemoveColumn$|^RemoveView$|^RemoveViewSection$/;
+  function _suppressions(name, args) {
+    args = args || {};
+    if (name === 'grist_apply') {
+      var acts = args.actions || args.user_actions || [];
+      if (!Array.isArray(acts)) return [];
+      return acts.filter(function (a) { return Array.isArray(a) && _SUPPR.test(String(a[0])); })
+                 .map(function (a) { return a[0] + ' ' + (a[1] != null ? a[1] : '') + (Array.isArray(a[2]) ? ' (' + a[2].length + ' lignes)' : (a[2] != null && typeof a[2] !== 'object' ? ' ' + a[2] : '')); });
+    }
+    var op = String(args.action || args.op || args.operation || '').toLowerCase();
+    if (name === 'grist_webhooks' && /delete|remove|suppr/.test(op)) return ['suppression de webhook'];
+    if (/(delete|remove|suppr)/i.test(name)) return [name];
+    return [];
+  }
+  function _demanderAccord(name, liste) {
+    var R = _render();
+    if (!R || typeof R.renderCard !== 'function') return Promise.resolve('refuser');
+    var id = 'accord-' + Date.now().toString(36);
+    _carteEnCours = id;
+    return R.renderCard({
+      id: id, type: 'confirm', _blocking: true,
+      title: 'Supprimer dans le document ?',
+      content: "L'agent veut faire :\n\n" + liste.map(function (l) { return '- ' + l; }).join('\n') +
+               "\n\nUne suppression ne s'annule que par l'historique du document.",
+      actions: [
+        { id: 'une-fois', label: 'Autoriser', style: 'danger' },
+        { id: 'conversation', label: 'Autoriser pour cette conversation' },
+        { id: 'refuser', label: 'Refuser' }
+      ]
+    }).then(function (rep) {
+      var v = rep && rep.values; var a = v && (v.action || v.selected);
+      if (rep && rep.type === 'closed') return 'refuser';
+      return a || 'refuser';
+    }).catch(function () { return 'refuser'; }).finally(function () { _carteEnCours = null; });
+  }
+
+  // Les messages tapes pendant un tour entrent dans la conversation a l'etape suivante.
+  function _injecterFile() {
+    if (!_fileUser.length) return false;
+    _fileUser.forEach(function (x) { _memAdd({ role: 'user', content: x }); });
+    _fileUser = [];
+    try { document.querySelectorAll('#chatMsgs .wz-msg.user[data-attente]').forEach(function (e) { e.removeAttribute('data-attente'); }); } catch (_) {}
+    return true;
+  }
+
+  // Un appel au modele qui echoue pour une raison passagere (quota, panne, delai) est retente deux fois.
+  function _passager(err) {
+    var s = err && (err.status || err.code);
+    if (s === 429 || s === 500 || s === 502 || s === 503 || s === 504) return true;
+    var m = String((err && err.message) || err || '');
+    return /timeout|time out|delai|Failed to fetch|NetworkError|network|ECONNRESET|socket/i.test(m);
+  }
+  function _appelModele(msgs, tools) {
+    var attentes = [2000, 6000];
+    function essai(n) {
+      _activite(true, n ? "Le modèle ne répond pas, nouvel essai…" : "L'agent réfléchit…");
+      return _callLLM(msgs, tools).catch(function (err) {
+        if (_stopped || n >= attentes.length || !_passager(err)) throw err;
+        return new Promise(function (r) { setTimeout(r, attentes[n]); }).then(function () {
+          if (_stopped) throw err;
+          return essai(n + 1);
+        });
+      });
+    }
+    return essai(0).finally(function () { _activite(false); });
+  }
 
   // ── Accesseurs defensifs (tolerent des variantes de nommage entre modules) ─
   function _render() { return window.HarnessRender || null; }
@@ -503,45 +599,92 @@
 
   // start(cfg) : initialise le pilote local, charge les outils, cree la memoire,
   // seed le system prompt + le schema Grist. Ne declenche PAS de tour.
+  // La conversation est gardee par DOCUMENT (pas par session : le jeton change a chaque visite).
+  function _cleConversation() {
+    return (typeof window._gcDocId === 'string' && window._gcDocId) ? 'doc:' + window._gcDocId
+         : ((typeof window._token === 'string' && window._token) ? window._token : '_default');
+  }
+  // Seme le contexte frais (consignes, schema actuel, ressources) ; les tours precedents restent a la suite.
+  function _semer(anciens) {
+    if (_mem && typeof _mem.reset === 'function') { try { _mem.reset(); } catch (_) {} }
+    _memSetSystem(SYSTEM_PROMPT);
+    return Promise.all([_seedContext(), _seedDocsResources()]).then(function () {
+      (anciens || []).forEach(function (m) { _memAdd(m); });
+    });
+  }
+  // Reaffiche dans le fil ce qui a ete dit (messages et resumes), quand le fil est vide (page rechargee).
+  function _rejouer(anciens) {
+    var fil = document.getElementById('chatMsgs');
+    if (!fil || fil.querySelector('.wz-msg') || !anciens.length) return;
+    var montres = 0;
+    anciens.forEach(function (m) {
+      if (m.role === 'user' && m.content) { window.appendChatMsg('user', String(m.content)); montres++; }
+      else if (m.role === 'assistant') {
+        if (m.content) { window.appendChatMsg('assistant', String(m.content)); montres++; }
+        (m.toolCalls || []).forEach(function (tc) {
+          if (tc.name === 'say' && tc.args && tc.args.text) { window.appendChatMsg('assistant', String(tc.args.text)); montres++; }
+        });
+      }
+    });
+    if (montres && typeof window.filSuites === 'function') window.filSuites(['Continuer']);
+  }
+
+  // start(cfg) : initialise le pilote local, charge les outils, reprend la conversation du document (ou en
+  // ouvre une), seme les consignes + le schema Grist. Ne declenche PAS de tour.
   function start(cfg) {
     _cfg = cfg || (window.HarnessConfig && typeof window.HarnessConfig.get === 'function' ? window.HarnessConfig.get() : {}) || {};
     _stopped = false;
-
-    // 1. Pilote local : le rendu (cartes, chat) route desormais vers l'agent local.
     _setDriverLocal();
-
-    // 2. Charge les definitions d'outils MCP (+ synthetiques ask_user/say).
     var loadP = (window.HarnessTools && typeof window.HarnessTools.load === 'function')
       ? Promise.resolve().then(function () { return window.HarnessTools.load(); })
       : Promise.resolve();
-
+    var anciens = [];
     return loadP.then(function () {
       _tools = _toolDefinitions();
-
-      // 3. Memoire de conversation + system prompt.
-      //    Cle PAR SESSION (token) pour isoler les docs, + RESET a chaque Lancer :
-      //    sinon create() restaure et ACCUMULE l'ancienne conversation (system prompt
-      //    duplique, schemas de docs differents empiles, contexte gonfle a 15k+ tokens).
       if (window.HarnessMemory && typeof window.HarnessMemory.create === 'function') {
-        var docKey = (typeof window._token === 'string' && window._token) ? window._token : '_default';
-        _mem = window.HarnessMemory.create(docKey);
-        if (typeof _mem.reset === 'function') { try { _mem.reset(); } catch (_) {} }
+        _mem = window.HarnessMemory.create(_cleConversation());
       } else {
-        // Fallback minimal si le module memoire n'est pas encore charge.
         _mem = _fallbackMemory();
       }
-      _memSetSystem(SYSTEM_PROMPT);
-
-      // 4. Seed du contexte Grist (schema) + des ressources MCP essentielles
-      //    (invisibles a ce harness sinon — voir _seedDocsResources ci-dessus).
-      return Promise.all([_seedContext(), _seedDocsResources()]);
+      anciens = _memMessages().filter(function (m) { return m && m.role !== 'system'; });
+      // Un tour coupe net peut laisser un assistant porteur d'appels d'outils sans leurs resultats : l'API
+      // refuserait toute la suite. On complete par une note plutot que de perdre la conversation.
+      anciens = _completerOrphelins(anciens);
+      return _semer(anciens);
     }).then(function () {
       _started = true;
+      _rejouer(anciens);
+      _etat();
       return true;
     }).catch(function (e) {
       _say('Initialisation de l\'agent impossible : ' + normalizeError(e));
       throw e;
     });
+  }
+  function _completerOrphelins(msgs) {
+    var out = [];
+    for (var i = 0; i < msgs.length; i++) {
+      var m = msgs[i]; out.push(m);
+      if (m.role === 'assistant' && m.toolCalls && m.toolCalls.length) {
+        var vus = {};
+        for (var j = i + 1; j < msgs.length && msgs[j].role === 'tool'; j++) vus[msgs[j].toolCallId] = 1;
+        var manquants = m.toolCalls.filter(function (tc) { return !vus[tc.id]; });
+        // on insere les resultats manquants juste apres les resultats existants
+        if (manquants.length) {
+          var k = i + 1; while (k < msgs.length && msgs[k].role === 'tool') { out.push(msgs[k]); k++; }
+          manquants.forEach(function (tc) { out.push({ role: 'tool', toolCallId: tc.id, name: tc.name, content: 'Non execute : le tour a ete interrompu.' }); });
+          i = k - 1;
+        }
+      }
+    }
+    return out;
+  }
+  // Nouvelle conversation : on oublie les tours, on garde l'agent lance.
+  function nouvelleConversation() {
+    _fileUser = []; _accordConversation = false;
+    if (!_started) { if (_mem && _mem.reset) { try { _mem.reset(); } catch (_) {} } return Promise.resolve(); }
+    interrompre(true);
+    return _semer([]);
   }
 
   // userTurn(text) : traite un message utilisateur. L'echo user est deja fait
@@ -552,19 +695,27 @@
       _say('Agent non demarre. Configure et lance l\'agent d\'abord.');
       return Promise.resolve();
     }
+    if (text == null || String(text).trim() === '') return Promise.resolve();
     if (_busy) {
-      _say('Un instant, je termine l\'action en cours…');
+      // Pas de refus : le message entre dans la conversation a l'etape suivante du tour en cours.
+      _fileUser.push(String(text));
+      try {
+        var us = document.querySelectorAll('#chatMsgs .wz-msg.user');
+        if (us.length) us[us.length - 1].setAttribute('data-attente', '');
+      } catch (_) {}
       return Promise.resolve();
     }
-    if (text == null || String(text).trim() === '') return Promise.resolve();
 
     _busy = true;
     _stopped = false;
+    _etat();
+    _suites(null);
     // Relit la config a chaud : un Enregistrer dans le panneau s'applique au prochain
     // message sans avoir a re-Lancer l'agent.
     if (window.HarnessConfig && typeof window.HarnessConfig.get === 'function') {
       try { _cfg = window.HarnessConfig.get() || _cfg; } catch (_) {}
     }
+    _injecterFile();   // des messages restes en attente (tour arrete) passent avant celui-ci
     _memAdd({ role: 'user', content: String(text) });
 
     var iter = 0;        // tours d'outils "productifs" (>=1 outil non ask_user)
@@ -581,17 +732,21 @@
     function step() {
       if (_stopped) return Promise.resolve();
       if (iter >= MAX_ITERATIONS || completions >= HARD_CAP) {
-        _say("J'ai atteint la limite d'etapes pour ce tour et je m'arrete ici. Dis-moi comment continuer, ou reformule si besoin.");
+        _say("J'ai atteint la limite d'étapes pour ce tour et je m'arrête ici. Dis-moi comment continuer, ou reformule si besoin.");
+        _suites(['Continuer']);
         return Promise.resolve();
       }
       completions++;
 
-      return _callLLM(_memMessages(), _tools).then(function (raw) {
+      return _appelModele(_memMessages(), _tools).then(function (raw) {
         var resp = _normResp(raw);
 
         // Pas de tool call -> texte final, fin de tour.
         if (!resp.toolCalls.length) {
           _say(resp.text || '');
+          _memAdd({ role: 'assistant', content: resp.text || '' });
+          // Des messages sont arrives pendant ce tour : on les traite dans la foulee.
+          if (_injecterFile()) return step();
           return Promise.resolve();
         }
 
@@ -618,16 +773,42 @@
         var chain = Promise.resolve();
         resp.toolCalls.forEach(function (tc) {
           chain = chain.then(function () {
-            if (_stopped) return;
             var name = tc.name;
             var args = tc.args || tc.arguments || {};
+            // Interrompu : chaque appel annonce recoit quand meme son resultat, sinon l'API refuse la suite.
+            if (_stopped) {
+              _memAdd({ role: 'tool', toolCallId: tc.id, name: name, content: 'Non execute : la personne a arrete l\'agent.' });
+              return;
+            }
             if (name !== 'ask_user') productive = true;
-            return _execTool(name, args).then(function (res) {
-              if (name === 'ask_user') userAnswered = true;
-              _memAdd({ role: 'tool', toolCallId: tc.id, name: name, content: _stringifyResult(res) });
-            }).catch(function (err) {
-              // Un echec d'outil n'arrete pas la boucle : on renvoie l'erreur au LLM.
-              _memAdd({ role: 'tool', toolCallId: tc.id, name: name, content: 'Erreur outil ' + name + ' : ' + normalizeError(err) });
+            var visible = (name !== 'ask_user' && name !== 'say');
+            if (name === 'ask_user') {
+              var carte = args.card || args;
+              if (carte && typeof carte === 'object' && !carte.id) carte.id = 'q-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+              _carteEnCours = carte && carte.id;
+            }
+            var accord = Promise.resolve('une-fois');
+            var suppr = _suppressions(name, args);
+            if (suppr.length && !_accordConversation) accord = _demanderAccord(name, suppr);
+            return accord.then(function (decision) {
+              if (decision === 'conversation') _accordConversation = true;
+              if (decision === 'refuser') {
+                if (visible) _ligneOutil(tc.id, name, 'refuse', _detailOutil(args));
+                _memAdd({ role: 'tool', toolCallId: tc.id, name: name,
+                          content: 'Refuse par la personne : ne supprime pas. Propose une autre facon de faire, ou demande-lui ce qu\'elle veut.' });
+                return;
+              }
+              if (visible) _ligneOutil(tc.id, name, 'en-cours', _detailOutil(args));
+              return _execTool(name, args).then(function (res) {
+                if (name === 'ask_user') { userAnswered = true; _carteEnCours = null; }
+                if (visible) _ligneOutil(tc.id, name, _resultatEnErreur(res) ? 'erreur' : 'fait', _detailOutil(args, res));
+                _memAdd({ role: 'tool', toolCallId: tc.id, name: name, content: _stringifyResult(res) });
+              }).catch(function (err) {
+                if (name === 'ask_user') _carteEnCours = null;
+                if (visible) _ligneOutil(tc.id, name, 'erreur', _detailOutil(args, undefined, normalizeError(err)));
+                // Un echec d'outil n'arrete pas la boucle : on renvoie l'erreur au LLM.
+                _memAdd({ role: 'tool', toolCallId: tc.id, name: name, content: 'Erreur outil ' + name + ' : ' + normalizeError(err) });
+              });
             });
           });
         });
@@ -639,12 +820,14 @@
           // la phase de construction ne soit pas affamee par l'elicitation faite en amont
           // dans le meme tour. Un humain garde chaque ask_user, pas de boucle CPU infinie.
           if (userAnswered) { iter = 0; completions = 0; }
+          _injecterFile();
           return step(); // re-complete avec les resultats en memoire
         });
       }).catch(function (err) {
         // Erreur reseau / JSON / timeout / abort -> arret propre du tour (pas de crash).
         if (_stopped) return Promise.resolve();
         _say('Erreur pendant le tour : ' + normalizeError(err));
+        _suites(['Réessayer']);
         return Promise.resolve();
       });
     }
@@ -655,10 +838,30 @@
         // Dernier filet : ne jamais laisser une exception s'echapper de la boucle.
         _say('Erreur inattendue : ' + normalizeError(e));
       })
-      .finally(function () { _busy = false; });
+      .finally(function () {
+        _busy = false;
+        if (_stopped && _arretDemande) { _arretDemande = false; _say('Arrêté à ta demande. Dis-moi comment continuer.'); }
+        _etat();
+        // Un message arrive pendant l'arret ou tout a la fin : il ouvre un nouveau tour.
+        if (!_stopped && _fileUser.length) { var suite = _fileUser.join('\n\n'); _fileUser = []; userTurn(suite); }
+      });
   }
 
-  // stop() : interrompt le tour en cours (abort de l'appel LLM) proprement.
+  // interrompre() : arrete le tour en cours (appel au modele annule, question en attente fermee) sans
+  // arreter l'agent : la conversation continue au message suivant.
+  var _arretDemande = false;
+  function interrompre(muet) {
+    if (!_busy) return;
+    _stopped = true;
+    _arretDemande = !muet;
+    if (_activeController) { try { _activeController.abort(); } catch (_) {} }
+    if (_carteEnCours && _render() && typeof _render().closeCard === 'function') {
+      try { _render().closeCard(_carteEnCours); } catch (_) {}
+    }
+    _activite(false);
+  }
+
+  // stop() : eteint l'agent (reglages, « Arreter l'agent ») ; un nouveau Lancer le reprend.
   function stop() {
     _stopped = true;
     if (_activeController) { try { _activeController.abort(); } catch (_) {} }
@@ -668,6 +871,7 @@
     // Arreter, lui, promet l'inverse de Lancer. On coupe donc pour de bon ; un
     // nouveau Lancer refait start(), qui reseme le contexte.
     _started = false;
+    _etat();
   }
 
   function isBusy() { return _busy; }
@@ -690,6 +894,8 @@
   window.HarnessAgent = {
     start: start,
     userTurn: userTurn,
+    interrompre: interrompre,
+    nouvelleConversation: nouvelleConversation,
     stop: stop,
     isBusy: isBusy,
     isStarted: isStarted,

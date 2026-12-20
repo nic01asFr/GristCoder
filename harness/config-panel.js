@@ -404,6 +404,7 @@
   }
 
   function stopAgent() {
+    _noterActif(false);
     if (window.HarnessAgent && typeof window.HarnessAgent.stop === 'function') {
       try { window.HarnessAgent.stop(); } catch (e) { showError(e); }
     }
@@ -503,49 +504,61 @@
     return text;
   }
 
-  function launch() {
+  // La cle du « dernier pilote » : l'agent integre etait actif sur ce document, on le relance au retour.
+  function _cleActif() { return 'gcHarnessActif:' + (window._gcDocId || '_'); }
+  function _noterActif(oui) {
+    try { if (oui) localStorage.setItem(_cleActif(), '1'); else localStorage.removeItem(_cleActif()); } catch (e) {}
+  }
+  function etaitActif() { try { return localStorage.getItem(_cleActif()) === '1'; } catch (e) { return false; } }
+
+  // launch(opts) -> Promise<boolean> : demarre l'agent integre avec la configuration enregistree (ou celle
+  // du pod). S'il manque quelque chose, ouvre les reglages avec le message (sauf opts.silencieux) et rend false.
+  function launch(opts) {
+    opts = opts || {};
     var cfg = _saveFromForm();
     if (!cfg) {
-      // Lance depuis la conversation, panneau ferme : il faut montrer ce qui manque, sinon rien ne se passe.
       var pn = _q('hcPanel');
-      if (pn && pn.hidden) { openPanel(); _saveFromForm(); }
-      return;
+      if (!opts.silencieux && pn && pn.hidden) { openPanel(); _saveFromForm(); }
+      return Promise.resolve(false);
     }
-
     if (!window.HarnessAgent || typeof window.HarnessAgent.start !== 'function') {
-      _msg('err', 'HarnessAgent indisponible (module agent-loop.js non charge).');
-      return;
+      _msg('err', 'Agent integre indisponible (module agent-loop.js non charge).');
+      return Promise.resolve(false);
     }
-
+    if (window.HarnessAgent.isStarted && window.HarnessAgent.isStarted()) return Promise.resolve(true);
     var btn = _q('hcLaunch');
     if (btn) btn.disabled = true;
-
     try {
-      // Bascule le rendu en pilote local (agent navigateur) si dispo.
       if (window.HarnessRender && typeof window.HarnessRender.setDriver === 'function') {
         window.HarnessRender.setDriver('local');
       }
-      // Ouvre la barre de chat (classe active de #chatSection) — l'agent y
-      // affichera son say d'accueil. On l'active ici pour un feedback immediat.
-      var cs = document.getElementById('chatSection');
-      if (cs) cs.classList.add('active');
-      var sp = document.getElementById('statusPanel');
-      if (sp) sp.style.display = 'block';
-
-      var ret = window.HarnessAgent.start(cfg);
+      var ret = Promise.resolve(window.HarnessAgent.start(cfg));
       _refletAgent();
-      if (typeof window._refletNote === 'function') window._refletNote();
-      if (typeof window.ouvrirAgent === 'function') window.ouvrirAgent(true);
       closePanel();
-      // start() peut etre async : capte un rejet eventuel pour l'afficher.
-      if (ret && typeof ret.then === 'function') {
-        ret.catch(function (e) { showError(e); });
-      }
+      if (!opts.silencieux && typeof window.ouvrirAgent === 'function') window.ouvrirAgent(true);
+      return ret.then(function () {
+        _noterActif(true);
+        _refletAgent();
+        if (typeof window._refletPilote === 'function') window._refletPilote();
+        return true;
+      }).catch(function (e) {
+        if (window.HarnessRender && window.HarnessRender.setDriver) window.HarnessRender.setDriver('sse');
+        if (!opts.silencieux) showError(e);
+        return false;
+      }).finally(function () { if (btn) btn.disabled = false; });
     } catch (e) {
-      showError(e);
-    } finally {
       if (btn) btn.disabled = false;
+      if (!opts.silencieux) showError(e);
+      return Promise.resolve(false);
     }
+  }
+  // demarrer() : ce que la saisie appelle quand personne ne pilote. La config du pod arrive peut-etre
+  // encore : on l'attend avant de juger qu'il manque la cle.
+  function demarrer(opts) {
+    return chargerServeur().catch(function () {}).then(function () {
+      _fillForm(get()); _refletServeur();
+      return launch(opts);
+    });
   }
 
   function _wire(panel) {
@@ -660,6 +673,8 @@
     closePanel: closePanel,
     togglePanel: togglePanel,
     launch: launch,
+    demarrer: demarrer,
+    etaitActif: etaitActif,
     stopAgent: stopAgent,
     showError: showError
   };

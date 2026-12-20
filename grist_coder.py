@@ -7418,6 +7418,8 @@ async def call_tool(uid_key, mcp_sid, name, args):
         loop = asyncio.get_event_loop()
         fut  = loop.create_future()
         _chat_waiters[uid_key] = fut
+        # Le widget montre sa saisie tant que le client attend un message, et la range ensuite.
+        _push(uid_key, {"type": "attente_chat", "token": ctx.token, "attend": True})
         try:
             text = await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
             return {"text": text, "ts": time.time()}
@@ -7425,6 +7427,7 @@ async def call_tool(uid_key, mcp_sid, name, args):
             return {"status": "timeout"}
         finally:
             _chat_waiters.pop(uid_key, None)
+            _push(uid_key, {"type": "attente_chat", "token": ctx.token, "attend": False})
 
     # ── Wait for chat (boucle autonome)
     if name == "wait_for_chat":
@@ -7436,6 +7439,8 @@ async def call_tool(uid_key, mcp_sid, name, args):
         loop = asyncio.get_event_loop()
         fut  = loop.create_future()
         _chat_waiters[uid_key] = fut
+        # Le widget montre sa saisie tant que le client attend un message, et la range ensuite.
+        _push(uid_key, {"type": "attente_chat", "token": ctx.token, "attend": True})
         try:
             text = await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
             return {"text": text, "ts": time.time()}
@@ -7443,6 +7448,7 @@ async def call_tool(uid_key, mcp_sid, name, args):
             return {"status": "timeout"}
         finally:
             _chat_waiters.pop(uid_key, None)
+            _push(uid_key, {"type": "attente_chat", "token": ctx.token, "attend": False})
 
     # ── Subagent call via sampling
     if name == "subagent_call":

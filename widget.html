@@ -124,10 +124,15 @@ body{container-type:inline-size;container-name:gc}
 @container gc (min-width:1024px){ #agentPane{grid-column:2;width:384px;box-shadow:none} }
 @container gc (min-width:1600px){ #agentPane{width:480px} }
 .ag-tete{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--border);flex:none}
-.ag-tete h2{font:700 16px/1.2 var(--ff-titre,inherit);margin:0;flex:1;color:var(--text)}
+.ag-titre{flex:1;min-width:0;display:grid;gap:2px}
+.ag-tete h2{font:700 16px/1.2 var(--ff-titre,inherit);margin:0;color:var(--text)}
+.ag-pilote{font-size:14px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-pilote:empty{display:none}
+#agExterne{margin:0;padding:10px 12px;font-size:14px;color:var(--text2);line-height:1.45}
+#agExterne[hidden]{display:none}
+#chatSend[data-mode="arret"]{background:var(--bg);color:var(--text);border:1.5px solid var(--kit-bord-champ,var(--border))}
+.wz-msg.user[data-attente]::after{content:'pris en compte à l\2019 étape suivante';display:block;font-size:14px;color:var(--text2);margin-top:4px;text-align:right}
 #statusPanel{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain;background:var(--bg2)}
-#statusCards{display:flex;flex-direction:column;gap:10px}
-#statusCards:empty{display:none}
 #chatMsgs{display:flex;flex-direction:column;gap:10px}
 #chatMsgs:empty{display:none}
 #agAccueil{display:grid;gap:12px;color:var(--text)}
@@ -138,9 +143,34 @@ body{container-type:inline-size;container-name:gc}
 .ag-departs button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--kit-bord-champ,var(--border));background:var(--bg);
   color:var(--text);font:inherit;font-size:14px;cursor:pointer}
 .ag-departs button:hover{border-color:var(--accent);color:var(--accent)}
-#wizardBackdrop{flex-direction:column;scroll-margin:12px}
-#wizardModal{display:flex;flex-direction:column}
-#wizardModal .wz-card{width:100%}
+/* Le fil : messages, questions, outils, résumés de réponses */
+.fil-carte .wz-card{width:100%}
+.fil-carte{scroll-margin:12px}
+.fil-resume{display:grid;gap:2px;padding:8px 12px;border-left:3px solid var(--kit-bord-champ,var(--border));font-size:14px;line-height:1.4}
+.fil-resume-q{color:var(--text2)}
+.fil-resume-r{color:var(--text);font-weight:700;overflow-wrap:anywhere}
+.fil-outil{font-size:14px;border:1px solid var(--border);border-radius:var(--rayon-moyen,3px);background:var(--bg)}
+.fil-outil summary{list-style:none;display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:36px;cursor:pointer;color:var(--text2)}
+.fil-outil summary::-webkit-details-marker{display:none}
+.fil-outil summary::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--kit-bord-champ,var(--border));flex:none}
+.fil-outil[data-etat="en-cours"] summary::before{background:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+.fil-outil[data-etat="fait"] summary::before{background:var(--success)}
+.fil-outil[data-etat="erreur"] summary::before,.fil-outil[data-etat="refuse"] summary::before{background:var(--error)}
+.fil-outil .fo-lib{flex:1;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fil-outil .fo-etat{white-space:nowrap}
+.fil-outil[data-etat="erreur"] .fo-etat{color:var(--error);font-weight:700}
+.fil-outil[data-etat="fait"] .fo-etat{color:var(--success)}
+.fil-outil .fo-detail{margin:0;padding:8px 10px;border-top:1px solid var(--border);font:13px/1.45 var(--ff-code,ui-monospace,monospace);font-size:14px;
+  white-space:pre-wrap;overflow-wrap:anywhere;max-height:14rem;overflow:auto;color:var(--text2)}
+.fil-outil .fo-detail:empty{display:none}
+.fil-outil+.fil-outil{margin-top:-6px}
+.fil-activite{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text2)}
+.fa-tourne{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:gc-tourne .8s linear infinite;flex:none}
+@keyframes gc-tourne{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.fa-tourne,.fil-outil summary::before{animation:none!important}}
+.wz-file{margin-top:8px;font-size:14px;color:var(--text2)}
+#agentToggle.gc-attente{position:relative}
+#agentToggle.gc-attente::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--kit-attention,var(--warn));box-shadow:0 0 0 2px var(--bg)}
 #chatSection{flex:none;border-top:1px solid var(--border);background:var(--bg)}
 #chatBar{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;padding:10px 12px}
 #chatInput{min-height:44px;max-height:10rem;padding:10px 12px;border-radius:var(--rayon-moyen,3px);border:1.5px solid var(--kit-bord-champ,var(--border));
@@ -366,6 +396,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
       </button>
       <div id="menuListe" class="gc-menu-liste" role="menu" hidden>
+        <button type="button" role="menuitem" onclick="fermerMenu();nouvelleConversation()">Nouvelle conversation</button>
         <button type="button" role="menuitem" onclick="fermerMenu();ouvrirReglagesAgent()">Réglages de l'agent intégré…</button>
         <button type="button" role="menuitem" class="gc-menu-code" style="display:none" onclick="fermerMenu();togglePanel()">Rendu ou code</button>
         <button type="button" role="menuitem" onclick="fermerMenu();copyToken()">Copier le jeton pour un client MCP</button>
@@ -393,7 +424,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
 </main>
 <aside id="agentPane" aria-label="Agent">
   <div class="ag-tete">
-    <h2>Agent</h2>
+    <div class="ag-titre"><h2>Agent</h2><span id="agPilote" class="ag-pilote"></span></div>
     <button type="button" class="gc-btn gc-btn--icone" onclick="fermerAgent()" aria-label="Fermer le panneau Agent">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
@@ -419,16 +450,15 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
       </div>
     </div>
     <div id="chatMsgs"></div>
-    <div id="statusCards"></div>
-    <div id="wizardBackdrop" style="display:none"><div id="wizardModal"></div></div>
   </div>
   <div id="chatSection" class="active">
+    <p id="agExterne" hidden></p>
     <div id="chatBar">
       <label class="gc-sr" for="chatInput">Message à l'agent</label>
       <textarea id="chatInput" rows="1" placeholder="Décris ce que tu veux…"
-        oninput="this.style.height='';this.style.height=Math.min(this.scrollHeight,160)+'px'"
-        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
-      <button id="chatSend" type="button" onclick="sendChat()" aria-label="Envoyer">
+        oninput="this.style.height='';this.style.height=Math.min(this.scrollHeight,160)+'px';_refletSaisie()"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}else if(event.key==='Escape'&&_agentOccupe){event.preventDefault();arreterAgent();}"></textarea>
+      <button id="chatSend" type="button" onclick="envoyerOuArreter()" aria-label="Envoyer" data-mode="envoi">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>
     </div>
@@ -1135,8 +1165,14 @@ async function doRegister(msg) {
     // Hook harness agent LLM navigateur : _token défini + SSE lancé. Idempotent
     // (garde anti-double-init côté HarnessBoot) — appelé aussi au refresh de token.
     // Ne démarre PAS l'agent : le pilote SSE reste le défaut jusqu'au clic « Lancer ».
+    window._gcDocId = docId;
     if (window.HarnessBoot) HarnessBoot.init(_token);
     await loadArtefacts();
+    // L'agent intégré pilotait ce document à la dernière visite : il reprend, avec sa conversation.
+    if (window.HarnessConfig && HarnessConfig.etaitActif && HarnessConfig.etaitActif()
+        && !(window.HarnessAgent && HarnessAgent.isStarted && HarnessAgent.isStarted())) {
+      HarnessConfig.demarrer({silencieux: true});
+    }
     if (_refreshTimer) clearTimeout(_refreshTimer);
     var delay = Math.max((tk.ttlMsecs||3600000)*0.8, 60000);
     _refreshTimer = setTimeout(async function() {
@@ -1272,6 +1308,8 @@ function listenSSE() {
         if (ev.type === 'wizard_close')   { if(ev.card_id) closeWizardCard(ev.card_id); else closeWizard(); }
         if (ev.type === 'context_update') _ctxToCard(ev.panel, ev.token);
         if (ev.type === 'chat_message')   appendChatMsg(ev.role||'assistant', ev.content||'');
+        if (ev.type === 'pilote' && (!ev.token || ev.token === _token)) { _pilote = {nom: ev.nom || 'un client MCP', ts: Date.now()}; _refletPilote(); }
+        if (ev.type === 'attente_chat' && (!ev.token || ev.token === _token)) { _clientAttend = !!ev.attend; if (_clientAttend) _pilote = _pilote || {nom:'un client MCP', ts: Date.now()}; _refletPilote(); if (_clientAttend) ouvrirAgent(true); }
         if (ev.type === 'context_changed') {
           _currentContext = ev.context || 'qualifying';
           updatePlanChip(_currentContext);
@@ -1958,8 +1996,55 @@ function _agentLocalActif() {
 var _agentAParle = false;
 function _refletNote() {
   var n = document.getElementById('agNote'); if (!n) return;
-  n.hidden = _agentAParle || _agentLocalActif();
+  n.hidden = _agentAParle || _agentLocalActif() || (typeof _piloteExterne === 'function' && _piloteExterne());
 }
+// ── Qui pilote, et ce que fait la saisie ──
+// Agent intégré : la conversation se passe ici. Client MCP (Claude Desktop…) : elle se passe dans le client ;
+// la saisie n'apparaît que quand ce client attend un message (chat_reply / wait_for_chat), sinon le message
+// resterait sans lecteur. Aucun pilote : la saisie lance l'agent intégré.
+var _pilote = null, _clientAttend = false, _agentOccupe = false;
+function _piloteExterne() { return !!(_pilote && (Date.now() - _pilote.ts) < 15 * 60 * 1000) && !_agentLocalActif(); }
+function _refletPilote() {
+  var lab = document.getElementById('agPilote'), ext = document.getElementById('agExterne'), bar = document.getElementById('chatBar');
+  if (!lab) return;
+  if (_agentLocalActif()) {
+    var cfg = (window.HarnessConfig && HarnessConfig.get) ? HarnessConfig.get() : {};
+    lab.textContent = 'Agent intégré' + (cfg.model ? ' · ' + cfg.model : '');
+    ext.hidden = true; bar.hidden = false;
+  } else if (_piloteExterne()) {
+    lab.textContent = 'Piloté par ' + _pilote.nom + ', depuis ton client MCP';
+    ext.textContent = _clientAttend ? 'Il attend ta réponse : écris-la ci-dessous.'
+      : 'Écris-lui dans ton client MCP ; ses questions arrivent ici.';
+    ext.hidden = false; bar.hidden = !_clientAttend;
+  } else { lab.textContent = ''; ext.hidden = true; bar.hidden = false; }
+  _refletNote();
+}
+// Appelé par l'agent intégré à chaque changement d'état (tour commencé / fini).
+window.harnessEtat = function (etat) { _agentOccupe = !!(etat && etat.occupe); _refletSaisie(); _refletPilote(); };
+function _refletSaisie() {
+  var b = document.getElementById('chatSend'), i = document.getElementById('chatInput'); if (!b || !i) return;
+  var arret = _agentOccupe && !i.value.trim();
+  b.setAttribute('data-mode', arret ? 'arret' : 'envoi');
+  b.setAttribute('aria-label', arret ? 'Arrêter l\u2019agent' : 'Envoyer');
+  b.disabled = !arret && i.disabled;
+  b.innerHTML = arret
+    ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+}
+function arreterAgent() { if (window.HarnessAgent && HarnessAgent.interrompre) HarnessAgent.interrompre(); }
+function envoyerOuArreter() {
+  var b = document.getElementById('chatSend');
+  if (b && b.getAttribute('data-mode') === 'arret') arreterAgent(); else sendChat();
+}
+function nouvelleConversation() {
+  if (window.HarnessAgent && HarnessAgent.nouvelleConversation) HarnessAgent.nouvelleConversation();
+  var f = _filEl(); if (f) f.innerHTML = '';
+  _wzCards = {}; _wzOrder = []; _agentAParle = false;
+  var acc = document.getElementById('agAccueil'); if (acc) acc.hidden = false;
+  document.getElementById('planBanner').style.display = 'none';
+  _refletPilote(); _signalAgent();
+}
+
 // ── Le menu « Plus d'actions » (motif bouton de menu) ──
 function basculerMenu() {
   var l = document.getElementById('menuListe');
@@ -2055,6 +2140,15 @@ function updatePlanBanner(step) {
   banner.style.display = 'block';
   _agentActivite(false);
   var secs = step.sections || [];
+  // Une carte « progress » (étapes) devient le détail du plan : chaque étape avec son état, en mots.
+  if (!secs.length && Array.isArray(step.steps) && step.steps.length) {
+    var mots = {done:'fait', active:'en cours', pending:'à faire', error:'erreur'};
+    var styles = {done:'success', active:'info', pending:'default', error:'warn'};
+    secs = step.steps.map(function (s) { return {label: mots[s.status] || s.status || '', content: s.label || '', style: styles[s.status] || 'default'}; });
+    var faits = step.steps.filter(function (s) { return s.status === 'done'; }).length;
+    if (typeof step.progress !== 'number') step.progress = Math.round(faits * 100 / step.steps.length);
+    secs.unshift({label: step.title || 'Étapes', content: faits + '/' + step.steps.length, style: 'code'});
+  }
   // Phase explicite du step (pilotee par le harness/contexte) prioritaire sur _currentContext.
   var ctx = step.phase || _currentContext || 'qualifying';
   if (step.phase) _currentContext = step.phase;  // garde la puce et le reste en phase
@@ -2110,126 +2204,187 @@ function _ctxToCard(panel, token) {
   }
 }
 
+// ── LE FIL DE LA CONVERSATION ─────────────────────────────────────────────────
+// Un seul fil, dans l'ordre d'arrivée : messages, questions de l'assistant, appels d'outils de l'agent intégré.
+// Une question répondue se replie en une ligne (titre + réponse) : on garde la trace de ce qui a été décidé.
+// L'avancement (cartes « progress », plan) ne va pas dans le fil mais dans le plan, en haut du panneau.
+// Les questions bloquantes passent une à une : la suivante n'apparaît qu'une fois la précédente répondue.
+var _wzReponses = {};   // cid -> {type, values} : notée au moment de répondre, pour le résumé
+function _filEl() { return document.getElementById('chatMsgs'); }
+function _filDefiler() { var f = document.getElementById('statusPanel'); if (f) f.scrollTop = f.scrollHeight; }
+function _filInserer(el) {
+  var fil = _filEl(); if (!fil) return;
+  var act = document.getElementById('filActivite');   // l'indicateur de travail reste toujours en dernier
+  if (act && act.parentNode === fil) fil.insertBefore(el, act); else fil.appendChild(el);
+  _filDefiler();
+}
+function _wzCarteEl(id) { return document.querySelector('#chatMsgs .fil-carte[data-wid="' + _wzCss(id) + '"]'); }
+function _wzCss(s) { return String(s == null ? '' : s).replace(/["\\]/g, '\\$&'); }
+
+function _wzRendreCarte(id) {
+  var c = _wzCards[id]; if (!c) return;
+  var el = _wzCarteEl(id);
+  var neuf = !el;
+  if (neuf) { el = document.createElement('div'); el.className = 'fil-carte'; el.setAttribute('data-wid', id); }
+  // Une carte déjà affichée et en cours de saisie n'est pas redessinée : on perdrait ce qui est tapé.
+  if (!neuf && el.contains(document.activeElement) && _wzIsBlocking(c.step)) return;
+  el.innerHTML = _wzBuildCard(id, c.step);
+  if (neuf) _filInserer(el);
+  _wzBind(el);
+  el.querySelectorAll('iframe[data-srcdoc-b64]').forEach(function(fr) {
+    try { fr.srcdoc = decodeURIComponent(escape(atob(fr.getAttribute('data-srcdoc-b64')))); } catch(e) {}
+  });
+  if (_wzIsBlocking(c.step) && !el.contains(document.activeElement)) {
+    var premier = el.querySelector('.wz-body input:not([type=hidden]):not([disabled]),.wz-body select,.wz-body textarea,.wz-body button');
+    if (premier) setTimeout(function(){ try { premier.focus({preventScroll:true}); el.scrollIntoView({block:'nearest'}); } catch(e) {} }, 0);
+  }
+}
+// Les questions bloquantes en file : seule la première est montrée ; un compteur dit combien attendent.
+function _wzFileBloquante() {
+  var file = _wzOrder.filter(function(x){ var c = _wzCards[x]; return c && _wzIsBlocking(c.step); });
+  file.forEach(function (x, i) {
+    if (i === 0) _wzRendreCarte(x);
+    else { var e = _wzCarteEl(x); if (e) e.remove(); }
+  });
+  var tete = file.length ? _wzCarteEl(file[0]) : null;
+  if (tete) {
+    var n = tete.querySelector('.wz-file'); if (n) n.remove();
+    if (file.length > 1) {
+      var d = document.createElement('div'); d.className = 'wz-file';
+      d.textContent = (file.length - 1) + ' autre' + (file.length > 2 ? 's questions attendent' : ' question attend') + ' après celle-ci';
+      tete.appendChild(d);
+    }
+  }
+  return file.length;
+}
+
 function showWizardCard(step, token) {
   if (!step || !step.id) return;
   var id = step.id;
-  _wzCards[id] = {step:step, token:token||_token};
-  if (_wzOrder.indexOf(id) < 0) _wzOrder.push(id);
-
-  // Seule la card plan dediee va au bandeau (Zone 1). Les cards progress nommees
-  // (ex: build-progress) tombent en Zone 3 et sont rendues avec leurs steps.
-  if (id === 'ctx-plan-progress' && !_wzIsBlocking(step)) {
+  // L'avancement va au plan, pas dans le fil : un seul endroit pour suivre la construction.
+  if (!_wzIsBlocking(step) && (id === 'ctx-plan-progress' || step.type === 'progress' || step.type === 'plan')) {
     updatePlanBanner(step);
     return;
   }
-
-  if (_wzIsBlocking(step)) {
-    // Blocking card → Zone 2 modal. Masquer le panneau bas tant que le modal
-    // est ouvert (evite tout recouvrement du bouton submit).
-    _wzRenderModal();
-    _agentActivite(true);
-    _updateChatVisibility();
-  } else {
-    // Non-blocking card → Zone 3 status panel
-    _rebuildStatusCards();
-    _agentActivite(false);
-    _updateChatVisibility();
-  }
+  _wzCards[id] = {step:step, token:token||_token};
+  if (_wzOrder.indexOf(id) < 0) _wzOrder.push(id);
+  if (_wzIsBlocking(step)) { _wzFileBloquante(); _agentActivite(true); _signalAgent(); }
+  else { _wzRendreCarte(id); _agentActivite(false); }
+  _updateChatVisibility();
 }
 
-// Le modal ne montre qu'UNE card bloquante a la fois — la plus ancienne. Deux
-// cards bloquantes simultanees s'ecrasaient dans le meme conteneur : la premiere
-// disparaissait de l'ecran tout en restant en attente cote serveur, donc son
-// appel gelait jusqu'au delai sans que personne puisse la voir. Les suivantes
-// patientent et prennent la place des qu'on a repondu a celle du dessus.
-function _wzRenderModal() {
-  var backdrop = document.getElementById('wizardBackdrop');
-  var modal = document.getElementById('wizardModal');
-  if (!backdrop || !modal) return;
-  var files = _wzOrder.filter(function(xid) {
-    var c = _wzCards[xid]; return c && _wzIsBlocking(c.step);
-  });
-  if (!files.length) {
-    backdrop.style.display = 'none';
-    modal.innerHTML = '';
-    return;
+// Le résumé d'une réponse, en mots : ce qu'on a choisi ou saisi.
+function _wzResumeReponse(step, rep) {
+  if (!rep) return 'sans réponse';
+  if (rep.type === 'cancel' || (rep.values && rep.values.cancelled)) return 'question ignorée';
+  var v = rep.values;
+  if (v == null) return 'répondu';
+  if (typeof v !== 'object') return String(v);
+  if (v.selected != null) {
+    var sel = [].concat(v.selected), lib = [];
+    sel.forEach(function (s) { var c = (step.choices || []).filter(function (x) { return String(x.id) === String(s); })[0]; lib.push(c ? (c.label || c.id) : s); });
+    return lib.join(', ');
   }
-  var id = files[0];
-  var html = _wzBuildCard(id, _wzCards[id].step);
-  if (files.length > 1) {
-    html += '<div class="wz-file">1 sur ' + files.length
-          + ' — les suivantes s\'afficheront apres celle-ci</div>';
+  if (v.action != null) {
+    var a = (step.actions || []).filter(function (x) { return String(x.id) === String(v.action); })[0];
+    return a ? (a.label || a.id) : String(v.action);
   }
-  modal.innerHTML = html;
-  modal.setAttribute('role', 'region');
-  modal.removeAttribute('aria-modal');
-  modal.setAttribute('aria-labelledby', 'wzt-' + _wzEsc(id));
-  _wzBind(modal);
-  // Focus sur le premier champ (ou bouton) de la card, sauf si l'utilisateur
-  // est deja dans la modale : un rendu ne doit pas lui voler le curseur.
-  if (!modal.contains(document.activeElement)) {
-    var premier = modal.querySelector('.wz-body input:not([type=hidden]):not([disabled]),'
-      + '.wz-body select,.wz-body textarea,.wz-body button');
-    if (premier) setTimeout(function(){ try { premier.focus(); } catch(e) {} }, 0);
-  }
-  // Activate mermaid iframes if present
-  modal.querySelectorAll('iframe[data-srcdoc-b64]').forEach(function(fr) {
-    try { fr.srcdoc = decodeURIComponent(escape(atob(fr.getAttribute('data-srcdoc-b64')))); } catch(e) {}
+  if (v.text != null) return String(v.text);
+  var parts = [];
+  Object.keys(v).forEach(function (k) {
+    var x = v[k]; if (x === '' || x == null) return;
+    if (Array.isArray(x)) x = x.join(', '); else if (typeof x === 'object') { try { x = JSON.stringify(x); } catch (_) { x = '…'; } }
+    parts.push(k + ' : ' + x);
   });
-  backdrop.style.display = 'flex';
-  try { backdrop.scrollIntoView({block:'nearest'}); } catch (e) {}
-}
-
-function _rebuildStatusCards() {
-  var container = document.getElementById('statusCards');
-  if (!container) return;
-  var html = '';
-  _wzOrder.forEach(function(id) {
-    var c = _wzCards[id]; if (!c) return;
-    // Skip cards routed to Zone 1 (plan banner) or Zone 2 (modal)
-    if (_wzIsBlocking(c.step)) return;
-    if (id === 'ctx-plan-progress') return;
-    html += _wzBuildCard(id, c.step);
-  });
-  container.innerHTML = html;
-  _wzBind(container);
-
+  return parts.join(' · ') || 'répondu';
 }
 
 function closeWizardCard(id) {
-  // Animate exit in whichever zone
-  var el = document.querySelector('.wz-card[data-wid="'+_wzEsc(id)+'"]');
-  if (el) {
-    el.classList.add('card-exit');
-    setTimeout(function() { _wzRemove(id); }, 200);
-  } else { _wzRemove(id); }
-}
-
-function _wzRemove(id) {
+  var c = _wzCards[id];
+  var el = _wzCarteEl(id);
+  var rep = _wzReponses[id]; delete _wzReponses[id];
   _wzOrder = _wzOrder.filter(function(x){return x!==id;});
   delete _wzCards[id];
-  // Affiche la card bloquante suivante, ou ferme le modal s'il n'en reste plus.
-  _wzRenderModal();
-  // _rebuildStatusCards restaure aussi le panneau bas masque pendant un modal bloquant
-  _rebuildStatusCards();
+  if (el) {
+    if (c && _wzIsBlocking(c.step)) {
+      // Repliée en une ligne : la question et la réponse restent dans le fil.
+      var r = document.createElement('div'); r.className = 'fil-resume';
+      r.innerHTML = '<span class="fil-resume-q">' + _wzEsc(c.step.title || 'Question') + '</span>'
+        + '<span class="fil-resume-r">' + _wzEsc(_wzResumeReponse(c.step, rep)).slice(0, 400) + '</span>';
+      el.replaceWith(r);
+    } else { el.remove(); }
+  }
+  _wzFileBloquante();
   _updateChatVisibility();
-
+  _signalAgent();
 }
+function _wzRemove(id) { closeWizardCard(id); }
+function _wzNoterReponse(cid, type, values) { _wzReponses[cid] = {type:type, values:values}; }
 
 function closeWizard() {
+  _wzOrder.slice().forEach(function (id) { var e = _wzCarteEl(id); if (e) e.remove(); });
   _wzCards = {}; _wzOrder = [];
-  document.getElementById('wizardBackdrop').style.display = 'none';
-  document.getElementById('wizardModal').innerHTML = '';
-  document.getElementById('statusCards').innerHTML = '';
   document.getElementById('planBanner').style.display = 'none';
+  _updateChatVisibility();
 }
 
 function _updateChatVisibility() {
-  // La saisie est toujours là ; elle se met en attente pendant une question de l'assistant.
-  // Pendant une card bloquante, le LLM attend la reponse du formulaire, pas un
-  // message de chat : la saisie restait active et un message tape la partait
-  // dans le vide pendant que l'agent continuait d'attendre.
+  // Pendant une question bloquante, l'agent attend la réponse du formulaire, pas un message :
+  // la saisie se met en attente (sinon le message partait dans le vide).
   _wzUpdateChatState();
+}
+
+// ── L'activité de l'agent dans le fil : appels d'outils, et « travaille… » pendant qu'il réfléchit ──
+var _OUTIL_LIBELLES = {
+  grist_schema:'Lit la structure du document', grist_apply:'Modifie le document', grist_sql:'Interroge les données',
+  grist_records:'Lit des lignes', grist_upsert:'Écrit des lignes', grist_view_create:'Crée une page',
+  grist_view_add_widget:'Ajoute une vue à une page', grist_webhooks:'Règle les webhooks',
+  canvas_write:'Écrit l\u2019écran', canvas_patch:'Modifie l\u2019écran', canvas_read:'Relit l\u2019écran',
+  canvas_select:'Choisit l\u2019écran', canvas_screenshot:'Regarde l\u2019écran', artefact_init:'Prépare un écran',
+  artefact_publish:'Publie l\u2019écran', savoir_faire:'Consulte le savoir-faire', session_info:'Lit l\u2019état de la session',
+  plan_design:'Consulte les spécialistes'
+};
+function filOutil(id, nom, etat, detail) {
+  var fil = _filEl(); if (!fil) return;
+  var el = fil.querySelector('.fil-outil[data-oid="' + _wzCss(id) + '"]');
+  if (!el) {
+    el = document.createElement('details'); el.className = 'fil-outil'; el.setAttribute('data-oid', id);
+    el.innerHTML = '<summary><span class="fo-lib"></span><span class="fo-etat"></span></summary><pre class="fo-detail"></pre>';
+    _filInserer(el);
+  }
+  el.setAttribute('data-etat', etat);
+  el.querySelector('.fo-lib').textContent = _OUTIL_LIBELLES[nom] || nom;
+  el.querySelector('.fo-lib').title = nom;
+  el.querySelector('.fo-etat').textContent = ({'en-cours':'en cours', fait:'fait', erreur:'erreur', refuse:'refusé'})[etat] || etat;
+  if (detail != null) el.querySelector('.fo-detail').textContent = String(detail).slice(0, 4000);
+}
+function filActivite(on, texte) {
+  var fil = _filEl(); if (!fil) return;
+  var el = document.getElementById('filActivite');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'filActivite'; el.className = 'fil-activite';
+    el.innerHTML = '<span class="fa-tourne" aria-hidden="true"></span><span class="fa-texte"></span>'; fil.appendChild(el); }
+  el.querySelector('.fa-texte').textContent = texte || 'L\u2019agent travaille…';
+  _filDefiler();
+}
+// Des suites proposées sous le dernier message (« Continuer », « Ouvrir l'écran »…) : un clic les envoie.
+function filSuites(suites) {
+  var anc = document.querySelector('#chatMsgs .fil-suites'); if (anc) anc.remove();
+  if (!suites || !suites.length) return;
+  var el = document.createElement('div'); el.className = 'fil-suites ag-departs';
+  suites.forEach(function (s) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = s;
+    b.onclick = function () { el.remove(); var i = document.getElementById('chatInput'); if (i) { i.value = s; sendChat(); } };
+    el.appendChild(b);
+  });
+  _filInserer(el);
+}
+// Le repère du bouton Agent quand le panneau est fermé : une question attend.
+function _signalAgent() {
+  var b = document.getElementById('agentToggle'); if (!b) return;
+  var attente = _wzOrder.some(function(x){ var c = _wzCards[x]; return c && _wzIsBlocking(c.step); });
+  b.classList.toggle('gc-attente', attente);
+  b.setAttribute('aria-label', attente ? 'Agent, une question attend ta réponse' : 'Agent');
 }
 
 function _wzHasChatHistory() {
@@ -2578,22 +2733,11 @@ function _wzBind(root) {
 // Clavier de la card bloquante : Echap l'annule (l'agent recoit l'annulation au
 // lieu d'attendre son delai), Tab reste dans le panneau tant qu'il est ouvert.
 document.addEventListener('keydown', function(ev) {
-  var bd = document.getElementById('wizardBackdrop');
-  if (!bd || bd.style.display === 'none') return;
-  var modal = document.getElementById('wizardModal');
-  var actives = _wzOrder.filter(function(x){ var c = _wzCards[x]; return c && _wzIsBlocking(c.step); });
-  if (!actives.length) return;
-  if (ev.key === 'Escape' && modal.contains(document.activeElement)) { ev.preventDefault(); wzCancel(actives[0]); return; }
-  return;  // la question est dans le panneau, pas dans une fenêtre modale : Tab circule librement
-  if (ev.key !== 'Tab') return;
-  var f = Array.prototype.filter.call(
-    modal.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])'),
-    function(x){ return !x.disabled && x.offsetParent !== null; });
-  if (!f.length) return;
-  var premier = f[0], dernier = f[f.length - 1];
-  if (!modal.contains(document.activeElement)) { ev.preventDefault(); premier.focus(); }
-  else if (ev.shiftKey && document.activeElement === premier) { ev.preventDefault(); dernier.focus(); }
-  else if (!ev.shiftKey && document.activeElement === dernier) { ev.preventDefault(); premier.focus(); }
+  if (ev.key !== 'Escape') return;
+  var carte = ev.target && ev.target.closest && ev.target.closest('.fil-carte');
+  if (!carte) return;
+  var id = carte.getAttribute('data-wid'), c = _wzCards[id];
+  if (c && _wzIsBlocking(c.step)) { ev.preventDefault(); wzCancel(id); }
 });
 
 function wzSubmitForm(event, cid) {
@@ -2974,23 +3118,33 @@ function updatePlanChip(ctx) {
 }
 
 function appendChatMsg(role, text) {
-  var msgs = document.getElementById('chatMsgs');
+  var msgs = _filEl();
   if (!msgs) return;
   if (role !== 'user') { _agentAParle = true; _refletNote(); }
   _agentActivite(false);
+  var anc = msgs.querySelector('.fil-suites'); if (anc && role === 'user') anc.remove();
   var div = document.createElement('div');
   div.className = 'wz-msg ' + (role === 'user' ? 'user' : 'assistant');
-  var initials = role === 'user' ? 'U' : 'AI';
-  div.innerHTML =
-    '<div class="wz-msg-avatar">'+initials+'</div>' +
-    '<div class="wz-msg-bubble">'+(role==='user'?_wzEsc(text):_wzMd(text))+'</div>';
-  msgs.appendChild(div);
-  var fil = document.getElementById('statusPanel'); if (fil) fil.scrollTop = fil.scrollHeight;
+  div.innerHTML = '<div class="wz-msg-bubble">'+(role==='user'?_wzEsc(text):_wzMd(text))+'</div>';
+  _filInserer(div);
+  return div;
 }
 
 async function sendChat() {
   var inp = document.getElementById('chatInput');
   if (!inp || !inp.value.trim() || inp.disabled) return;
+  // Personne d'autre ne pilote ce document : le message démarre l'agent intégré, qui le reçoit aussitôt.
+  // (Le pilote local, une fois lancé, reprend sendChat à son compte : voir harness/render-bridge.js.)
+  if (!_piloteExterne() && window.HarnessConfig && typeof HarnessConfig.demarrer === 'function') {
+    var texte = inp.value.trim();
+    var ok = await HarnessConfig.demarrer();
+    if (!ok) return;                       // réglages ouverts avec ce qui manque ; le texte reste dans la saisie
+    if (inp.value.trim() === texte) { inp.value = ''; inp.style.height = ''; }
+    if (window.HarnessRender) HarnessRender.echoUser(texte);
+    if (window.HarnessAgent) HarnessAgent.userTurn(texte);
+    _refletSaisie();
+    return;
+  }
   var text = inp.value.trim();
   inp.value = '';
   inp.style.height = '';
@@ -3013,6 +3167,7 @@ function _wzUpdateChatState() {
   });
   inp.disabled = hasBlocking;
   btn.disabled = hasBlocking;
+  if (typeof _refletSaisie === 'function') setTimeout(_refletSaisie, 0);
   inp.placeholder = hasBlocking ? 'Réponds d\'abord à la question' : 'Décris ce que tu veux…';
 }
 
@@ -3023,6 +3178,7 @@ async function wzCancel(cid) {
 }
 
 async function wzPost(cid, type, values) {
+  _wzNoterReponse(cid, type, values);
   // La card etait fermee AVANT l'envoi : si le POST echouait, la reponse etait
   // perdue et l'utilisateur n'avait plus aucun moyen de repondre, pendant que
   // l'agent attendait ses 300 s. On ne ferme qu'une fois la reponse acceptee.
