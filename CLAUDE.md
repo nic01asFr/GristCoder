@@ -45,7 +45,7 @@ Or with Docker: `docker compose up -d`
 | `SessionCtx` / `UserRegistry` | In-memory session store, keyed by `uid:{grist_user_id}` |
 | SSE helpers (`_push`, `_notify_resource`) | Server-Sent Events fan-out to widget clients |
 | Grist HTTP helpers (`grist_get/post/patch/put/delete`) | Wrappers for Grist REST API |
-| `TOOLS` list | MCP tool definitions (35 tools) |
+| `TOOLS` list | MCP tool definitions (38 tools) |
 | `PROMPTS` list + `_prompt_messages()` | MCP prompts |
 | `STATIC_RESOURCES` / `RESOURCE_TEMPLATES` | MCP resources + inline docs |
 | `call_tool()` | Tool dispatch logic |

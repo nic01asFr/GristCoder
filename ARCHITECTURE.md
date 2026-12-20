@@ -281,9 +281,9 @@ Architecture:
 │  ← MCP protocol (Streamable HTTP, JSON-RPC) →       │
 ├─────────────────────────────────────────────────────┤
 │  GristCoderMCP Server (Python, FastAPI, port 8742)   │
-│  ├── 34 tools (contextual, phase-filtered)           │
+│  ├── 38 tools (all visible; phase guides reading)    │
 │  ├── 8 prompts (explore, build, patch, debug...)     │
-│  ├── 17 resources (docs + live context + examples)   │
+│  ├── 18 resources (11 docs + 7 live templates)       │
 │  ├── 7 sub-agent roles (architect, designer, ...)    │
 │  ├── Wizard engine (8 card types, multi-card)        │
 │  ├── SSE streaming (real-time widget sync)           │

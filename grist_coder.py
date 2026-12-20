@@ -9,9 +9,10 @@ AUTH  : widget -> grist.docApi.getAccessToken() -> POST /register -> gc-xxx
         Claude Desktop -> Bearer <grist_key> + X-App-Token -> uid:user_id stable
         Connecteur OAuth (en ligne, si PUBLIC_URL) -> /oauth/* (cle Grist en consent)
                         -> access token gco-xxx revocable -> meme uid:user_id
-TOOLS : sessions(3) plan(1) canvas(7) wizard(2) context(1) chat(2) subagent(1)
-        artefact(2) grist-r(3) grist-w(3) validate(1) doc(5) webhooks(1) = 32
-MCP   : sampling/createMessage (client capability) -> subagent_call + chat auto-reply
+TOOLS : sessions(4) doc(1) canvas(7) wizard(2) plan+contexte(2) chat(2) subagent(1) artefact(2)
+        savoir(1) grist-lecture(3) grist-ecriture(4) validate(1) pages(4) app(3) webhooks(1) = 38
+        (titre et marques lecture/ecriture de chacun : OUTILS_META, gristcoder/protocole.py)
+MCP   : sampling abandonne en 2026-07-28 -> subagent_call en repli (consigne de role rendue au modele appelant)
 """
 
 import unicodedata

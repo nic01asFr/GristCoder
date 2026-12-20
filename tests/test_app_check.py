@@ -220,3 +220,12 @@ def test_le_pont_connait_grist_on():
 
 def test_la_page_d_app_ne_garde_pas_la_rangee_de_la_barre():
     assert "_fenL.style.gridTemplateRows = '0 minmax(0,1fr)'" in Path("widget.html").read_text(encoding="utf-8")
+
+
+def test_les_comptes_d_outils_ecrits_suivent_le_code():
+    import re
+    n = len(g.TOOLS)
+    assert re.search(rf"= {n}\n", g.__doc__ or ""), "en-tête de grist_coder.py"
+    assert f"MCP tool definitions ({n} tools)" in Path("CLAUDE.md").read_text(encoding="utf-8")
+    archi = Path("ARCHITECTURE.md").read_text(encoding="utf-8")
+    assert f"{n} tools" in archi and f"{len(g.STATIC_RESOURCES) + len(g.RESOURCE_TEMPLATES)} resources" in archi
