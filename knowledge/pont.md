@@ -122,13 +122,15 @@ choisie dans la grille. Ne pas chercher à cliquer dans la grille Grist : elle e
 
 ## Ce que la personne peut régler — `grist.reglages`
 
-GristCoder fournit à chaque page d'app un bouton **Apparence** : la personne y choisit les couleurs
-(comme Grist, clair, sombre) et la taille d'affichage, pour elle, sur son appareil. L'écran n'a rien à
-faire pour cela, et ne doit pas réécrire ces réglages.
+L'apparence se règle **dans Coder**, avec le panneau **Apparence** (menu du widget), jamais dans une
+page d'app en service : ses utilisateurs voient l'écran tel qu'il a été réglé, sans bouton ni panneau de
+construction. Le panneau donne les couleurs (comme Grist, clair, sombre) et la taille d'affichage, sur
+cet appareil. L'écran n'a rien à faire pour cela, et ne doit pas réécrire ces réglages.
 
-L'écran peut **déclarer** en plus ce qui lui est propre et qui mérite d'être réglé par l'utilisateur
-de l'app : les colonnes affichées, les blocs visibles, un libellé, un tri par défaut. Le même panneau le
-propose ; c'est enregistré dans la page Grist, donc partagé par tout le document.
+L'écran peut **déclarer** en plus ce qui lui est propre et qui mérite d'être réglé : les colonnes
+affichées, les blocs visibles, un libellé, un tri par défaut. Le même panneau le propose dans Coder ;
+c'est gardé avec l'écran (colonne `Reglages` de la table Artefacts) et appliqué dans chaque page qui
+l'affiche.
 
 ```js
 const r = await grist.reglages.declarer([

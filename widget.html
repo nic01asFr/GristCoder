@@ -400,12 +400,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
 .wz-di-tag{display:inline-block;background:var(--gc-accent-fond);color:var(--accent);border-radius:4px;padding:1px 5px;font-size:14px}
 
 /* Apparence : réglages de la personne et de l'écran (pages d'app, et aperçu dans la page Coder). */
-.ap-btn{position:fixed;right:12px;bottom:12px;z-index:40;min-width:44px;min-height:44px;padding:0 14px;display:inline-flex;
-  align-items:center;gap:8px;border-radius:999px;border:1.5px solid var(--kit-bord-champ,var(--border));background:var(--bg);
-  color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 2px 10px var(--kit-ombre,transparent)}
-.ap-btn:hover{background:var(--bg3)}
-.ap-btn:focus-visible,.ap-dlg :focus-visible{outline:2px solid var(--kit-focus,var(--accent));outline-offset:2px}
-.ap-btn[hidden]{display:none}
+.ap-dlg :focus-visible{outline:2px solid var(--kit-focus,var(--accent));outline-offset:2px}
 .ap-dlg{margin:auto;border:1px solid var(--border);border-radius:var(--rayon-grand,4px);background:var(--bg);color:var(--text);
   width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;font-size:14px}
 .ap-dlg::backdrop{background:var(--kit-ombre,transparent)}
@@ -461,7 +456,7 @@ textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
         <button type="button" role="menuitem" onclick="fermerMenu();nouvelleConversation()">Nouvelle conversation</button>
         <button type="button" role="menuitem" onclick="fermerMenu();ouvrirReglagesAgent()">Réglages de l'agent intégré…</button>
         <button type="button" role="menuitem" class="gc-menu-code" style="display:none" onclick="fermerMenu();togglePanel()">Rendu ou code</button>
-        <button type="button" role="menuitem" onclick="fermerMenu();ouvrirApparence()">Apparence de l'aperçu…</button>
+        <button type="button" role="menuitem" onclick="fermerMenu();ouvrirApparence()">Apparence et réglages de l'écran…</button>
         <button type="button" role="menuitem" onclick="fermerMenu();copyToken()">Copier le jeton pour un client MCP</button>
         <button type="button" role="menuitem" onclick="fermerMenu();loadArtefacts()">Recharger les artefacts</button>
       </div>
@@ -860,7 +855,9 @@ function _validerReglages(def) {
 }
 function _reglagesValeurs(nom) {
   var defs = _reglagesDefs[nom] || [];
-  var enr = (_reglagesPage[nom] && typeof _reglagesPage[nom] === 'object') ? _reglagesPage[nom] : {};
+  var art = _artefactsMap[nom];
+  var enr = (art && art.Reglages && typeof art.Reglages === 'object') ? art.Reglages
+          : ((_reglagesPage[nom] && typeof _reglagesPage[nom] === 'object') ? _reglagesPage[nom] : {});
   var v = {};
   defs.forEach(function (d) {
     var x = Object.prototype.hasOwnProperty.call(enr, d.id) ? enr[d.id] : d.defaut;
@@ -879,14 +876,12 @@ function _chargerReglagesPage() {
     .catch(function () {});
 }
 
+var _colReglages = false;
+function _lireJson(t) { if (!t || typeof t !== 'string') return null; try { var o = JSON.parse(t); return (o && typeof o === 'object') ? o : null; } catch (e) { return null; } }
 function _nomArt() { return (_currentArt && (_currentArt.Nom || (typeof _currentArt === 'string' ? _currentArt : ''))) || ''; }
-function _majBoutonApparence() {
-  var b = document.getElementById('apBtn');
-  if (!b) return;
-  b.hidden = !(_DISPLAY_MODE && _currentArt);
-  var n = (_reglagesDefs[_nomArt()] || []).length;
-  b.setAttribute('aria-label', n ? 'Apparence et réglages de cet écran' : 'Apparence');
-}
+// L'apparence se règle dans Coder, jamais dans une page d'app en service : ses utilisateurs voient l'écran
+// tel qu'il a été réglé, sans panneau de construction.
+function _majBoutonApparence() {}
 function _apEsc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;'); }
 function _apSegment(nom, libelle, choix, valeur) {
   return '<div class="ap-groupe" role="radiogroup" aria-labelledby="ap-l-' + nom + '"><span class="ap-lib" id="ap-l-' + nom + '">' + libelle + '</span>'
@@ -906,12 +901,12 @@ function ouvrirApparence() {
     + '<button type="button" class="ap-fermer" aria-label="Fermer" onclick="document.getElementById(\'apDlg\').close()">'
     + '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
     + '<div class="ap-corps"><p class="ap-note">' + _apEsc(_themeEnMots()) + '</p>'
-    + '<fieldset><legend>Pour moi, sur cet appareil</legend>'
+    + '<fieldset><legend>Sur cet appareil</legend><p class="ap-note">Pour toi seulement : Coder et les pages de l\u2019app ouvertes sur cet appareil.</p>'
     + _apSegment('mode', 'Couleurs', [['auto', 'Comme Grist'], ['clair', 'Clair'], ['sombre', 'Sombre']], a.mode)
     + _apSegment('taille', 'Taille', [['normale', 'Normale'], ['grande', 'Grande'], ['tres-grande', 'Très grande']], a.taille)
     + '<p class="ap-note ap-etat" id="apEtatPerso" aria-live="polite"></p></fieldset>';
   if (defs.length) {
-    h += '<fieldset><legend>Cet écran, pour tout le document</legend>';
+    h += '<fieldset><legend>Cet écran, pour tous</legend>';
     defs.forEach(function (d) {
       var id = 'ap-r-' + d.id, v = vals[d.id];
       var aide = d.aide ? '<span class="ap-aide" id="' + id + '-aide">' + _apEsc(d.aide) + '</span>' : '';
@@ -932,10 +927,10 @@ function ouvrirApparence() {
           + '<input type="text" id="' + id + '" data-reglage="' + d.id + '" value="' + _apEsc(v) + '"' + decrit + '></div>';
       }
     });
-    h += '<p class="ap-note">Enregistré dans la page : tous ceux qui ouvrent le document le verront.</p>'
+    h += '<p class="ap-note">Enregistré avec l\u2019écran : chaque page de l\u2019app qui l\u2019affiche l\u2019applique.</p>'
       + '<p class="ap-note ap-etat" id="apEtatEcran" aria-live="polite"></p>'
       + '<div class="ap-actions"><button type="button" onclick="reglagesEcranDefaut()">Valeurs d\'origine</button>'
-      + '<button type="button" class="ap-principal" onclick="enregistrerReglagesEcran()">Enregistrer pour le document</button></div></fieldset>';
+      + '<button type="button" class="ap-principal" onclick="enregistrerReglagesEcran()">Enregistrer pour cet écran</button></div></fieldset>';
   } else if (!_DISPLAY_MODE && _currentArt) {
     h += '<p class="ap-note">Cet écran ne déclare aucun réglage. Demande à l\'agent de rendre réglable ce qui doit l\'être (colonnes affichées, blocs visibles, libellés).</p>';
   }
@@ -962,24 +957,30 @@ function _lireReglagesDialogue() {
   });
   return out;
 }
+// Les réglages d'un écran sont rangés avec lui (colonne Reglages de la table Artefacts) : réglés depuis
+// Coder, ils s'appliquent dans toutes les pages qui affichent cet écran. Rangés dans les options de la page,
+// ils restaient dans la page Coder, où personne ne les lisait.
 async function enregistrerReglagesEcran() {
   var etat = document.getElementById('apEtatEcran');
-  var tous = Object.assign({}, _reglagesPage);
-  tous[_nomArt()] = _lireReglagesDialogue();
-  _reglagesPage = tous;
+  var art = _artefactsMap[_nomArt()];
+  if (!art) return;
+  var vals = _lireReglagesDialogue();
   try {
-    await grist.setOption('reglages', tous);
-    etat.textContent = 'Enregistré pour le document.';
+    var actions = [];
+    if (!_colReglages) actions.push(['AddColumn', 'Artefacts', 'Reglages', { type: 'Text', isFormula: false, label: 'Réglages' }]);
+    actions.push(['UpdateRecord', 'Artefacts', art.id, { Reglages: JSON.stringify(vals) }]);
+    await grist.docApi.applyUserActions(actions);
+    _colReglages = true; art.Reglages = vals;
+    etat.textContent = 'Enregistré : toutes les pages qui affichent cet écran l\u2019appliquent.';
   } catch (e) {
-    // Appliqué quand même pour la personne, le temps de la page.
-    etat.textContent = 'Tu ne peux pas modifier cette page : réglage appliqué pour toi seulement, le temps de la page.';
+    etat.textContent = 'Enregistrement impossible (' + (e && e.message || e) + ').';
   }
   if (_currentArt) renderArt(_currentArt);
 }
 function reglagesEcranDefaut() {
-  var tous = Object.assign({}, _reglagesPage);
-  delete tous[_nomArt()];
-  _reglagesPage = tous;
+  var art = _artefactsMap[_nomArt()];
+  if (art) art.Reglages = {};
+  var tous = Object.assign({}, _reglagesPage); delete tous[_nomArt()]; _reglagesPage = tous;
   ouvrirApparence();
   var etat = document.getElementById('apEtatEcran');
   if (etat) etat.textContent = 'Valeurs d\'origine affichées : « Enregistrer pour le document » pour les garder.';
@@ -2009,6 +2010,7 @@ async function initArtefactsTable() {
     {id:'IsDoc',        type:'Bool'},
     {id:'Output',       type:'Text'},
     {id:'UpdatedAt',    type:'DateTime:Europe/Paris'},
+    {id:'Reglages',     type:'Text'},
   ]]]);
   showToast('Table Artefacts créée', 'success');
 }
@@ -2056,6 +2058,7 @@ async function loadArtefacts() {
     }
   }
   var n = (data.id||[]).length;
+  _colReglages = Object.prototype.hasOwnProperty.call(data, 'Reglages');
   _artefacts = []; _artefactsMap = {};
   for (var i=0; i<n; i++) {
     var nom = (data.Nom||[])[i]||'';
@@ -2065,6 +2068,7 @@ async function loadArtefacts() {
       id: data.id[i], Nom: nom, Type: (data.Type||[])[i]||'html',
       Code: (data.Code||[])[i]||'',
       Description: (data.Description||[])[i]||'', IsDoc: !!(data.IsDoc||[])[i],
+      Reglages: _lireJson((data.Reglages||[])[i]),
     };
     _artefacts.push(art);
     if (art.Nom) _artefactsMap[art.Nom] = art;
@@ -4023,10 +4027,7 @@ async function wzPost(cid, type, values) {
 <script src="/harness/agent-loop.js"></script>
 <script src="/harness/config-panel.js"></script>
 <script src="/harness/boot.js"></script>
-<button id="apBtn" class="ap-btn" type="button" hidden aria-haspopup="dialog" onclick="ouvrirApparence()">
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
-  <span>Apparence</span>
-</button>
+
 <dialog id="apDlg" class="ap-dlg" aria-labelledby="apTitre"></dialog>
 </body>
 </html>

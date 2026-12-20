@@ -662,10 +662,11 @@ CYCLE GUIDE — 4 PHASES
       CONFIRMER : await grist.ui.confirmer(message, {oui:'Supprimer', danger:true}) ; jamais confirm()/alert().
       Fenetre sur fond cliquable : fermer seulement si event.target est le fond. <label for> + id sur chaque champ.
       ESSAI : chaque ecran qui ecrit se prouve par app_essai (remplir, cliquer, voir) puis grist_sql.
-      REGLAGES : la page d app a un bouton Apparence (couleurs, taille, pour la personne). Ce qui est propre a
-      l ecran et utile a regler (colonnes affichees, blocs visibles, libelles, tri) se DECLARE :
+      REGLAGES : l apparence se regle dans Coder (panneau Apparence), jamais dans une page d app en service :
+      pas de bouton ni de panneau de reglage dans l ecran. Ce qui est propre a l ecran et utile a regler
+      (colonnes affichees, blocs visibles, libelles, tri) se DECLARE :
       const r = await grist.reglages.declarer([{id,type:'interrupteur'|'choix'|'choix-multiple'|'texte',libelle,options,defaut}])
-      puis appliquer r.<id>. Enregistre dans la page, partage par le document ; l ecran est redessine au changement.
+      puis appliquer r.<id>. Regle dans Coder, garde avec l ecran (Artefacts.Reglages), applique dans chaque page.
       PAS D EMOJI, ni dans les ecrans ni dans les cartes du wizard : icones SVG au trait (stroke=currentColor),
       ou un mot. Dans canvas_wizard, icon = un nom (taches, carte, formulaire, tableau, liste, ...).
     STYLE DSFR, seulement si la personne ou le document le demande (site de l Etat) : ajouter dans le <head> :
@@ -2484,6 +2485,7 @@ ARTEFACTS_TABLE_DEF = {
             {"id": "IsDoc",        "fields": {"type": "Bool",     "label": "IsDoc"}},
             {"id": "Output",       "fields": {"type": "Text",     "label": "Output"}},
             {"id": "UpdatedAt",    "fields": {"type": "DateTime", "label": "Mis a jour"}},
+            {"id": "Reglages",     "fields": {"type": "Text",     "label": "Reglages"}},
         ]
     }]
 }

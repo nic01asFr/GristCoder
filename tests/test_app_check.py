@@ -196,3 +196,10 @@ def test_un_essai_reussi_survit_au_redemarrage(tmp_path, monkeypatch):
     monkeypatch.setattr(g, "_ESSAIS_FICHIER", tmp_path / "essais.json")
     g._essai_noter("docA", "EcranX")
     assert "EcranX" in g._essais_lire("docA") and g._essais_lire("docB") == {}
+
+
+def test_l_apparence_se_regle_dans_coder_et_suit_l_ecran():
+    w = Path("widget.html").read_text(encoding="utf-8")
+    assert 'id="apBtn"' not in w and ".ap-btn" not in w          # aucun bouton dans une page d'app en service
+    assert "'UpdateRecord', 'Artefacts', art.id, { Reglages:" in w  # réglages gardés avec l'écran
+    assert "{id:'Reglages'," in w and '"id": "Reglages"' in Path("grist_coder.py").read_text(encoding="utf-8")
