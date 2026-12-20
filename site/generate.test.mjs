@@ -264,6 +264,26 @@ test("la page ne dépend d'aucun hôte externe pour ses images", () => {
   assert.match(en, new RegExp(`<img src="\\.\\./${premiere}"`));
 });
 
+test("la vitrine publie un llms.txt par langue, avec chaque outil annoncé par le protocole", () => {
+  const dist = tmp("gc-dist-");
+  const r = generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  for (const [f, page] of [["llms.txt", "index.html"], ["en/llms.txt", "en/index.html"]]) {
+    const txt = fs.readFileSync(path.join(dist, f), "utf8");
+    assert.equal((txt.match(/^- `[a-z_]+`/gm) || []).length, r.inventaire.outils, f);
+    assert.match(txt, /`sessions_list`/);
+    assert.match(fs.readFileSync(path.join(dist, page), "utf8"), /<link rel="alternate" type="text\/plain" href="llms.txt"/);
+  }
+});
+
+test("l'image principale est la première capture, et la galerie ne la répète pas", () => {
+  const dist = tmp("gc-dist-");
+  generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+  const premiere = chargerVitrine(VITRINE).captures[0].fichier;
+  assert.equal(html.split(`src="${premiere}"`).length - 1, 1);
+  assert.match(html.slice(html.indexOf('<header class="hero">'), html.indexOf("</header>")), new RegExp(premiere.replace(/\./g, "\\.")));
+});
+
 test("le marqueur .nojekyll est posé", () => {
   const dist = tmp("gc-dist-");
   const r = generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });

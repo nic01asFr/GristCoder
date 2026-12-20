@@ -140,8 +140,8 @@
         "lienSspcloud": "Mettre en ligne"
       },
       "sspcloud": {
-        "titre": "Installer ton serveur sur SSPCloud",
-        "chapo": "Un pod Grist Coder par utilisateur, dans ton namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.",
+        "titre": "Installer le serveur sur SSPCloud",
+        "chapo": "Un pod Grist Coder par utilisateur, dans son propre namespace : un pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.",
         "commandeTitre": "Commande (terminal du pod)",
         "noteHelm": "Registre Helm (GitHub Pages) : ajouté automatiquement par install.sh.",
         "noteImage": "Image tirée à l'exécution :",
@@ -152,15 +152,15 @@
           },
           {
             "titre": "Ouvrir un pod avec accès Kubernetes",
-            "texte": "Lance un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin (comme pour QGIS-sspcloud). Sans ce rôle, l'install Helm peut échouer ; fournis LLM_API_KEY à la main si besoin."
+            "texte": "Lancer un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin. Sans ce rôle, l'installation Helm peut échouer ; LLM_API_KEY se fournit alors à la main."
           },
           {
             "titre": "Déployer en une commande",
-            "texte": "Dans le terminal du pod, exécute la commande ci-dessous. Recommandé : OWNER_UID = identifiant numérique Grist (Paramètres du profil)."
+            "texte": "Dans le terminal du pod, exécuter la commande ci-dessous. Recommandé : OWNER_UID = identifiant numérique Grist (Paramètres du profil)."
           },
           {
             "titre": "Brancher Grist",
-            "texte": "Ouvre l'URL du service (notes Onyxia) : widget avec ?app_token=…, MCP sur /mcp (OAuth ou en-têtes). Catalogue régional : les admins peuvent ajouter le dépôt Helm GitHub Pages ; sinon « Mes services » suffit après install.sh."
+            "texte": "Ouvrir l'adresse du service (notes Onyxia) : widget avec ?app_token=…, MCP sur /mcp (OAuth ou en-têtes). Catalogue régional : les administrateurs peuvent ajouter le dépôt Helm GitHub Pages ; sinon « Mes services » suffit après install.sh."
           }
         ]
       },
@@ -182,11 +182,11 @@
           "texte": "Il ouvre une application et s'en sert. Le modèle, le code et les allers-retours restent du côté de celui qui construit."
         },
         {
-          "titre": "Ton serveur, tes secrets",
+          "titre": "Un serveur par personne, des secrets qui y restent",
           "texte": "Un chart Helm déploie un serveur par utilisateur sur SSPCloud Onyxia. Chacun garde sa clé, et personne n'est dépositaire des documents des autres."
         }
       ],
-      "titreFonctionnalites": "Ce que tu peux faire",
+      "titreFonctionnalites": "Ce qu'il permet",
       "fonctionnalites": [
         {
           "titre": "Les quatre couches d'une application",
@@ -201,7 +201,7 @@
         {
           "titre": "Publication autonome",
           "texte": "La publication fige l'artefact dans une section du document et compile ses imports npm. Le résultat est un widget ordinaire : il ne connaît plus le serveur, et continue de fonctionner si celui-ci disparaît.",
-          "pourQui": "Pour livrer quelque chose qui ne dépend plus de toi."
+          "pourQui": "Pour livrer quelque chose qui ne dépend plus de celui qui l'a construit."
         },
         {
           "titre": "Un agent embarqué dans le widget",
@@ -263,11 +263,11 @@
         "titreSequence": "Le parcours",
         "sequence": [
           {
-            "titre": "Tu ajoutes le widget",
+            "titre": "Ajouter le widget",
             "texte": "Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur et ouvre une session."
           },
           {
-            "titre": "Tu décris ce que tu veux",
+            "titre": "Décrire le besoin",
             "texte": "L'assistant qualifie le besoin avant de toucher à quoi que ce soit. À ce stade, il n'a même pas accès aux outils d'écriture."
           },
           {
@@ -275,11 +275,11 @@
             "texte": "Tables, colonnes, relations. Les outils d'interface n'apparaissent qu'une fois les données posées."
           },
           {
-            "titre": "L'interface se construit sous tes yeux",
+            "titre": "L'interface se construit sous les yeux",
             "texte": "Le code s'écrit dans l'éditeur et l'aperçu se rafraîchit. Ce qui ne va pas se corrige par retouches, pas par réécriture."
           },
           {
-            "titre": "Tu publies",
+            "titre": "Publier",
             "texte": "L'artefact est figé dans le document. Il n'a plus besoin du serveur, et l'utilisateur final ne voit qu'une application."
           }
         ],
@@ -364,8 +364,8 @@
         "lienSspcloud": "Deploy online"
       },
       "sspcloud": {
-        "titre": "Install your server on SSPCloud",
-        "chapo": "One Grist Coder pod per user, in your namespace. The container image lives on GitHub Container Registry; the install script is served from GitHub. The Helm chart is published by CI (GitLab registry, anonymous pull — install.sh handles it).",
+        "titre": "Install the server on SSPCloud",
+        "chapo": "One Grist Coder pod per user, in their own namespace: a Jupyter or VS Code pod with the Kubernetes Edit role, one curl command, and the service appears under « My services ». Image on ghcr.io; Helm chart on GitHub Pages.",
         "commandeTitre": "Command (pod terminal)",
         "noteHelm": "Helm repo (GitHub Pages): added automatically by install.sh.",
         "noteImage": "Runtime image:",
@@ -376,7 +376,7 @@
           },
           {
             "titre": "Open a pod with Kubernetes access",
-            "texte": "Start an Onyxia service with a terminal (VS Code, Jupyter, etc.) and Kubernetes access to your namespace: admin role (same as QGIS-sspcloud). Without it, Helm install may fail; pass LLM_API_KEY manually if needed."
+            "texte": "Start an Onyxia service with a terminal (VS Code, Jupyter, etc.) and Kubernetes access to the namespace: admin role. Without it, the Helm install may fail; LLM_API_KEY is then passed by hand."
           },
           {
             "titre": "Deploy in one command",
@@ -384,7 +384,7 @@
           },
           {
             "titre": "Wire Grist",
-            "texte": "Open the service URL (Onyxia notes): widget with ?app_token=…, MCP at /mcp (OAuth or headers). Onyxia catalogue: alternative if Grist Coder is already in your regional catalogue."
+            "texte": "Open the service address (Onyxia notes): widget with ?app_token=…, MCP at /mcp (OAuth or headers). Regional catalogue: administrators can add the GitHub Pages Helm repository; otherwise « My services » is enough after install.sh."
           }
         ]
       },
@@ -406,11 +406,11 @@
           "texte": "They open an application and use it. The model, the code and the back-and-forth stay on the builder's side."
         },
         {
-          "titre": "Your server, your secrets",
+          "titre": "One server per person, secrets that stay there",
           "texte": "A Helm chart deploys one server per user on SSPCloud Onyxia. Everyone keeps their own key, and nobody holds anyone else's documents."
         }
       ],
-      "titreFonctionnalites": "What you can do",
+      "titreFonctionnalites": "What it enables",
       "fonctionnalites": [
         {
           "titre": "The four layers of an application",
@@ -425,12 +425,12 @@
         {
           "titre": "Standalone publishing",
           "texte": "Publishing freezes the artefact into a section of the document and bundles its npm imports. The result is an ordinary widget: it no longer knows the server, and keeps working if the server disappears.",
-          "pourQui": "To ship something that no longer depends on you."
+          "pourQui": "To ship something that no longer depends on whoever built it."
         },
         {
           "titre": "An agent embedded in the widget",
           "texte": "Close to 2,800 lines of JavaScript run an agent loop inside the widget itself, so the document can build itself without an external MCP client. Model configuration is served by the server, and the key never leaves it.",
-          "pourQui": "When there is no MCP client in front of you, just a browser."
+          "pourQui": "When there is no MCP client, just a browser."
         },
         {
           "titre": "Guided dialogue",
@@ -487,11 +487,11 @@
         "titreSequence": "How it goes",
         "sequence": [
           {
-            "titre": "You add the widget",
+            "titre": "Add the widget",
             "texte": "Coder installs as a custom widget on a page of the document. It registers with the server and opens a session."
           },
           {
-            "titre": "You describe what you want",
+            "titre": "Describe the need",
             "texte": "The assistant qualifies the need before touching anything. At that stage it does not even have access to the writing tools."
           },
           {
@@ -499,11 +499,11 @@
             "texte": "Tables, columns, relationships. Interface tools only appear once the data is in place."
           },
           {
-            "titre": "The interface builds in front of you",
+            "titre": "The interface builds on screen",
             "texte": "Code is written in the editor and the preview refreshes. What is wrong gets patched, not rewritten."
           },
           {
-            "titre": "You publish",
+            "titre": "Publish",
             "texte": "The artefact is frozen into the document. It no longer needs the server, and the end user only sees an application."
           }
         ],

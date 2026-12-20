@@ -36,6 +36,7 @@ const RACINE = path.join(__dirname, "..");
 const VITRINE = path.join(__dirname, "vitrine.json");
 const DIST = path.join(RACINE, "docs");
 const SERVEUR = path.join(RACINE, "grist_coder.py");
+const PROTOCOLE = path.join(RACINE, "gristcoder", "protocole.py");
 const ORIGINE = "https://nic01asfr.github.io";
 
 /* ------------------------------------------------------------------ */
@@ -195,6 +196,7 @@ function blocTete(v, code, l, inv) {
   <meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}">
   <meta name="twitter:title" content="${echapper(l.titrePage)}">
   <meta name="twitter:description" content="${echapper(l.pitch)}">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
   ${script}`;
 }
 
@@ -281,6 +283,7 @@ ${l.points.map((p) => `      <li><b>${echapper(p.titre)}</b><span>${echapper(p.t
 
 function blocCaptures(v, code, l) {
   if (!v.captures?.length) return "";
+  // La première capture est l'image principale, dans le haut de page ; la galerie montre les autres.
   // La page francaise est a la racine du site, les autres langues un cran plus bas.
   const vers = code === "fr" ? "" : "../";
   return `<section class="bande alt" id="captures">
@@ -289,6 +292,7 @@ function blocCaptures(v, code, l) {
     <h2>${echapper(l.libelles.captures)}</h2>
     <div class="shots">
 ${v.captures
+  .slice(1)
   .map(
     (c) => `      <figure>
         <img src="${echapper(vers + c.fichier)}" alt="${echapper(c[code] || "")}" loading="lazy">
@@ -299,6 +303,17 @@ ${v.captures
     </div>
   </div>
 </section>`;
+}
+
+/** L'image principale : la capture qui présente le service au mieux (la première de la liste), avec sa légende. */
+function blocImagePrincipale(v, code) {
+  const c = v.captures?.[0];
+  if (!c) return "";
+  const vers = code === "fr" ? "" : "../";
+  return `<figure class="hero-image">
+        <img src="${echapper(vers + c.fichier)}" alt="${echapper(c[code] || "")}" width="2160" height="1290">
+        <figcaption>${echapper(c[code] || "")}</figcaption>
+      </figure>`;
 }
 
 function blocFonctionnalites(l) {
@@ -475,7 +490,12 @@ ${blocTete(v, code, l, inv)}
     .barre a { color: var(--v-second); font-size: 0.9375rem; display: inline-flex; align-items: center; min-height: 2.75rem; }
     .barre a:hover { color: var(--v-encre); }
 
-    header.hero { padding: clamp(3rem, 8vw, 5.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
+    header.hero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
+    .hero-grille { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+    .hero-image { margin: 0; }
+    .hero-image img { width: 100%; height: auto; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); box-shadow: 0 12px 40px color-mix(in srgb, var(--v-encre) 14%, transparent); }
+    .hero-image figcaption { color: var(--v-second); font-size: 0.9375rem; margin-top: 0.6rem; }
+    @media (max-width: 900px) { .hero-grille { grid-template-columns: 1fr; } }
     .brand { font-size: clamp(2.25rem, 5.5vw, 2.5rem); font-weight: 700; line-height: 1.1; margin: 0 0 1.1rem; max-width: 22ch; }
     .pitch { font-size: 1.125rem; line-height: 1.5; max-width: 40rem; color: var(--v-second); margin: 0 0 1.75rem; }
     .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
@@ -563,7 +583,8 @@ ${blocTete(v, code, l, inv)}
     <a href="${echapper(urlAutre)}">${echapper(l.libelles.autreLangue)}</a>
   </div></div>
   <header class="hero">
-    <div class="wrap">
+    <div class="wrap hero-grille">
+      <div>
       <h1 class="brand">${echapper(l.titreHero)}</h1>
       <p class="pitch">${echapper(l.pitch)}</p>
       <div class="tags">${tags}</div>
@@ -572,6 +593,8 @@ ${blocTete(v, code, l, inv)}
         <a class="btn ghost" href="#sspcloud">${echapper(l.libelles.lienSspcloud)}</a>
         <a class="btn ghost" href="#mcp">${echapper(l.libelles.demarrer)}</a>
       </div>
+      </div>
+      ${blocImagePrincipale(v, code)}
     </div>
   </header>
   <main>
@@ -604,6 +627,61 @@ ${blocTete(v, code, l, inv)}
 `;
 }
 
+/**
+ * Les outils tels que le protocole les annonce aux clients : nom, intitulé, nature (lecture, écriture,
+ * peut supprimer), relus dans OUTILS_META. Même principe que l'inventaire : jamais recopiés à la main.
+ */
+export function outilsAnnonces(fichier = PROTOCOLE) {
+  const src = fs.readFileSync(fichier, "utf8");
+  const bloc = src.slice(src.indexOf("OUTILS_META = {"), src.indexOf("\n}", src.indexOf("OUTILS_META = {")));
+  const outils = [...bloc.matchAll(/^\s{4}"([a-z_]+)":\s*\("([^"]+)",\s*([^)]*)\)/gm)].map(([, nom, titre, hints]) => ({
+    nom, titre, nature: /_D\b/.test(hints) ? "suppression" : /_E\b/.test(hints) ? "ecriture" : "lecture",
+  }));
+  if (!outils.length) throw new Error("protocole.py : OUTILS_META introuvable ou vide");
+  return outils;
+}
+
+/** llms.txt : ce que la vitrine publie pour les agents, relu par le hub (même domaine). */
+export function rendreLlms(v, code, inv, outils) {
+  const l = v.langues[code];
+  const fr = code === "fr";
+  const nature = { lecture: fr ? "lecture" : "read", ecriture: fr ? "écriture" : "write", suppression: fr ? "peut écraser ou supprimer" : "may overwrite or delete" };
+  const page = `${ORIGINE}${v.base}${fr ? "" : `${code}/`}`;
+  return [
+    `# ${l.nom}`,
+    "",
+    `> ${l.pitch}`,
+    "",
+    fr
+      ? `Version ${inv.version}. ${inv.outils} outils MCP, ${inv.prompts} prompts, ${inv.ressources} ressources, comptés dans le code à chaque génération de la page.`
+      : `Version ${inv.version}. ${inv.outils} MCP tools, ${inv.prompts} prompts, ${inv.ressources} resources, counted in the code each time the page is generated.`,
+    "",
+    fr ? "## Comment l'appeler" : "## How to call it",
+    "",
+    fr
+      ? `- Serveur MCP (${v.mcp.transport}, protocole ${v.mcp.spec}) : point d'accès ${v.mcp.endpoint} du serveur déployé.`
+      : `- MCP server (${v.mcp.transport}, protocol ${v.mcp.spec}): endpoint ${v.mcp.endpoint} of the deployed server.`,
+    fr
+      ? "- Authentification : en-tête Authorization: Bearer <clé API Grist> et X-Grist-Site, ou OAuth 2.1."
+      : "- Authentication: Authorization: Bearer <Grist API key> header and X-Grist-Site, or OAuth 2.1.",
+    fr
+      ? `- Installation sur SSPCloud : ${v.distribution.installScript} ; image ${v.distribution.image} ; chart Helm ${v.distribution.helmRepo}.`
+      : `- Install on SSPCloud: ${v.distribution.installScript}; image ${v.distribution.image}; Helm chart ${v.distribution.helmRepo}.`,
+    fr ? "- Premier outil à appeler : `sessions_list`." : "- First tool to call: `sessions_list`.",
+    "",
+    fr ? "## Outils" : "## Tools",
+    "",
+    ...outils.map((o) => (fr ? `- \`${o.nom}\` (${nature[o.nature]}) : ${o.titre}` : `- \`${o.nom}\` (${nature[o.nature]})`)),
+    "",
+    fr ? "## Pages" : "## Pages",
+    "",
+    `- [${fr ? "Présentation" : "Presentation"}](${page})`,
+    `- [${fr ? "Code source" : "Source code"}](${v.depot})`,
+    `- [README](${v.depot}#readme)`,
+    "",
+  ].join("\n");
+}
+
 export function rendreSitemap(v, maj) {
   const urls = Object.keys(v.langues).map((c) => `${ORIGINE}${v.base}${c === "fr" ? "" : `${c}/`}`);
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -622,6 +700,8 @@ ${urls
 export function generate({ vitrinePath = VITRINE, distDir = DIST, serveurPath = SERVEUR, racine = RACINE } = {}) {
   const v = chargerVitrine(vitrinePath);
   const inv = inventaire(serveurPath);
+  const outils = outilsAnnonces(path.join(racine, "gristcoder", "protocole.py"));
+  // Que chaque outil de TOOLS ait son entrée dans OUTILS_META, tests/test_protocole.py le vérifie.
   const maj = dateMaj(racine);
   const ecrits = [];
 
@@ -632,6 +712,9 @@ export function generate({ vitrinePath = VITRINE, distDir = DIST, serveurPath = 
     const out = path.join(dossier, "index.html");
     fs.writeFileSync(out, rendreHtml(v, code, inv, maj), "utf8");
     ecrits.push(out);
+    const llms = path.join(dossier, "llms.txt");
+    fs.writeFileSync(llms, rendreLlms(v, code, inv, outils), "utf8");
+    ecrits.push(llms);
   }
 
   // La feuille du design system et ses polices, servies avec la page : la vitrine ne dépend d'aucun hôte externe.

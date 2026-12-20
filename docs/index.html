@@ -21,6 +21,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Grist Coder — un document Grist devient une application métier">
   <meta name="twitter:description" content="Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Grist Coder","description":"Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.","applicationCategory":"DeveloperApplication","operatingSystem":"Linux, macOS, Windows","softwareVersion":"6.0","url":"https://nic01asfr.github.io/GristCoder/","codeRepository":"https://github.com/nic01asFr/GristCoder","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Nicolas LAVAL"},"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="stylesheet" href="theme/maison.css">
   <style>
@@ -51,7 +52,12 @@
     .barre a { color: var(--v-second); font-size: 0.9375rem; display: inline-flex; align-items: center; min-height: 2.75rem; }
     .barre a:hover { color: var(--v-encre); }
 
-    header.hero { padding: clamp(3rem, 8vw, 5.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
+    header.hero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
+    .hero-grille { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+    .hero-image { margin: 0; }
+    .hero-image img { width: 100%; height: auto; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); box-shadow: 0 12px 40px color-mix(in srgb, var(--v-encre) 14%, transparent); }
+    .hero-image figcaption { color: var(--v-second); font-size: 0.9375rem; margin-top: 0.6rem; }
+    @media (max-width: 900px) { .hero-grille { grid-template-columns: 1fr; } }
     .brand { font-size: clamp(2.25rem, 5.5vw, 2.5rem); font-weight: 700; line-height: 1.1; margin: 0 0 1.1rem; max-width: 22ch; }
     .pitch { font-size: 1.125rem; line-height: 1.5; max-width: 40rem; color: var(--v-second); margin: 0 0 1.75rem; }
     .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
@@ -139,7 +145,8 @@
     <a href="/GristCoder/en/">English</a>
   </div></div>
   <header class="hero">
-    <div class="wrap">
+    <div class="wrap hero-grille">
+      <div>
       <h1 class="brand">Un document Grist devient une application métier</h1>
       <p class="pitch">Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.</p>
       <div class="tags"><span class="tag">Serveur MCP</span><span class="tag">Grist</span><span class="tag">Claude</span><span class="tag">Auto-hébergé</span><span class="tag">Python</span><span class="tag">MIT</span></div>
@@ -148,6 +155,11 @@
         <a class="btn ghost" href="#sspcloud">Mettre en ligne</a>
         <a class="btn ghost" href="#mcp">Démarrer</a>
       </div>
+      </div>
+      <figure class="hero-image">
+        <img src="screenshot-coder-agent.png" alt="Dans Coder, l'agent intégré construit l'app, puis prouve chaque saisie par de vrais gestes dans l'écran avant d'annoncer qu'elle est finie." width="2160" height="1290">
+        <figcaption>Dans Coder, l'agent intégré construit l'app, puis prouve chaque saisie par de vrais gestes dans l'écran avant d'annoncer qu'elle est finie.</figcaption>
+      </figure>
     </div>
   </header>
   <main>
@@ -161,7 +173,7 @@
       <li><b>Publier, c'est couper le cordon</b><span>Un artefact publié est figé dans le document, imports npm compilés. Il survit à l'arrêt du serveur qui l'a écrit — la publication refuse d'ailleurs tout artefact qui garderait un lien vers lui.</span></li>
       <li><b>L'outillage suit l'avancement</b><span>Les outils ne sont pas tous exposés d'emblée. Six phases dévoilent ce qui est pertinent au moment où ça l'est, ce qui empêche d'écrire du code avant d'avoir lu le schéma.</span></li>
       <li><b>L'utilisateur final ne voit jamais l'IA</b><span>Il ouvre une application et s'en sert. Le modèle, le code et les allers-retours restent du côté de celui qui construit.</span></li>
-      <li><b>Ton serveur, tes secrets</b><span>Un chart Helm déploie un serveur par utilisateur sur SSPCloud Onyxia. Chacun garde sa clé, et personne n'est dépositaire des documents des autres.</span></li>
+      <li><b>Un serveur par personne, des secrets qui y restent</b><span>Un chart Helm déploie un serveur par utilisateur sur SSPCloud Onyxia. Chacun garde sa clé, et personne n'est dépositaire des documents des autres.</span></li>
     </ul>
       </div>
     </section>
@@ -170,10 +182,6 @@
     <p class="surtitre">En images</p>
     <h2>À quoi ça ressemble</h2>
     <div class="shots">
-      <figure>
-        <img src="screenshot-coder-agent.png" alt="Dans Coder, l'agent intégré construit l'app, puis prouve chaque saisie par de vrais gestes dans l'écran avant d'annoncer qu'elle est finie." loading="lazy">
-        <figcaption>Dans Coder, l'agent intégré construit l'app, puis prouve chaque saisie par de vrais gestes dans l'écran avant d'annoncer qu'elle est finie.</figcaption>
-      </figure>
       <figure>
         <img src="screenshot-app-tableau-de-bord.png" alt="Une page de l'app en service : un tableau de bord calculé sur les tables du document, sans aucun outil de construction autour." loading="lazy">
         <figcaption>Une page de l'app en service : un tableau de bord calculé sur les tables du document, sans aucun outil de construction autour.</figcaption>
@@ -223,7 +231,7 @@
     <section class="bande" id="fonctionnalites">
   <div class="wrap">
     <p class="surtitre">Fonctionnalités</p>
-    <h2>Ce que tu peux faire</h2>
+    <h2>Ce qu'il permet</h2>
     <div class="feat-list">
       <article>
         <h3>Les quatre couches d'une application</h3>
@@ -238,7 +246,7 @@
       <article>
         <h3>Publication autonome</h3>
         <p>La publication fige l'artefact dans une section du document et compile ses imports npm. Le résultat est un widget ordinaire : il ne connaît plus le serveur, et continue de fonctionner si celui-ci disparaît.</p>
-        <p class="pour-qui">Pour livrer quelque chose qui ne dépend plus de toi.</p>
+        <p class="pour-qui">Pour livrer quelque chose qui ne dépend plus de celui qui l'a construit.</p>
       </article>
       <article>
         <h3>Un agent embarqué dans le widget</h3>
@@ -263,11 +271,11 @@
     <p class="surtitre">Prise en main</p>
     <h2>Le parcours</h2>
     <ol class="sequence">
-      <li><span class="n">1</span><div><b>Tu ajoutes le widget</b><p>Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur et ouvre une session.</p></div></li>
-      <li><span class="n">2</span><div><b>Tu décris ce que tu veux</b><p>L'assistant qualifie le besoin avant de toucher à quoi que ce soit. À ce stade, il n'a même pas accès aux outils d'écriture.</p></div></li>
+      <li><span class="n">1</span><div><b>Ajouter le widget</b><p>Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur et ouvre une session.</p></div></li>
+      <li><span class="n">2</span><div><b>Décrire le besoin</b><p>L'assistant qualifie le besoin avant de toucher à quoi que ce soit. À ce stade, il n'a même pas accès aux outils d'écriture.</p></div></li>
       <li><span class="n">3</span><div><b>Le schéma d'abord</b><p>Tables, colonnes, relations. Les outils d'interface n'apparaissent qu'une fois les données posées.</p></div></li>
-      <li><span class="n">4</span><div><b>L'interface se construit sous tes yeux</b><p>Le code s'écrit dans l'éditeur et l'aperçu se rafraîchit. Ce qui ne va pas se corrige par retouches, pas par réécriture.</p></div></li>
-      <li><span class="n">5</span><div><b>Tu publies</b><p>L'artefact est figé dans le document. Il n'a plus besoin du serveur, et l'utilisateur final ne voit qu'une application.</p></div></li>
+      <li><span class="n">4</span><div><b>L'interface se construit sous les yeux</b><p>Le code s'écrit dans l'éditeur et l'aperçu se rafraîchit. Ce qui ne va pas se corrige par retouches, pas par réécriture.</p></div></li>
+      <li><span class="n">5</span><div><b>Publier</b><p>L'artefact est figé dans le document. Il n'a plus besoin du serveur, et l'utilisateur final ne voit qu'une application.</p></div></li>
     </ol>
   </div>
 </section>
@@ -307,13 +315,13 @@
     <section class="bande" id="sspcloud">
   <div class="wrap">
     <p class="surtitre">SSPCloud Onyxia</p>
-    <h2>Installer ton serveur sur SSPCloud</h2>
-    <p class="accroche">Un pod Grist Coder par utilisateur, dans ton namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.</p>
+    <h2>Installer le serveur sur SSPCloud</h2>
+    <p class="accroche">Un pod Grist Coder par utilisateur, dans son propre namespace : un pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.</p>
     <ol class="sequence">
       <li><span class="n">1</span><div><b>Préparer le profil IA</b><p>Sur datalab : Mon compte → Assistant IA — clé compatible OpenAI (llm.lab.sspcloud.fr), URL de base et modèle outillé (ex. qwen3-6-35b-moe).</p></div></li>
-      <li><span class="n">2</span><div><b>Ouvrir un pod avec accès Kubernetes</b><p>Lance un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin (comme pour QGIS-sspcloud). Sans ce rôle, l'install Helm peut échouer ; fournis LLM_API_KEY à la main si besoin.</p></div></li>
-      <li><span class="n">3</span><div><b>Déployer en une commande</b><p>Dans le terminal du pod, exécute la commande ci-dessous. Recommandé : OWNER_UID = identifiant numérique Grist (Paramètres du profil).</p></div></li>
-      <li><span class="n">4</span><div><b>Brancher Grist</b><p>Ouvre l'URL du service (notes Onyxia) : widget avec ?app_token=…, MCP sur /mcp (OAuth ou en-têtes). Catalogue régional : les admins peuvent ajouter le dépôt Helm GitHub Pages ; sinon « Mes services » suffit après install.sh.</p></div></li>
+      <li><span class="n">2</span><div><b>Ouvrir un pod avec accès Kubernetes</b><p>Lancer un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin. Sans ce rôle, l'installation Helm peut échouer ; LLM_API_KEY se fournit alors à la main.</p></div></li>
+      <li><span class="n">3</span><div><b>Déployer en une commande</b><p>Dans le terminal du pod, exécuter la commande ci-dessous. Recommandé : OWNER_UID = identifiant numérique Grist (Paramètres du profil).</p></div></li>
+      <li><span class="n">4</span><div><b>Brancher Grist</b><p>Ouvrir l'adresse du service (notes Onyxia) : widget avec ?app_token=…, MCP sur /mcp (OAuth ou en-têtes). Catalogue régional : les administrateurs peuvent ajouter le dépôt Helm GitHub Pages ; sinon « Mes services » suffit après install.sh.</p></div></li>
     </ol>
     <h3>Commande (terminal du pod)</h3>
     <pre><code>curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</code></pre>

@@ -1,0 +1,59 @@
+# Grist Coder
+
+> A Grist document becomes a complete business application — tables, interfaces, logic, integrations — built by AI, and still running once the server is gone.
+
+Version 6.0. 38 MCP tools, 8 prompts, 18 resources, counted in the code each time the page is generated.
+
+## How to call it
+
+- MCP server (streamable-http, protocol 2026-07-28): endpoint /mcp of the deployed server.
+- Authentication: Authorization: Bearer <Grist API key> header and X-Grist-Site, or OAuth 2.1.
+- Install on SSPCloud: https://nic01asfr.github.io/GristCoder/install-grist-coder.sh; image ghcr.io/nic01asfr/grist-coder; Helm chart https://nic01asfr.github.io/GristCoder/helm.
+- First tool to call: `sessions_list`.
+
+## Tools
+
+- `sessions_list` (read)
+- `session_open` (read)
+- `session_select` (read)
+- `grist_doc_create` (write)
+- `session_info` (read)
+- `canvas_select` (read)
+- `canvas_read` (read)
+- `canvas_write` (may overwrite or delete)
+- `canvas_patch` (may overwrite or delete)
+- `canvas_exec` (write)
+- `canvas_screenshot` (read)
+- `canvas_type` (write)
+- `canvas_wizard` (read)
+- `canvas_wizard_close` (read)
+- `plan_update` (write)
+- `canvas_context_update` (write)
+- `chat_reply` (write)
+- `wait_for_chat` (read)
+- `subagent_call` (read)
+- `artefact_init` (write)
+- `artefact_publish` (write)
+- `savoir_faire` (read)
+- `grist_schema` (read)
+- `grist_records` (read)
+- `grist_sql` (read)
+- `grist_records_add` (write)
+- `grist_records_patch` (may overwrite or delete)
+- `grist_upsert` (may overwrite or delete)
+- `app_essai` (may overwrite or delete)
+- `app_ranger_pages` (write)
+- `app_check` (read)
+- `grist_apply` (may overwrite or delete)
+- `grist_validate` (read)
+- `grist_views_list` (read)
+- `grist_section_configure` (write)
+- `grist_view_add_widget` (write)
+- `grist_view_create` (write)
+- `grist_webhooks` (may overwrite or delete)
+
+## Pages
+
+- [Presentation](https://nic01asfr.github.io/GristCoder/en/)
+- [Source code](https://github.com/nic01asFr/GristCoder)
+- [README](https://github.com/nic01asFr/GristCoder#readme)
