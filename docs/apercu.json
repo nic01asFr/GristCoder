@@ -1,0 +1,15 @@
+{
+  "nom": "Grist Coder",
+  "slug": "gristcoder",
+  "description": {
+    "fr": "Grist Coder construit une application métier dans un document Grist : tables, écrans et logique, par un agent IA guidé. Serveur MCP libre, auto-hébergé.",
+    "en": "Grist Coder builds a business application inside a Grist document: tables, screens and logic, by a guided AI agent. Free, self-hosted MCP server."
+  },
+  "image": {
+    "src": "https://nic01asfr.github.io/GristCoder/screenshot-coder-accueil.png",
+    "alt": {
+      "fr": "Coder dans un document Grist : l'agent intégré demande ce qu'il faut construire, propose des points de départ, puis pose ses questions avant d'écrire quoi que ce soit.",
+      "en": "Coder in a Grist document: the built-in agent asks what to build, offers starting points, then asks its questions before writing anything."
+    }
+  }
+}
