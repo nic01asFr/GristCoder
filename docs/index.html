@@ -1,285 +1,385 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-pack="maison">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grist Coder — un document Grist devient une application métier</title>
-  <meta name="description" content="Un document Grist devient une application métier complète, construite par l’IA : tables, interfaces, logique, intégrations.">
+  <title>Grist Coder : un document Grist devient une application métier</title>
+  <meta name="description" content="Grist Coder construit une application métier dans un document Grist : tables, écrans et logique, par un agent IA guidé. Serveur MCP libre, auto-hébergé.">
   <link rel="canonical" href="https://nic01asfr.github.io/GristCoder/">
   <link rel="alternate" hreflang="fr" href="https://nic01asfr.github.io/GristCoder/">
   <link rel="alternate" hreflang="en" href="https://nic01asfr.github.io/GristCoder/en/">
   <link rel="alternate" hreflang="x-default" href="https://nic01asfr.github.io/GristCoder/">
-  <meta name="theme-color" content="#2845C1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FEF9F4">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#130E09">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Grist Coder">
+  <meta property="og:site_name" content="nic01asFr">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:url" content="https://nic01asfr.github.io/GristCoder/">
-  <meta property="og:title" content="Grist Coder — un document Grist devient une application métier">
-  <meta property="og:description" content="Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.">
-  <meta property="og:image" content="https://nic01asfr.github.io/GristCoder/screenshot-widget-home.png">
+  <meta property="og:title" content="Grist Coder : un document Grist devient une application métier">
+  <meta property="og:description" content="Grist Coder construit une application métier dans un document Grist : tables, écrans et logique, par un agent IA guidé. Serveur MCP libre, auto-hébergé.">
+  <meta property="og:image" content="https://nic01asfr.github.io/GristCoder/screenshot-coder-accueil.png">
+  <meta property="og:image:alt" content="Coder dans un document Grist : l'agent intégré demande ce qu'il faut construire, propose des points de départ, puis pose ses questions avant d'écrire quoi que ce soit.">
+  <meta property="og:image:width" content="2240">
+  <meta property="og:image:height" content="1400">
+  <meta name="twitter:image" content="https://nic01asfr.github.io/GristCoder/screenshot-coder-accueil.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Grist Coder — un document Grist devient une application métier">
-  <meta name="twitter:description" content="Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Grist Coder","description":"Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.","applicationCategory":"DeveloperApplication","operatingSystem":"Linux, macOS, Windows","softwareVersion":"5.14","url":"https://nic01asfr.github.io/GristCoder/","codeRepository":"https://github.com/nic01asFr/GristCoder","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Nicolas LAVAL"},"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <meta name="twitter:title" content="Grist Coder : un document Grist devient une application métier">
+  <meta name="twitter:description" content="Grist Coder construit une application métier dans un document Grist : tables, écrans et logique, par un agent IA guidé. Serveur MCP libre, auto-hébergé.">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://nic01asfr.github.io/GristCoder/#application","name":"Grist Coder","description":"Grist Coder construit une application métier dans un document Grist : tables, écrans et logique, par un agent IA guidé. Serveur MCP libre, auto-hébergé.","abstract":"Un document Grist devient une application métier complète (tables, interfaces, logique, intégrations), construite par l'IA, et qui continue de tourner quand le serveur s'arrête.","inLanguage":"fr","applicationCategory":"BusinessApplication","applicationSubCategory":"Model Context Protocol server","operatingSystem":"Linux, macOS, Windows","softwareVersion":"6.0","url":"https://nic01asfr.github.io/GristCoder/","image":"https://nic01asfr.github.io/GristCoder/screenshot-coder-accueil.png","screenshot":["https://nic01asfr.github.io/GristCoder/screenshot-coder-accueil.png","https://nic01asfr.github.io/GristCoder/screenshot-app-tableau-de-bord.png","https://nic01asfr.github.io/GristCoder/screenshot-app-saisie.png","https://nic01asfr.github.io/GristCoder/screenshot-app-fiche-batiment.png","https://nic01asfr.github.io/GristCoder/screenshot-coder-accord.png","https://nic01asfr.github.io/GristCoder/screenshot-app-tableau-de-bord-sombre.png"],"featureList":["L'application vit dans le document","Publier, c'est couper le cordon","L'outillage suit l'avancement","L'utilisateur final ne voit jamais l'IA","Un serveur par personne, des secrets qui y restent"],"codeRepository":"https://github.com/nic01asFr/GristCoder","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"author":{"@type":"Person","name":"Nicolas LAVAL","url":"https://nic01asfr.github.io/"},"isPartOf":{"@type":"WebSite","name":"nic01asFr","url":"https://nic01asfr.github.io/"},"sameAs":["https://github.com/nic01asFr/GristCoder","https://nic01asfr.github.io/projets/gristcoder/"],"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"nic01asFr","item":"https://nic01asfr.github.io/"},{"@type":"ListItem","position":2,"name":"Grist","item":"https://nic01asfr.github.io/grist/"},{"@type":"ListItem","position":3,"name":"Grist Coder","item":"https://nic01asfr.github.io/GristCoder/"}]}]}</script>
+  <link rel="stylesheet" href="theme/maison.css">
   <style>
-    @font-face {
-      font-family: "Marianne";
-      src: url("https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/fonts/Marianne-Regular.woff2") format("woff2");
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Marianne";
-      src: url("https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/fonts/Marianne-Medium.woff2") format("woff2");
-      font-weight: 500;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Marianne";
-      src: url("https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/fonts/Marianne-Bold.woff2") format("woff2");
-      font-weight: 700;
-      font-style: normal;
-      font-display: swap;
-    }
-    :root {
-      --bleu: #2845C1;
-      --rouge: #C83F49;
-      --surface: #EEF1F4;
-      --fond: #FFFFFF;
-      --encre: #242424;
-      --attenue: #666666;
-      --bordure: #DDDDDD;
-      --police: "Marianne", "Segoe UI", system-ui, sans-serif;
-    }
+    /* Design system maison : polices et forme par theme/maison.css (copie de la référence), couleurs de la vitrine
+       ci-dessous (clair, puis sombre selon le système). Aucune couleur hors de ces variables. */
+    :root { color-scheme: light dark; --v-fond: #FEF9F4; --v-surface: #FFFFFF; --v-douce: #F6EFE6; --v-ligne: #E1D7CE; --v-encre: #1C140B; --v-second: #665C51; --v-accent: #1DA46F; --v-sur-accent: #0A0F0C; --v-accent-texte: #047C51; --v-accent-fond: #D8F7E6; --v-bleu: #3E5DE7; --v-attention: #84590C; --v-attention-fond: #FEEDD7; }
+    @media (prefers-color-scheme: dark) { :root { --v-fond: #130E09; --v-surface: #1E1812; --v-douce: #27221C; --v-ligne: #3E372F; --v-encre: #F5EDE5; --v-second: #B7B0A8; --v-accent: #25BA7E; --v-sur-accent: #0A0F0C; --v-accent-texte: #16B378; --v-accent-fond: #03321F; --v-bleu: #7798FC; --v-attention: #EBB25F; --v-attention-fond: #352206; } }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
+    section[id], .diapo { scroll-margin-top: 4.5rem; }
     body {
       margin: 0;
-      font-family: var(--police);
+      font-family: var(--ff-texte, "Atkinson Hyperlegible", system-ui, sans-serif);
       font-size: 1.0625rem;
       line-height: 1.6;
-      color: var(--encre);
-      background: var(--fond);
-      -webkit-font-smoothing: antialiased;
+      color: var(--v-encre);
+      background: var(--v-fond);
     }
-    a { color: var(--bleu); }
-    .wrap { width: min(1080px, calc(100% - 3rem)); margin: 0 auto; }
+    h1, h2, h3 { font-family: var(--ff-titre, Figtree, system-ui, sans-serif); text-wrap: balance; color: var(--v-encre); }
+    a { color: var(--v-accent-texte); }
+    :focus-visible { outline: 2px solid var(--v-encre); outline-offset: 2px; }
+    .wrap { width: min(72rem, calc(100% - 3rem)); margin: 0 auto; }
 
-    /* Le filet tricolore reprend le logo Grist de La Suite : bleu, blanc, rouge. */
-    .tricolore { display: flex; height: 4px; }
-    .tricolore i { flex: 1; }
-    .tricolore i:nth-child(1) { background: var(--bleu); }
-    .tricolore i:nth-child(2) { background: var(--fond); }
-    .tricolore i:nth-child(3) { background: var(--rouge); }
+    .entete { position: sticky; top: 0; z-index: 2; background: var(--v-surface); border-bottom: 1px solid var(--v-ligne); }
+    .barre { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; }
+    .marque { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; }
+    .marque .signature { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--v-encre); text-decoration: none; min-height: 2.75rem; }
+    .marque .signature:hover span { text-decoration: underline; }
+    .marque b { font-weight: 600; padding-left: 0.75rem; border-left: 1px solid var(--v-ligne); }
+    .barre a { color: var(--v-second); font-size: 0.9375rem; display: inline-flex; align-items: center; min-height: 2.75rem; }
+    .barre a:hover { color: var(--v-encre); }
 
-    .barre {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.9rem 0;
-      border-bottom: 1px solid var(--bordure);
-    }
-    .marque { display: flex; align-items: center; gap: 4px; font-size: 0.95rem; }
-    .marque b { color: #3E5DE7; font-weight: 700; letter-spacing: 0.01em; margin-left: 3px; }
-    .marque .point {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #10B981;
-      box-shadow: 0 0 0 2px #10B9812e;
-    }
-    .barre a { color: var(--attenue); text-decoration: none; font-size: 0.9rem; }
-    .barre a:hover { color: var(--bleu); }
-
-    header.hero { padding: clamp(3rem, 8vw, 5.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
-    .brand {
-      font-size: clamp(2.4rem, 6vw, 3.75rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.05;
-      margin: 0 0 1.1rem;
-      max-width: 20ch;
-    }
-    .pitch { font-size: clamp(1.05rem, 2vw, 1.3rem); max-width: 46rem; color: #3a3a3a; margin: 0 0 1.75rem; }
+    header.hero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
+    .hero-grille { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+    .hero-image { margin: 0; }
+    .hero-image img { width: 100%; height: auto; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); box-shadow: 0 12px 40px color-mix(in srgb, var(--v-encre) 14%, transparent); }
+    .hero-image figcaption { color: var(--v-second); font-size: 0.9375rem; margin-top: 0.6rem; }
+    @media (max-width: 900px) { .hero-grille { grid-template-columns: 1fr; } }
+    .brand { font-size: clamp(2.25rem, 5.5vw, 2.5rem); font-weight: 700; line-height: 1.1; margin: 0 0 1.1rem; max-width: 22ch; }
+    .pitch { font-size: 1.125rem; line-height: 1.5; max-width: 40rem; color: var(--v-second); margin: 0 0 1.75rem; }
     .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
-    .tag {
-      font-size: 0.75rem;
-      font-weight: 500;
-      letter-spacing: 0.02em;
-      padding: 0.3rem 0.7rem;
-      border-radius: 999px;
-      background: var(--surface);
-      color: var(--bleu);
-    }
+    .tag { font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--v-accent-fond); color: var(--v-accent-texte); }
     .cta { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-    .btn {
-      font-family: var(--police);
-      font-weight: 500;
-      text-decoration: none;
-      padding: 0.75rem 1.35rem;
-      border-radius: 4px;
-      display: inline-block;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .btn.primary { background: var(--bleu); color: #fff; }
-    .btn.primary:hover { background: #1b2f96; }
-    .btn.ghost { border: 1px solid var(--bleu); color: var(--bleu); }
-    .btn.ghost:hover { background: var(--surface); }
+    .btn { font-weight: 600; text-decoration: none; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 3px; display: inline-flex; align-items: center; }
+    .btn.primary { background: var(--v-accent); color: var(--v-sur-accent); }
+    .btn.primary:hover { background: var(--v-accent-texte); color: var(--v-fond); }
+    .btn.ghost { border: 1.5px solid var(--v-ligne); color: var(--v-encre); background: var(--v-surface); }
+    .btn.ghost:hover { border-color: var(--v-second); }
 
-    .bande { padding: clamp(2.75rem, 6vw, 4.5rem) 0; }
-    .bande.alt { background: var(--surface); }
-    .surtitre {
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--bleu);
-      margin: 0 0 0.6rem;
-    }
-    .surtitre.rouge { color: var(--rouge); }
-    h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 700; letter-spacing: -0.02em; margin: 0 0 1.6rem; }
-    h3 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.5rem; }
-    .accroche { font-size: 1.15rem; max-width: 46rem; color: #3a3a3a; margin: -0.6rem 0 2rem; }
+    .bande { padding: clamp(2.75rem, 6vw, 4.5rem) 0; border-top: 1px solid var(--v-ligne); }
+    .bande.alt { background: var(--v-douce); }
+    .surtitre { font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v-accent-texte); margin: 0 0 0.5rem; }
+    .surtitre.bleu { color: var(--v-bleu); }
+    h2 { font-size: clamp(1.5rem, 3vw, 1.75rem); font-weight: 700; line-height: 1.2; margin: 0 0 1.5rem; max-width: 30ch; }
+    h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.3; margin: 0 0 0.5rem; }
+    .accroche { font-size: 1.125rem; max-width: 40rem; color: var(--v-second); margin: -0.5rem 0 2rem; }
 
     .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
-    .chiffres div { padding: 1.2rem 1.3rem; background: var(--fond); border: 1px solid var(--bordure); border-top: 3px solid var(--bleu); border-radius: 4px; }
-    .bande:not(.alt) .chiffres div { background: var(--surface); border-color: transparent; }
-    .chiffres strong { font-size: 2.1rem; font-weight: 700; display: block; line-height: 1.1; color: var(--bleu); letter-spacing: -0.03em; }
-    .chiffres span { color: var(--attenue); font-size: 0.9rem; }
-    .note { color: var(--attenue); font-size: 0.9rem; margin: 1rem 0 0; max-width: 46rem; }
+    .chiffres div { padding: 1.2rem 1.3rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .chiffres strong { font-family: var(--ff-titre, inherit); font-size: 1.75rem; font-weight: 700; display: block; line-height: 1.1; color: var(--v-accent-texte); font-variant-numeric: tabular-nums; }
+    .chiffres span { color: var(--v-second); font-size: 0.9375rem; }
+    .note { color: var(--v-second); font-size: 0.9375rem; margin: 1rem 0 0; max-width: 46rem; }
 
-    .ident { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 2rem 0 0; font-size: 0.95rem; }
-    .ident dt { font-weight: 700; color: var(--attenue); }
+    .ident { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 2rem 0 0; font-size: 0.9375rem; }
+    .ident dt { font-weight: 700; color: var(--v-second); }
     .ident dd { margin: 0; }
-    code { font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.9em; }
+    code { font-family: var(--ff-code, "JetBrains Mono", ui-monospace, monospace); font-size: 0.875rem; }
     .clients { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.2rem; margin-top: 2rem; }
     .clients article { min-width: 0; }
-    .clients pre {
-      margin: 0;
-      padding: 1rem 1.1rem;
-      background: #1b1b35;
-      color: #f4f4fb;
-      border-radius: 4px;
-      overflow-x: auto;
-      font-size: 0.82rem;
-      line-height: 1.55;
-    }
+    .clients pre { margin: 0; padding: 1rem 1.1rem; background: var(--v-surface); color: var(--v-encre); border: 1px solid var(--v-ligne); border-radius: 3px; overflow-x: auto; font-size: 0.875rem; line-height: 1.55; }
 
     .points { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.4rem; }
-    .points li { display: grid; gap: 0.3rem; padding-left: 1.1rem; border-left: 3px solid var(--bleu); }
-    .points b { font-size: 1.05rem; }
-    .points span { color: #3a3a3a; }
+    .points li { display: grid; gap: 0.3rem; padding-left: 1.1rem; border-left: 3px solid var(--v-accent); }
+    .points b { font-size: 1.0625rem; }
+    .points span { color: var(--v-second); }
 
     .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
     .shots figure { margin: 0; }
-    .shots img { width: 100%; display: block; border: 1px solid var(--bordure); border-radius: 4px; background: var(--fond); }
-    .shots figcaption { color: var(--attenue); font-size: 0.88rem; margin-top: 0.6rem; }
+    .shots img { width: 100%; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); }
+    .shots figcaption { color: var(--v-second); font-size: 0.9375rem; margin-top: 0.6rem; }
 
     .feat-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .feat-list article {
-      padding: 1.4rem 1.5rem;
-      background: var(--surface);
-      border-radius: 4px;
-      border-top: 3px solid var(--bleu);
-    }
-    .bande.alt .feat-list article { background: var(--fond); }
-    .feat-list h3 { color: var(--bleu); }
-    .feat-list p { margin: 0; color: #3a3a3a; }
-    .pour-qui { margin-top: 0.8rem !important; font-size: 0.9rem; color: var(--attenue) !important; }
+    .feat-list article { padding: 1.4rem 1.5rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .feat-list p { margin: 0; color: var(--v-second); }
+    .pour-qui { margin-top: 0.8rem !important; font-size: 0.9375rem; }
 
-    .sequence { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem; counter-reset: etape; }
+    .carrousel { display: grid; gap: 1.25rem; }
+    .etapes-nav { list-style: none; padding: 0; margin: 0; display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: thin; }
+    .etapes-nav a { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem 0 0.375rem; border: 1px solid var(--v-ligne); border-radius: 999px; background: var(--v-surface); color: var(--v-encre); text-decoration: none; font-size: 0.9375rem; white-space: nowrap; }
+    .etapes-nav a[aria-current] { border-color: var(--v-accent-texte); background: var(--v-accent-fond); font-weight: 700; }
+    .etapes-nav .n, .diapo .n { width: 1.875rem; height: 1.875rem; flex: none; display: inline-grid; place-items: center; border-radius: 999px; background: var(--v-accent); color: var(--v-sur-accent); font-weight: 700; font-size: 0.9375rem; }
+    .piste { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; border-radius: 4px; }
+    .piste:focus-visible { outline: 2px solid var(--v-encre); outline-offset: 4px; }
+    .diapo { margin: 0; scroll-snap-align: start; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem; align-items: center; padding-right: 0.25rem; }
+    .diapo img { width: 100%; height: auto; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); }
+    .diapo b { display: flex; align-items: center; gap: 0.625rem; font-family: var(--ff-titre, inherit); font-size: 1.375rem; line-height: 1.25; margin-bottom: 0.75rem; }
+    .diapo p { margin: 0; color: var(--v-second); font-size: 1.0625rem; }
+    .commandes { display: flex; align-items: center; gap: 1rem; }
+    .commandes [data-pos] { color: var(--v-second); font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: center; }
+    .commandes button:disabled { opacity: 0.5; cursor: default; }
+    @media (max-width: 760px) { .diapo { grid-template-columns: 1fr; } .etapes-nav .t { display: none; } .etapes-nav a { padding: 0 0.375rem; } .etapes-nav a[aria-current] .t { display: inline; } .etapes-nav a[aria-current] { padding-right: 0.875rem; } }
+    .sequence { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem; }
     .sequence li { display: grid; grid-template-columns: 2.6rem 1fr; gap: 1rem; align-items: start; }
-    .sequence .n {
-      width: 2.1rem;
-      height: 2.1rem;
-      display: grid;
-      place-items: center;
-      border-radius: 999px;
-      background: var(--bleu);
-      color: #fff;
-      font-weight: 700;
-      font-size: 0.95rem;
-    }
-    .sequence b { font-size: 1.05rem; }
-    .sequence p { margin: 0.15rem 0 0; color: #3a3a3a; }
+    .sequence .n { width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border-radius: 999px; background: var(--v-accent); color: var(--v-sur-accent); font-weight: 700; font-size: 0.9375rem; }
+    .sequence b { font-size: 1.0625rem; }
+    .sequence p { margin: 0.15rem 0 0; color: var(--v-second); }
 
-    .garde-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .garde-grid article { padding: 1.3rem 1.4rem; background: var(--fond); border-radius: 4px; }
-    .garde-grid h3 { color: var(--bleu); font-size: 1.02rem; }
-    .garde-grid p { margin: 0; color: #3a3a3a; }
-    .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; }
-    .ctx-grid article { padding: 1.4rem 1.5rem; border: 1px solid var(--bordure); border-radius: 4px; }
-    .ctx-grid p { color: #3a3a3a; margin: 0; }
-    .pourquoi { color: var(--attenue) !important; font-size: 0.92rem; margin-top: 0.8rem !important; padding-top: 0.8rem; border-top: 1px solid var(--bordure); }
+    .garde-grid, .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; }
+    .garde-grid article, .ctx-grid article { padding: 1.3rem 1.4rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .garde-grid p, .ctx-grid p { margin: 0; color: var(--v-second); }
+    .pourquoi { font-size: 0.9375rem; margin-top: 0.8rem !important; padding-top: 0.8rem; border-top: 1px solid var(--v-ligne); }
 
-    .encart { padding: 1.8rem 2rem; background: var(--surface); border-left: 4px solid var(--bleu); border-radius: 4px; }
+    .encart { padding: 1.8rem 2rem; background: var(--v-attention-fond); border-left: 4px solid var(--v-attention); border-radius: 4px; }
     .encart h2 { margin-bottom: 0.8rem; }
-    .encart p { color: #3a3a3a; max-width: 52rem; }
+    .encart p { max-width: 52rem; }
     .cta-line { margin-bottom: 0; }
 
     .journal { display: grid; gap: 1.1rem; }
     .journal div { display: grid; grid-template-columns: 4rem 1fr; gap: 1rem; align-items: baseline; }
-    .journal b { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; color: var(--bleu); }
-    .journal p { margin: 0; color: #3a3a3a; }
+    .journal b { font-family: var(--ff-code, ui-monospace, monospace); font-size: 0.875rem; color: var(--v-accent-texte); }
+    .journal p { margin: 0; color: var(--v-second); }
 
-    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--bordure); color: var(--attenue); font-size: 0.9rem; }
+    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--v-ligne); background: var(--v-surface); color: var(--v-second); font-size: 0.9375rem; }
     footer p { margin: 0 0 0.4rem; }
 
     @media (max-width: 560px) {
       .ident { grid-template-columns: 1fr; gap: 0.1rem 0; }
       .ident dd { margin-bottom: 0.7rem; }
       .journal div { grid-template-columns: 1fr; gap: 0.1rem; }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .hero .brand, .hero .pitch, .hero .tags, .hero .cta { animation: rise 0.6s ease both; }
-      .hero .pitch { animation-delay: 0.06s; }
-      .hero .tags { animation-delay: 0.1s; }
-      .hero .cta { animation-delay: 0.14s; }
-      @keyframes rise {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: none; }
-      }
+      .marque .signature span { display: none; }
+      .marque b { padding-left: 0; border-left: 0; }
     }
   </style>
 <link rel="alternate" type="text/markdown" href="https://nic01asfr.github.io/GristCoder/llms.txt">
 </head>
 <body>
-  <div class="tricolore"><i></i><i></i><i></i></div>
-  <div class="wrap barre">
-    <span class="marque"><svg width="7" height="14" viewBox="0 0 24 24" fill="none" stroke="#3E5DE7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14 6 8 12 14 18"/></svg><span class="point"></span><svg width="7" height="14" viewBox="0 0 24 24" fill="none" stroke="#3E5DE7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="10 18 16 12 10 6"/></svg><b>Coder</b></span>
+  <div class="entete"><div class="wrap barre">
+    <span class="marque"><a class="signature" href="https://nic01asfr.github.io/" title="Retour au hub nic01asFr"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5" fill="var(--v-accent)"/><rect x="11" y="1" width="8" height="8" rx="1.5" fill="var(--v-bleu)"/><rect x="1" y="11" width="8" height="8" rx="1.5" fill="var(--v-bleu)"/><rect x="11" y="11" width="8" height="8" rx="1.5" fill="var(--v-bleu)" opacity=".55"/></svg><span>nic01asFr</span></a><b>GristCoder</b></span>
     <a href="/GristCoder/en/">English</a>
-  </div>
+  </div></div>
   <header class="hero">
-    <div class="wrap">
+    <div class="wrap hero-grille">
+      <div>
       <h1 class="brand">Un document Grist devient une application métier</h1>
-      <p class="pitch">Un document Grist devient une application métier complète — tables, interfaces, logique, intégrations — construite par l'IA, et qui continue de tourner quand le serveur s'arrête.</p>
+      <p class="pitch">Un document Grist devient une application métier complète (tables, interfaces, logique, intégrations), construite par l'IA, et qui continue de tourner quand le serveur s'arrête.</p>
       <div class="tags"><span class="tag">Serveur MCP</span><span class="tag">Grist</span><span class="tag">Claude</span><span class="tag">Auto-hébergé</span><span class="tag">Python</span><span class="tag">MIT</span></div>
       <div class="cta">
         <a class="btn primary" href="https://github.com/nic01asFr/GristCoder">Code source</a>
         <a class="btn ghost" href="#sspcloud">Mettre en ligne</a>
         <a class="btn ghost" href="#mcp">Démarrer</a>
       </div>
+      </div>
+      <figure class="hero-image">
+        <img src="screenshot-coder-accueil.png" alt="Coder dans un document Grist : l'agent intégré demande ce qu'il faut construire, propose des points de départ, puis pose ses questions avant d'écrire quoi que ce soit." width="2240" height="1400">
+        <figcaption>Coder dans un document Grist : l'agent intégré demande ce qu'il faut construire, propose des points de départ, puis pose ses questions avant d'écrire quoi que ce soit.</figcaption>
+      </figure>
     </div>
   </header>
   <main>
+    <section class="bande alt" id="promesse">
+      <div class="wrap">
+        <p class="surtitre">La promesse</p>
+        <h2>Ce que ça change</h2>
+        <p class="accroche">Un document Grist contient déjà les données, les droits et le partage. Ce qui lui manque pour être une application (des écrans, de la logique, des déclencheurs) se construit ici par la conversation, et reste rangé à l'intérieur du document.</p>
+        <ul class="points">
+      <li><b>L'application vit dans le document</b><span>Les interfaces HTML/React sont rangées dans une table du document et rendues par le widget. Il n'y a pas de second hébergement à tenir : l'application voyage avec le fichier, se partage comme lui, se sauvegarde comme lui.</span></li>
+      <li><b>Publier, c'est couper le cordon</b><span>Un artefact publié est figé dans le document, imports npm compilés. Il survit à l'arrêt du serveur qui l'a écrit ; la publication refuse d'ailleurs tout artefact qui garderait un lien vers lui.</span></li>
+      <li><b>L'outillage suit l'avancement</b><span>Les outils ne sont pas tous exposés d'emblée. Six phases dévoilent ce qui est pertinent au moment où ça l'est, ce qui empêche d'écrire du code avant d'avoir lu le schéma.</span></li>
+      <li><b>L'utilisateur final ne voit jamais l'IA</b><span>Il ouvre une application et s'en sert. Le modèle, le code et les allers-retours restent du côté de celui qui construit.</span></li>
+      <li><b>Un serveur par personne, des secrets qui y restent</b><span>Un chart Helm déploie un serveur par utilisateur sur SSPCloud Onyxia. Chacun garde sa clé, et personne n'est dépositaire des documents des autres.</span></li>
+    </ul>
+      </div>
+    </section>
+    <section class="bande alt" id="captures">
+  <div class="wrap">
+    <p class="surtitre">En images</p>
+    <h2>À quoi ça ressemble</h2>
+    <div class="shots">
+      <figure>
+        <img src="screenshot-app-tableau-de-bord.png" alt="Une page de l'app en service : un tableau de bord calculé sur les tables du document, sans aucun outil de construction autour." loading="lazy">
+        <figcaption>Une page de l'app en service : un tableau de bord calculé sur les tables du document, sans aucun outil de construction autour.</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-app-saisie.png" alt="Une saisie : listes tirées des tables liées, libellés reliés aux champs ; dates et références arrivent dans Grist au bon format." loading="lazy">
+        <figcaption>Une saisie : listes tirées des tables liées, libellés reliés aux champs ; dates et références arrivent dans Grist au bon format.</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-app-fiche-batiment.png" alt="Une fiche liée à la grille : elle suit la ligne choisie dans Grist." loading="lazy">
+        <figcaption>Une fiche liée à la grille : elle suit la ligne choisie dans Grist.</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-coder-accord.png" alt="Avant toute suppression, l'agent demande l'accord et nomme la ligne visée." loading="lazy">
+        <figcaption>Avant toute suppression, l'agent demande l'accord et nomme la ligne visée.</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshot-app-tableau-de-bord-sombre.png" alt="Le même écran en sombre : il suit le thème du document et le mode de Grist, sans couleur écrite en dur." loading="lazy">
+        <figcaption>Le même écran en sombre : il suit le thème du document et le mode de Grist, sans couleur écrite en dur.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+    <section class="bande" id="usages">
+  <div class="wrap">
+    <p class="surtitre">Cas d'usage</p>
+    <h2>Quand ça compte</h2>
+    <div class="ctx-grid">
+      <article>
+        <h3>Un tableur qui a dépassé sa condition</h3>
+        <p>Le fichier fait vivre un processus réel, mais chaque nouvelle demande se traduit par une colonne de plus et un onglet de plus.</p>
+        <p class="pourquoi">Sans interface propre, on empile jusqu'à ce que plus personne n'ose y toucher.</p>
+      </article>
+      <article>
+        <h3>Une équipe sans développeur disponible</h3>
+        <p>Le besoin est clair et la file d'attente est longue. Ici, la personne qui connaît le métier construit et corrige elle-même.</p>
+        <p class="pourquoi">Un outil livré six mois trop tard décrit un métier qui a changé entre-temps.</p>
+      </article>
+      <article>
+        <h3>Des données qui ne doivent pas sortir</h3>
+        <p>Serveur auto-hébergé, un déploiement par utilisateur, clés gardées côté serveur. Le document ne part pas chez un tiers pour être outillé.</p>
+        <p class="pourquoi">Un service mutualisé demanderait de confier le document à quelqu'un d'autre.</p>
+      </article>
+    </div>
+  </div>
+</section>
+    <section class="bande" id="fonctionnalites">
+  <div class="wrap">
+    <p class="surtitre">Fonctionnalités</p>
+    <h2>Ce qu'il permet</h2>
+    <div class="feat-list">
+      <article>
+        <h3>Les quatre couches d'une application</h3>
+        <p>Données (tables et formules), interface (artefacts et pages Grist), logique (SQL, UserActions, upsert), intégrations (webhooks vers l'extérieur). Les quatre se construisent depuis la même conversation, sans changer d'outil en cours de route.</p>
+        <p class="pour-qui">Quand un tableur ne suffit plus, mais qu'un développement complet est hors de portée.</p>
+      </article>
+      <article>
+        <h3>Un IDE dans le document</h3>
+        <p>Le widget est un écran coupé en deux : l'éditeur à gauche, l'aperçu à droite. L'écriture est incrémentale : on lit le code, on remplace un fragment, on regarde. Les erreurs de rendu remontent avec leur numéro de ligne au lieu d'un échec muet.</p>
+        <p class="pour-qui">Pour corriger une interface sans jamais quitter Grist.</p>
+      </article>
+      <article>
+        <h3>Publication autonome</h3>
+        <p>La publication fige l'artefact dans une section du document et compile ses imports npm. Le résultat est un widget ordinaire : il ne connaît plus le serveur, et continue de fonctionner si celui-ci disparaît.</p>
+        <p class="pour-qui">Pour livrer quelque chose qui ne dépend plus de celui qui l'a construit.</p>
+      </article>
+      <article>
+        <h3>Un agent embarqué dans le widget</h3>
+        <p>Près de 2 800 lignes de JavaScript font tourner une boucle d'agent à l'intérieur même du widget : le document peut se construire sans client MCP externe. La configuration du modèle est servie par le serveur, et la clé ne quitte jamais celui-ci.</p>
+        <p class="pour-qui">Quand il n'y a pas de client MCP en face, juste un navigateur.</p>
+      </article>
+      <article>
+        <h3>Dialogue guidé</h3>
+        <p>Plutôt que deviner, l'assistant pose la question dans le widget : choix, formulaire, confirmation, import de données externes. La réponse revient dans la conversation et la construction reprend où elle en était.</p>
+        <p class="pour-qui">Pour les décisions qu'un modèle n'a pas à prendre seul. En bêta.</p>
+      </article>
+      <article>
+        <h3>Mise en ligne par utilisateur</h3>
+        <p>Le chart Helm installe un serveur personnel, protégé par jeton et verrouillé sur son propriétaire au premier contact. Un connecteur OAuth 2.1 embarqué fait du serveur son propre fournisseur d'identité, ce qui évite de coller une clé d'API dans un client.</p>
+        <p class="pour-qui">Pour mettre en ligne sans passer par un service multi-locataires.</p>
+      </article>
+    </div>
+  </div>
+</section>
+    <section class="bande alt" id="parcours">
+  <div class="wrap">
+    <p class="surtitre">Prise en main</p>
+    <h2>Le parcours</h2>
+    <div class="carrousel" data-carrousel>
+      <ol class="etapes-nav" aria-label="Étapes du parcours"><li><a href="#etape-1" aria-current="step"><span class="n">1</span><span class="t">Ajouter le widget</span></a></li><li><a href="#etape-2"><span class="n">2</span><span class="t">Décrire le besoin</span></a></li><li><a href="#etape-3"><span class="n">3</span><span class="t">Valider ce qui sera construit</span></a></li><li><a href="#etape-4"><span class="n">4</span><span class="t">Regarder l'app se construire</span></a></li><li><a href="#etape-5"><span class="n">5</span><span class="t">Laisser l'agent prouver</span></a></li><li><a href="#etape-6"><span class="n">6</span><span class="t">Publier</span></a></li></ol>
+      <div class="piste" tabindex="0" role="group" aria-label="Étapes du parcours">
+      <figure class="diapo" id="etape-1" aria-label="1 / 6"><img src="parcours-1-accueil.png" alt="Ajouter le widget" width="2240" height="1400" loading="lazy"><figcaption><b><span class="n">1</span>Ajouter le widget</b><p>Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur, puis l'agent demande ce qu'il faut construire et propose des points de départ.</p></figcaption></figure>
+      <figure class="diapo" id="etape-2" aria-label="2 / 6"><img src="parcours-2-questions.png" alt="Décrire le besoin" width="2240" height="1400" loading="lazy"><figcaption><b><span class="n">2</span>Décrire le besoin</b><p>Une phrase suffit pour commencer. L'agent reprend ce que le document contient déjà, puis pose ses questions dans l'écran, une carte à la fois.</p></figcaption></figure>
+      <figure class="diapo" id="etape-3" aria-label="3 / 6"><img src="parcours-3-compris.png" alt="Valider ce qui sera construit" width="2240" height="1400" loading="lazy"><figcaption><b><span class="n">3</span>Valider ce qui sera construit</b><p>Avant d'écrire, l'agent dit ce qu'il a compris : les données, les écrans, les vérifications. Une réponse suffit pour lancer la construction ou la corriger.</p></figcaption></figure>
+      <figure class="diapo" id="etape-4" aria-label="4 / 6"><img src="parcours-4-construit.png" alt="Regarder l'app se construire" width="2240" height="1400" loading="lazy"><figcaption><b><span class="n">4</span>Regarder l'app se construire</b><p>Le schéma d'abord, puis les écrans. Chaque outil appelé apparaît dans le fil, et le plan dit où en est la construction.</p></figcaption></figure>
+      <figure class="diapo" id="etape-5" aria-label="5 / 6"><img src="parcours-5-verifie.png" alt="Laisser l'agent prouver" width="2240" height="1400" loading="lazy"><figcaption><b><span class="n">5</span>Laisser l'agent prouver</b><p>L'agent essaie chaque saisie par de vrais gestes dans l'écran, relit la base, puis contrôle l'app avant d'annoncer qu'elle est finie.</p></figcaption></figure>
+      <figure class="diapo" id="etape-6" aria-label="6 / 6"><img src="parcours-6-livre.png" alt="Publier" width="2240" height="1400" loading="lazy"><figcaption><b><span class="n">6</span>Publier</b><p>L'app est figée dans le document. L'utilisateur final ne voit que ses écrans, et l'app tourne encore quand le serveur s'arrête.</p></figcaption></figure>
+      </div>
+      <div class="commandes" hidden><button type="button" class="btn ghost" data-prec aria-label="Étape précédente">Précédente</button><span data-pos aria-live="polite">1 / 6</span><button type="button" class="btn ghost" data-suiv aria-label="Étape suivante">Suivante</button></div>
+    </div>
+  </div>
+</section>
+<script>(function(){var c=document.querySelector('[data-carrousel]');if(!c)return;var p=c.querySelector('.piste'),d=[].slice.call(p.children),a=[].slice.call(c.querySelectorAll('.etapes-nav a')),pos=c.querySelector('[data-pos]'),cmd=c.querySelector('.commandes');cmd.hidden=false;
+function i(){return Math.round(p.scrollLeft/p.clientWidth);}
+function aller(k){k=Math.max(0,Math.min(d.length-1,k));p.scrollTo({left:k*p.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+function maj(){var k=i();a.forEach(function(x,j){if(j===k)x.setAttribute('aria-current','step');else x.removeAttribute('aria-current');});pos.textContent=(k+1)+' / '+d.length;c.querySelector('[data-prec]').disabled=k===0;c.querySelector('[data-suiv]').disabled=k===d.length-1;}
+a.forEach(function(x,j){x.addEventListener('click',function(e){e.preventDefault();aller(j);});});
+c.querySelector('[data-prec]').addEventListener('click',function(){aller(i()-1);});c.querySelector('[data-suiv]').addEventListener('click',function(){aller(i()+1);});
+p.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();aller(i()+1);}if(e.key==='ArrowLeft'){e.preventDefault();aller(i()-1);}});
+var t;p.addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(maj,80);});maj();})();</script>
+    <section class="bande alt" id="securite">
+  <div class="wrap">
+    <p class="surtitre bleu">Mise en ligne</p>
+    <h2>En ligne, et tenu</h2>
+    <p class="accroche">Le serveur ne sert pas qu'en local. Déployé en ligne, il expose la même surface MCP, avec des gardes qui ne dépendent pas de la bonne volonté du client.</p>
+    <div class="garde-grid">
+      <article>
+        <h3>Une porte avant tout le reste</h3>
+        <p>Un jeton d'application ferme /mcp, /register et le proxy sortant. La comparaison se fait en temps constant. Laissé vide en local, il n'y a pas de garde et rien ne change.</p>
+      </article>
+      <article>
+        <h3>Le premier arrivé ferme la porte</h3>
+        <p>Le premier compte Grist qui s'enregistre devient propriétaire du serveur ; tout autre compte est refusé. Une identité de repli, non résolue, n'épingle jamais rien : elle verrouillerait sinon le serveur sur personne.</p>
+      </article>
+      <article>
+        <h3>Le serveur est son propre fournisseur d'identité</h3>
+        <p>Un connecteur OAuth 2.1 complet : découverte, enregistrement dynamique du client, autorisation, jeton, PKCE S256. La clé Grist est donnée une fois au consentement et reste sur le serveur ; le client ne reçoit qu'un jeton opaque, expirable et révocable.</p>
+      </article>
+      <article>
+        <h3>Les secrets ne sortent pas par les erreurs</h3>
+        <p>La clé fuyait par l'URL d'appel dans les messages d'erreur. Tout ce qui remonte au client passe désormais par un masquage des jetons.</p>
+      </article>
+      <article>
+        <h3>Le proxy sortant est fermé par défaut</h3>
+        <p>L'appel au modèle n'accepte qu'une liste d'hôtes explicitement autorisés. Liste vide, l'endpoint est désactivé : pas de rebond possible vers un service interne.</p>
+      </article>
+      <article>
+        <h3>La clé du modèle ne descend jamais au navigateur</h3>
+        <p>Le widget demande au serveur ce qu'il sait du modèle et reçoit une base, un nom et un booléen, jamais la clé. Les sessions inactives sont purgées, et la diffusion temps réel est routée par utilisateur.</p>
+      </article>
+    </div>
+  </div>
+</section>
+    <section class="bande" id="sspcloud">
+  <div class="wrap">
+    <p class="surtitre">SSPCloud Onyxia</p>
+    <h2>Installer le serveur sur SSPCloud</h2>
+    <p class="accroche">Un pod Grist Coder par utilisateur, dans son propre namespace : un pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.</p>
+    <ol class="sequence">
+      <li><span class="n">1</span><div><b>Préparer le profil IA</b><p>Sur datalab : Mon compte, puis Assistant IA. Clé compatible OpenAI (llm.lab.sspcloud.fr), URL de base et modèle outillé (ex. qwen3-6-35b-moe).</p></div></li>
+      <li><span class="n">2</span><div><b>Ouvrir un pod avec accès Kubernetes</b><p>Lancer un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin. Sans ce rôle, l'installation Helm peut échouer ; LLM_API_KEY se fournit alors à la main.</p></div></li>
+      <li><span class="n">3</span><div><b>Déployer en une commande</b><p>Dans le terminal du pod, exécuter la commande ci-dessous. Recommandé : OWNER_UID = identifiant numérique Grist (Paramètres du profil).</p></div></li>
+      <li><span class="n">4</span><div><b>Brancher Grist</b><p>Ouvrir l'adresse du service (notes Onyxia) : widget avec ?app_token=…, MCP sur /mcp (OAuth ou en-têtes). Catalogue régional : les administrateurs peuvent ajouter le dépôt Helm GitHub Pages ; sinon « Mes services » suffit après install.sh.</p></div></li>
+    </ol>
+    <h3>Commande (terminal du pod)</h3>
+    <pre><code>curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</code></pre>
+    <p class="note"># optionnel : OWNER_UID=&lt;id Grist&gt; LLM_API_KEY=... curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</p>
+    <p class="note">Image tirée à l'exécution : <code>ghcr.io/nic01asfr/grist-coder:&lt;version&gt;</code> (voir <a href="https://github.com/nic01asFr/GristCoder">GitHub Packages</a>).</p>
+    <p class="note">Registre Helm (GitHub Pages) : ajouté automatiquement par install.sh. <code>https://nic01asfr.github.io/GristCoder/helm</code></p>
+    <p class="note"><a href="https://github.com/nic01asFr/GristCoder/blob/master/charts/grist-coder/README.md">Mettre en ligne (chart Helm)</a></p>
+  </div>
+</section>
     <section class="bande" id="mcp">
   <div class="wrap">
     <p class="surtitre">Serveur MCP</p>
     <h2>Ce que le serveur expose</h2>
     <div class="chiffres">
-      <div><strong>35</strong><span>outils MCP</span></div>
+      <div><strong>38</strong><span>outils MCP</span></div>
       <div><strong>8</strong><span>prompts</span></div>
       <div><strong>18</strong><span>ressources</span></div>
-      <div><strong>v5.14</strong><span>streamable-http</span></div>
+      <div><strong>v6.0</strong><span>streamable-http</span></div>
     </div>
-    <p class="note">Chiffres relus dans le code source à chaque génération de cette page — ils ne peuvent pas dériver de ce que le serveur expose réellement.</p>
+    <p class="note">Chiffres relus dans le code source à chaque génération de cette page : ils ne peuvent pas dériver de ce que le serveur expose réellement.</p>
     <dl class="ident">
       <dt>Identifiant</dt><dd><code>io.github.nic01asFr/gristcoder</code></dd>
-      <dt>Transport</dt><dd><code>streamable-http</code> — 2025-03-26, sur <code>/mcp</code></dd>
+      <dt>Transport</dt><dd><code>streamable-http</code>, 2026-07-28, sur <code>/mcp</code></dd>
       <dt>Image</dt><dd><code>ghcr.io/nic01asfr/grist-coder</code></dd>
     </dl>
     <div class="clients">
@@ -307,162 +407,6 @@
     </div>
   </div>
 </section>
-    <section class="bande alt" id="promesse">
-      <div class="wrap">
-        <p class="surtitre">La promesse</p>
-        <h2>Ce que ça change</h2>
-        <p class="accroche">Un document Grist contient déjà les données, les droits et le partage. Ce qui lui manque pour être une application — des écrans, de la logique, des déclencheurs — se construit ici par la conversation, et reste rangé à l'intérieur du document.</p>
-        <ul class="points">
-      <li><b>L'application vit dans le document</b><span>Les interfaces HTML/React sont rangées dans une table du document et rendues par le widget. Il n'y a pas de second hébergement à tenir : l'application voyage avec le fichier, se partage comme lui, se sauvegarde comme lui.</span></li>
-      <li><b>Publier, c'est couper le cordon</b><span>Un artefact publié est figé dans le document, imports npm compilés. Il survit à l'arrêt du serveur qui l'a écrit — la publication refuse d'ailleurs tout artefact qui garderait un lien vers lui.</span></li>
-      <li><b>L'outillage suit l'avancement</b><span>Les outils ne sont pas tous exposés d'emblée. Six phases dévoilent ce qui est pertinent au moment où ça l'est, ce qui empêche d'écrire du code avant d'avoir lu le schéma.</span></li>
-      <li><b>L'utilisateur final ne voit jamais l'IA</b><span>Il ouvre une application et s'en sert. Le modèle, le code et les allers-retours restent du côté de celui qui construit.</span></li>
-      <li><b>Un serveur à soi, ses propres secrets</b><span>Un chart Helm déploie un serveur par utilisateur sur SSPCloud Onyxia. Chacun garde sa clé, et personne n'est dépositaire des documents des autres.</span></li>
-    </ul>
-      </div>
-    </section>
-    <section class="bande alt" id="captures">
-  <div class="wrap">
-    <p class="surtitre">En images</p>
-    <h2>À quoi ça ressemble</h2>
-    <div class="shots">
-      <figure>
-        <img src="screenshot-widget-home.png" alt="Le widget à l'ouverture : les artefacts du document, en tuiles cliquables." loading="lazy">
-        <figcaption>Le widget à l'ouverture : les artefacts du document, en tuiles cliquables.</figcaption>
-      </figure>
-      <figure>
-        <img src="screenshot-map-editor.png" alt="Un artefact carte et son code côte à côte : l'aperçu se rafraîchit à l'écriture." loading="lazy">
-        <figcaption>Un artefact carte et son code côte à côte : l'aperçu se rafraîchit à l'écriture.</figcaption>
-      </figure>
-    </div>
-  </div>
-</section>
-    <section class="bande" id="fonctionnalites">
-  <div class="wrap">
-    <p class="surtitre">Fonctionnalités</p>
-    <h2>Ce qu’il permet</h2>
-    <div class="feat-list">
-      <article>
-        <h3>Les quatre couches d'une application</h3>
-        <p>Données (tables et formules), interface (artefacts et pages Grist), logique (SQL, UserActions, upsert), intégrations (webhooks vers l'extérieur). Les quatre se construisent depuis la même conversation, sans changer d'outil en cours de route.</p>
-        <p class="pour-qui">Quand un tableur ne suffit plus, mais qu'un développement complet est hors de portée.</p>
-      </article>
-      <article>
-        <h3>Un IDE dans le document</h3>
-        <p>Le widget est un écran coupé en deux : l'éditeur à gauche, l'aperçu à droite. L'écriture est incrémentale — on lit le code, on remplace un fragment, on regarde. Les erreurs de rendu remontent avec leur numéro de ligne au lieu d'un échec muet.</p>
-        <p class="pour-qui">Pour corriger une interface sans jamais quitter Grist.</p>
-      </article>
-      <article>
-        <h3>Publication autonome</h3>
-        <p>La publication fige l'artefact dans une section du document et compile ses imports npm. Le résultat est un widget ordinaire : il ne connaît plus le serveur, et continue de fonctionner si celui-ci disparaît.</p>
-        <p class="pour-qui">Pour livrer quelque chose qui ne dépend plus de qui l’a construit.</p>
-      </article>
-      <article>
-        <h3>Un agent embarqué dans le widget</h3>
-        <p>Près de 2 800 lignes de JavaScript font tourner une boucle d'agent à l'intérieur même du widget : le document peut se construire sans client MCP externe. La configuration du modèle est servie par le serveur, et la clé ne quitte jamais celui-ci.</p>
-        <p class="pour-qui">Quand il n'y a pas de client MCP en face, juste un navigateur.</p>
-      </article>
-      <article>
-        <h3>Dialogue guidé</h3>
-        <p>Plutôt que deviner, l'assistant pose la question dans le widget : choix, formulaire, confirmation, import de données externes. La réponse revient dans la conversation et la construction reprend où elle en était.</p>
-        <p class="pour-qui">Pour les décisions qu'un modèle n'a pas à prendre seul. En bêta.</p>
-      </article>
-      <article>
-        <h3>Mise en ligne par utilisateur</h3>
-        <p>Le chart Helm installe un serveur personnel, protégé par jeton et verrouillé sur son propriétaire au premier contact. Un connecteur OAuth 2.1 embarqué fait du serveur son propre fournisseur d'identité, ce qui évite de coller une clé d'API dans un client.</p>
-        <p class="pour-qui">Pour mettre en ligne sans passer par un service multi-locataires.</p>
-      </article>
-    </div>
-  </div>
-</section>
-    <section class="bande" id="sspcloud">
-  <div class="wrap">
-    <p class="surtitre">SSPCloud Onyxia</p>
-    <h2>Installer le serveur sur SSPCloud</h2>
-    <p class="accroche">Un pod Grist Coder par utilisateur, dans son namespace. Comme n8n-onyxia : pod Jupyter ou VS Code en rôle Kubernetes Edit, une commande curl, puis le service apparaît dans « Mes services ». Image sur ghcr.io ; chart Helm sur GitHub Pages.</p>
-    <ol class="sequence">
-      <li><span class="n">1</span><div><b>Préparer le profil IA</b><p>Sur datalab : Mon compte → Assistant IA — clé compatible OpenAI (llm.lab.sspcloud.fr), URL de base et modèle outillé (ex. qwen3-6-35b-moe).</p></div></li>
-      <li><span class="n">2</span><div><b>Ouvrir un pod avec accès Kubernetes</b><p>Lance un service Onyxia qui expose un terminal (VS Code, Jupyter, etc.) avec accès Kubernetes au namespace : rôle admin (comme pour QGIS-sspcloud). Sans ce rôle, l'install Helm peut échouer ; fournis LLM_API_KEY à la main si besoin.</p></div></li>
-      <li><span class="n">3</span><div><b>Déployer en une commande</b><p>Dans le terminal du pod, exécute la commande ci-dessous. Recommandé : OWNER_UID = identifiant numérique Grist (Paramètres du profil).</p></div></li>
-      <li><span class="n">4</span><div><b>Brancher Grist</b><p>Ouvre l'URL du service (notes Onyxia) : widget avec ?app_token=…, MCP sur /mcp (OAuth ou en-têtes). Catalogue régional : les admins peuvent ajouter le dépôt Helm GitHub Pages ; sinon « Mes services » suffit après install.sh.</p></div></li>
-    </ol>
-    <h3>Commande (terminal du pod)</h3>
-    <pre><code>curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</code></pre>
-    <p class="note"># optionnel : OWNER_UID=&lt;id Grist&gt; LLM_API_KEY=... curl -sL https://nic01asfr.github.io/GristCoder/install-grist-coder.sh | bash</p>
-    <p class="note">Image tirée à l'exécution : <code>ghcr.io/nic01asfr/grist-coder:&lt;version&gt;</code> (voir <a href="https://github.com/nic01asFr/GristCoder">GitHub Packages</a>).</p>
-    <p class="note">Registre Helm (GitHub Pages) : ajouté automatiquement par install.sh. <code>https://nic01asfr.github.io/GristCoder/helm</code></p>
-    <p class="note"><a href="https://github.com/nic01asFr/GristCoder/blob/master/charts/grist-coder/README.md">Mettre en ligne — chart Helm</a></p>
-  </div>
-</section>
-    <section class="bande alt" id="parcours">
-  <div class="wrap">
-    <p class="surtitre">Prise en main</p>
-    <h2>Le parcours</h2>
-    <ol class="sequence">
-      <li><span class="n">1</span><div><b>Ajouter le widget</b><p>Coder s'installe comme widget personnalisé sur une page du document. Il s'enregistre auprès du serveur et ouvre une session.</p></div></li>
-      <li><span class="n">2</span><div><b>Décrire ce qu’il faut</b><p>L'assistant qualifie le besoin avant de toucher à quoi que ce soit. À ce stade, il n'a même pas accès aux outils d'écriture.</p></div></li>
-      <li><span class="n">3</span><div><b>Le schéma d'abord</b><p>Tables, colonnes, relations. Les outils d'interface n'apparaissent qu'une fois les données posées.</p></div></li>
-      <li><span class="n">4</span><div><b>L'interface se construit sous les yeux</b><p>Le code s'écrit dans l'éditeur et l'aperçu se rafraîchit. Ce qui ne va pas se corrige par retouches, pas par réécriture.</p></div></li>
-      <li><span class="n">5</span><div><b>Publier</b><p>L'artefact est figé dans le document. Il n'a plus besoin du serveur, et l'utilisateur final ne voit qu'une application.</p></div></li>
-    </ol>
-  </div>
-</section>
-    <section class="bande" id="usages">
-  <div class="wrap">
-    <p class="surtitre">Cas d'usage</p>
-    <h2>Quand ça compte</h2>
-    <div class="ctx-grid">
-      <article>
-        <h3>Un tableur qui a dépassé sa condition</h3>
-        <p>Le fichier fait vivre un processus réel, mais chaque nouvelle demande se traduit par une colonne de plus et un onglet de plus.</p>
-        <p class="pourquoi">Sans interface propre, on empile jusqu'à ce que plus personne n'ose y toucher.</p>
-      </article>
-      <article>
-        <h3>Une équipe sans développeur disponible</h3>
-        <p>Le besoin est clair et la file d'attente est longue. Ici, la personne qui connaît le métier construit et corrige elle-même.</p>
-        <p class="pourquoi">Un outil livré six mois trop tard décrit un métier qui a changé entre-temps.</p>
-      </article>
-      <article>
-        <h3>Des données qui ne doivent pas sortir</h3>
-        <p>Serveur auto-hébergé, un déploiement par utilisateur, clés gardées côté serveur. Le document ne part pas chez un tiers pour être outillé.</p>
-        <p class="pourquoi">Un service mutualisé demanderait de confier le document à quelqu'un d'autre.</p>
-      </article>
-    </div>
-  </div>
-</section>
-    <section class="bande alt" id="securite">
-  <div class="wrap">
-    <p class="surtitre rouge">Mise en ligne</p>
-    <h2>En ligne, et tenu</h2>
-    <p class="accroche">Le serveur ne sert pas qu'en local. Déployé en ligne, il expose la même surface MCP, avec des gardes qui ne dépendent pas de la bonne volonté du client.</p>
-    <div class="garde-grid">
-      <article>
-        <h3>Une porte avant tout le reste</h3>
-        <p>Un jeton d'application ferme /mcp, /register et le proxy sortant. La comparaison se fait en temps constant. Laissé vide en local, il n'y a pas de garde et rien ne change.</p>
-      </article>
-      <article>
-        <h3>Le premier arrivé ferme la porte</h3>
-        <p>Le premier compte Grist qui s'enregistre devient propriétaire du serveur ; tout autre compte est refusé. Une identité de repli, non résolue, n'épingle jamais rien — sinon elle verrouillerait le serveur sur personne.</p>
-      </article>
-      <article>
-        <h3>Le serveur est son propre fournisseur d'identité</h3>
-        <p>Un connecteur OAuth 2.1 complet : découverte, enregistrement dynamique du client, autorisation, jeton, PKCE S256. La clé Grist est donnée une fois au consentement et reste sur le serveur ; le client ne reçoit qu'un jeton opaque, expirable et révocable.</p>
-      </article>
-      <article>
-        <h3>Les secrets ne sortent pas par les erreurs</h3>
-        <p>La clé fuyait par l'URL d'appel dans les messages d'erreur. Tout ce qui remonte au client passe désormais par un masquage des jetons.</p>
-      </article>
-      <article>
-        <h3>Le proxy sortant est fermé par défaut</h3>
-        <p>L'appel au modèle n'accepte qu'une liste d'hôtes explicitement autorisés. Liste vide, l'endpoint est désactivé : pas de rebond possible vers un service interne.</p>
-      </article>
-      <article>
-        <h3>La clé du modèle ne descend jamais au navigateur</h3>
-        <p>Le widget demande au serveur ce qu'il sait du modèle et reçoit une base, un nom et un booléen — jamais la clé. Les sessions inactives sont purgées, et la diffusion temps réel est routée par utilisateur.</p>
-      </article>
-    </div>
-  </div>
-</section>
     <section class="bande">
   <div class="wrap">
     <aside class="encart">
@@ -476,6 +420,7 @@
   <div class="wrap">
     <h2>Journal</h2>
     <div class="journal">
+      <div><b>6.0</b><p>Protocole MCP 2026-07-28 par le SDK officiel : les questions du wizard s'affichent aussi dans la conversation quand aucun widget n'est ouvert, avec des réponses typées.</p></div>
       <div><b>5.14</b><p>Corpus de savoir-faire interrogeable par l'assistant, sans exiger de session ouverte.</p></div>
       <div><b>5.13</b><p>Connecteur OAuth 2.1 embarqué : le serveur devient son propre fournisseur d'identité, et le jeton émis est révocable.</p></div>
       <div><b>5.12</b><p>Audit de sécurité : jetons masqués dans les erreurs, proxy sortant restreint à une liste d'hôtes, fuites mémoire fermées.</p></div>
@@ -486,8 +431,10 @@
   </main>
   <footer>
     <div class="wrap">
-      <p>Grist Coder — MIT · <a href="https://github.com/nic01asFr/GristCoder">github.com/nic01asFr/GristCoder</a> · Dernière mise à jour 2026-09-22</p>
+      <p>Grist Coder · MIT · <a href="https://github.com/nic01asFr/GristCoder">github.com/nic01asFr/GristCoder</a> · Dernière mise à jour 2026-12-20</p>
       <p>Serveur MCP auto-hébergé pour Grist. Cette page présente le produit ; la documentation technique vit dans le dépôt.</p>
+      <p><a href="llms.txt">llms.txt</a> · <a href="SKILL.md">SKILL.md</a> · <a href="fiche-capacites.json">fiche-capacites.json</a> · <a href="https://github.com/nic01asFr/GristCoder#readme">README</a></p>
+      <p><a href="https://nic01asfr.github.io/projets/gristcoder/">Fiche du projet sur le hub</a> · <a href="https://nic01asfr.github.io/grist/">Grist</a> · <a href="https://nic01asfr.github.io/">Tous les projets</a></p>
     </div>
   </footer>
 <script src="https://nic01asfr.github.io/reseau.js" data-projet="gristcoder" defer></script>

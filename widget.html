@@ -9,141 +9,269 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/mode-markdown.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/mode-json.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/theme-one_dark.min.js"></script>
+<link rel="stylesheet" href="/theme/maison.css">
+<script>
+// Thème du design system : paquet « maison ». Le mode suit celui de Grist : son API pose le thème du document sur
+// <html> (color-scheme), on le traduit en data-mode ; sans lui, le réglage du système décide (voir /theme/maison.css).
+(function () {
+  var r = document.documentElement;
+  r.setAttribute('data-pack', 'maison');
+  function suivre() {
+    var cs = (r.style.colorScheme || '').toLowerCase();
+    if (cs.indexOf('dark') !== -1) r.setAttribute('data-mode', 'sombre');
+    else if (cs.indexOf('light') !== -1) r.setAttribute('data-mode', 'clair');
+    else r.removeAttribute('data-mode');
+  }
+  suivre();
+  if (window.MutationObserver) new MutationObserver(suivre).observe(r, { attributes: true, attributeFilter: ['style'] });
+}());
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg:#fff;--bg2:#f8fafc;--bg3:#f1f5f9;
-  --border:#e2e8f0;--text:#0f172a;--text2:#64748b;
-  --accent:#3b82f6;--success:#10b981;--error:#ef4444;--warn:#f59e0b;
-  --navy:#1e293b;
+  /* Les noms de l'outil, branchés sur le contrat du design system (variables --kit-*, thème « maison » chargé par
+     /theme/maison.css). Les valeurs après la virgule ne servent que si la feuille du thème manque. */
+  --bg:var(--kit-surface,var(--bg));--bg2:var(--kit-fond,var(--bg));--bg3:var(--kit-surface-2,#e8eefe);
+  --border:var(--kit-bord,#e1d7ce);--text:var(--kit-texte,#000);--text2:var(--kit-texte-2,#4f463c);
+  --accent:var(--kit-accent,var(--accent));--success:var(--kit-ok,#137738);--error:var(--kit-alerte,#a04038);--warn:var(--kit-attention,#84590c);
+  --navy:var(--kit-texte,#000);
+  --gc-action:var(--kit-action,var(--accent));--gc-action-survol:var(--kit-action-survol,#3450d9);--gc-action-texte:var(--kit-action-texte,var(--bg));
+  --gc-accent-fond:var(--kit-accent-fond,#e8eefe);--gc-info:var(--kit-info,#0b6e8f);
+  --gc-cible:32px;
 }
-html,body{height:100%;overflow:hidden;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px}
+html,body{height:100%;overflow:hidden;font-family:var(--ff-texte,'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif);font-size:14px;background:var(--bg);color:var(--text)}
 body{display:flex;flex-direction:column}
-#navbar{height:40px;background:#fff;border-bottom:1px solid var(--border);
-  display:flex;align-items:center;gap:10px;padding:0 12px;flex-shrink:0}
-#n-brand{display:flex;align-items:center;gap:5px;font-size:.82rem;font-weight:700;
-  color:#3e5de7;padding-right:12px;border-right:1px solid var(--border);flex-shrink:0}
-.n-brackets{display:flex;align-items:center;gap:3px}
-#dot{width:7px;height:7px;border-radius:50%;background:var(--error);
-  flex-shrink:0;transition:background .3s}
-#dot.on{background:var(--success);cursor:pointer;box-shadow:0 0 0 2px rgba(16,185,129,.18)}
-#dot.on:hover{box-shadow:0 0 0 3px rgba(16,185,129,.28)}
-/* edit bar — inside editorPane, mirrors navbar style */
-#editBar{height:40px;background:#fff;border-bottom:1px solid var(--border);
-  display:flex;align-items:center;padding:0 12px;gap:8px;flex-shrink:0}
-#artSelect{padding:3px 28px 3px 7px;border-radius:6px;border:1px solid var(--border);
-  background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center;
-  -webkit-appearance:none;appearance:none;
-  color:var(--text);font-size:.78rem;font-family:inherit;
-  max-width:140px;cursor:pointer;flex-shrink:0}
-#artSelect:focus{outline:none;border-color:#3e5de7}
-#saveStatus{font-size:.72rem;color:var(--text2);white-space:nowrap;flex-shrink:0}
-#panelToggle{display:flex;align-items:center;justify-content:center;
-  width:30px;height:28px;border-radius:6px;border:1px solid var(--border);
-  background:#3e5de7;color:#fff;cursor:pointer;transition:all .15s;flex-shrink:0}
-#panelToggle:hover{background:#2845c1}
-#panelToggle.off{background:#fff;color:var(--text2)}
-#panelToggle.off:hover{background:var(--bg2);color:var(--text)}
-#appBody{flex:1;display:flex;overflow:hidden;min-height:0}
+/* ── La fenêtre commune (atelier : coquille/fenetre.css), adaptée au widget ──────────────────────────────────────
+   barre 56 px · contenu (rendu, code ou les deux) · panneau Agent (colonne à droite en large, tiroir par-dessus en étroit).
+   Les tailles suivent la largeur RÉELLE du widget (requêtes de conteneur sur body). */
+body{container-type:inline-size;container-name:gc}
+.gc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#fen{flex:1;display:grid;grid-template:56px minmax(0,1fr)/minmax(0,1fr) auto;min-height:0;position:relative}
+#navbar{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;min-width:0;
+  background:var(--bg);border-bottom:1px solid var(--border)}
+.fen-marque{display:grid;grid-template-columns:repeat(2,7px);gap:2px;flex:none}
+.fen-marque i{width:7px;height:7px;border-radius:1.5px;background:var(--kit-accent,var(--accent))}
+.fen-marque i:nth-child(4){background:var(--gc-coin,var(--kit-ok,var(--success)))}
+.fen-nom{font:700 18px/1.2 var(--ff-titre,inherit);margin:0;white-space:nowrap;color:var(--text)}
+.fen-contexte{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;font-size:14px;color:var(--text2)}
+#sbDoc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gc-etat{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+.gc-etat::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--error)}
+.gc-etat.on::before{background:var(--success)}
+.fen-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.gc-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;min-width:36px;padding:0 10px;
+  border-radius:var(--rayon-moyen,3px);border:1px solid var(--kit-bord-champ,var(--border));background:var(--bg);color:var(--text);
+  font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.gc-btn:hover{background:var(--bg3)}
+.gc-btn[aria-pressed="true"]{background:var(--gc-accent-fond);border-color:var(--accent);color:var(--accent)}
+.gc-btn--action{background:var(--gc-action);border-color:var(--gc-action);color:var(--gc-action-texte)}
+.gc-btn--action:hover{background:var(--gc-action-survol)}
+.gc-btn svg{width:18px;height:18px;flex:none}
+.gc-btn--icone{padding:0;width:36px}
+#artSelect{min-height:36px;padding:0 30px 0 10px;border-radius:var(--rayon-moyen,3px);border:1px solid var(--kit-bord-champ,var(--border));
+  background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 9px center;
+  -webkit-appearance:none;appearance:none;color:var(--text);font:inherit;font-size:14px;max-width:200px;cursor:pointer}
+.gc-segment{display:inline-flex;border:1px solid var(--kit-bord-champ,var(--border));border-radius:var(--rayon-moyen,3px);overflow:hidden;flex:none}
+.gc-segment button{min-height:34px;padding:0 12px;border:0;background:var(--bg);color:var(--text2);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.gc-segment button+button{border-left:1px solid var(--kit-bord-champ,var(--border))}
+.gc-segment button[aria-checked="true"]{background:var(--gc-accent-fond);color:var(--accent)}
+.gc-menu{position:relative}
+.gc-menu-liste{position:absolute;right:0;top:calc(100% + 6px);z-index:300;min-width:240px;padding:6px;display:grid;
+  background:var(--bg);border:1px solid var(--border);border-radius:var(--rayon-grand,4px);box-shadow:0 8px 30px var(--kit-ombre,rgba(0,0,0,.2))}
+.gc-menu-liste[hidden]{display:none}
+.gc-menu-liste button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;
+  border-radius:var(--rayon-moyen,3px);font-size:14px;color:var(--text);cursor:pointer}
+.gc-menu-liste button:hover,.gc-menu-liste button:focus-visible{background:var(--bg3)}
+.gc-menu-liste button:focus-visible{outline:2px solid var(--kit-focus,var(--accent));outline-offset:-2px}
+#appBody{grid-row:2;grid-column:1;display:flex;overflow:hidden;min-height:0;min-width:0}
 #previewPane{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;position:relative}
-#splitter{width:5px;background:var(--border);cursor:col-resize;flex-shrink:0;
-  opacity:0;pointer-events:none;
-  transition:opacity .22s cubic-bezier(.4,0,.2,1),background .12s}
-#splitter.visible{opacity:1;pointer-events:auto}
-#splitter:hover,#splitter.active{background:#3e5de7}
-#editorPane{flex:0 0 auto;width:0;display:flex;flex-direction:column;overflow:hidden;
-  border-left:1px solid var(--border);min-width:0;
-  transition:width .22s cubic-bezier(.4,0,.2,1)}
-#editorPane.open{min-width:160px}
+#renderFrame{flex:1;border:none;background:var(--bg2);min-height:0}
+#splitter{width:6px;background:var(--border);cursor:col-resize;flex-shrink:0;display:none}
+#splitter:hover,#splitter.active{background:var(--gc-action)}
+#editorPane{display:none;flex-direction:column;overflow:hidden;border-left:1px solid var(--border);min-width:200px;position:relative}
+#fen[data-vue="code"] #editorPane{display:flex;flex:0 0 auto}
+#fen[data-vue="code"] #splitter{display:block}
+#editBar{height:40px;display:flex;align-items:center;padding:0 12px;gap:8px;flex-shrink:0;background:var(--bg);border-bottom:1px solid var(--border)}
+#editBar .gc-titre-code{font-weight:700;font-size:14px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#saveStatus{font-size:14px;color:var(--text2);white-space:nowrap;flex-shrink:0}
 #aceEditor{flex:1;min-height:0;overflow:hidden}
-#renderFrame{flex:1;border:none;background:#fff;min-height:0}
-#editorEmpty{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:10px;pointer-events:none;
-  color:rgba(255,255,255,.25);font-size:.78rem;letter-spacing:.02em}
-#editorPane{position:relative}
+#editorEmpty{position:absolute;inset:40px 0 0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;pointer-events:none;color:var(--text2);font-size:14px;background:var(--bg2)}
+/* Seuils en px : la racine du widget est à 14 px, un rem n'y vaut pas 16 px. */
+/* étroit (< 768 px) : le code remplace le rendu au lieu de le partager */
+@container gc (max-width:768px){
+  #fen[data-vue="code"] #previewPane,#fen[data-vue="code"] #splitter{display:none}
+  #fen[data-vue="code"] #editorPane{flex:1;width:auto!important;border-left:0}
+}
+@container gc (max-width:704px){ .fen-contexte #sbDoc{display:none} }
+@container gc (max-width:640px){ .gc-btn .gc-lib{display:none} #agentToggle{padding:0;width:36px} }
+@container gc (max-width:620px){ .gc-etat{font-size:0;gap:0} }
+@container gc (max-width:544px){
+  #artSelect{max-width:130px}
+  #navbar{gap:6px;padding:0 6px 0 10px}
+}
+@container gc (max-width:448px){
+  .fen-nom{display:none}
+  .gc-etat{font-size:0;gap:0}
+  .gc-segment button{padding:0 8px}
+  #artSelect{max-width:96px}
+}
+@container gc (max-width:352px){ .fen-marque,.gc-segment{display:none} .fen-actions{gap:4px} .gc-menu-code{display:flex!important} }
+/* ── Le panneau Agent : la conversation, l'avancement et les questions de l'assistant ─────────────────────────────── */
+#agentPane{grid-row:2;grid-column:1/-1;justify-self:end;width:min(416px,100%);height:100%;min-height:0;display:flex;flex-direction:column;
+  background:var(--bg);border-left:1px solid var(--border);box-shadow:-8px 0 24px -12px var(--kit-ombre,rgba(0,0,0,.25));z-index:50}
+#fen[data-agent="ferme"] #agentPane{display:none}
+@container gc (min-width:1024px){ #agentPane{grid-column:2;width:384px;box-shadow:none} }
+@container gc (min-width:1600px){ #agentPane{width:480px} }
+.ag-tete{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--border);flex:none}
+.ag-titre{flex:1;min-width:0;display:grid;gap:2px}
+.ag-tete h2{font:700 16px/1.2 var(--ff-titre,inherit);margin:0;color:var(--text)}
+.ag-pilote{font-size:14px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-pilote:empty{display:none}
+#agExterne{margin:0;padding:10px 12px;font-size:14px;color:var(--text2);line-height:1.45}
+#agExterne[hidden]{display:none}
+#chatSend[data-mode="arret"]{background:var(--bg);color:var(--text);border:1.5px solid var(--kit-bord-champ,var(--border))}
+.wz-msg.user[data-attente]::after{content:'pris en compte à l\2019 étape suivante';display:block;font-size:14px;color:var(--text2);margin-top:4px;text-align:right}
+#statusPanel{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain;background:var(--bg2)}
+#chatMsgs{display:flex;flex-direction:column;gap:10px}
+#chatMsgs:empty{display:none}
+#agAccueil{display:grid;gap:12px;color:var(--text)}
+#agAccueil[hidden]{display:none}
+#agAccueil h3{font:700 18px/1.25 var(--ff-titre,inherit);margin:0}
+#agAccueil p{margin:0;line-height:1.5;color:var(--text2);font-size:14px}
+.ag-departs{display:flex;flex-wrap:wrap;gap:8px}
+.ag-departs button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--kit-bord-champ,var(--border));background:var(--bg);
+  color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.ag-departs button:hover{border-color:var(--accent);color:var(--accent)}
+/* La scène, au centre : la question en cours en grand, ou le chantier */
+#scene{position:absolute;inset:0;z-index:5;overflow:auto;background:var(--bg2);padding:clamp(16px,4vw,40px) 16px}
+#scene[hidden]{display:none}
+#sceneQuestion:empty{display:none}
+#sceneQuestion{max-width:640px;margin:0 auto}
+#sceneQuestion .wz-card{width:100%;box-shadow:0 8px 32px -12px var(--kit-ombre,rgba(0,0,0,.25))}
+#sceneQuestion .wz-title{font-size:20px}
+#sceneChantier{max-width:640px;margin:0 auto;display:grid;gap:14px}
+#sceneChantier[hidden]{display:none}
+.sc-phase{margin:0;display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:var(--accent)}
+.sc-barre{height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+.sc-barre span{display:block;height:100%;width:0;background:var(--accent);transition:width .4s ease}
+#scMaintenant{margin:0;font:700 22px/1.3 var(--ff-titre,inherit);color:var(--text)}
+.sc-etapes{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.sc-etapes:empty{display:none}
+.sc-etapes li{display:flex;gap:10px;align-items:baseline;font-size:16px;color:var(--text)}
+.sc-etapes li .sc-etat{min-width:72px;font-size:14px;font-weight:700;color:var(--text2)}
+.sc-etapes li[data-etat="done"] .sc-etat{color:var(--success)}
+.sc-etapes li[data-etat="active"] .sc-etat{color:var(--accent)}
+.sc-etapes li[data-etat="error"] .sc-etat{color:var(--error)}
+.sc-fait h3{margin:0 0 6px;font-size:14px;color:var(--text2)}
+.sc-fait ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;color:var(--text)}
+.sc-fait ul:empty::before{content:'Rien encore.';color:var(--text2)}
+.sc-fait li[data-etat="erreur"]{color:var(--error)}
+.fil-renvoi{all:unset;box-sizing:border-box;display:block;cursor:pointer;padding:8px 12px;border-left:3px solid var(--accent);font-size:14px;color:var(--text)}
+.fil-renvoi:focus-visible{outline:2px solid var(--kit-focus,var(--accent))}
+.fil-renvoi b{display:block;color:var(--accent);font-size:14px}
+/* Tiroir Agent ouvert par-dessus (sous 1024 px) : la scène se centre dans la place qui reste visible */
+@container gc (max-width:1023px){ #fen[data-agent="ouvert"] #scene{padding-right:calc(min(416px,100%) + 16px)} }
+/* Le fil : messages, questions, outils, résumés de réponses */
+.fil-carte .wz-card{width:100%}
+.fil-carte{scroll-margin:12px}
+.fil-resume{display:grid;gap:2px;padding:8px 12px;border-left:3px solid var(--kit-bord-champ,var(--border));font-size:14px;line-height:1.4}
+.fil-resume-q{color:var(--text2)}
+.fil-resume-r{color:var(--text);font-weight:700;overflow-wrap:anywhere}
+.fil-outil{font-size:14px;border:1px solid var(--border);border-radius:var(--rayon-moyen,3px);background:var(--bg)}
+.fil-outil summary{list-style:none;display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:36px;cursor:pointer;color:var(--text2)}
+.fil-outil summary::-webkit-details-marker{display:none}
+.fil-outil summary::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--kit-bord-champ,var(--border));flex:none}
+.fil-outil[data-etat="en-cours"] summary::before{background:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+.fil-outil[data-etat="fait"] summary::before{background:var(--success)}
+.fil-outil[data-etat="erreur"] summary::before,.fil-outil[data-etat="refuse"] summary::before{background:var(--error)}
+.fil-outil .fo-lib{flex:1;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fil-outil .fo-etat{white-space:nowrap}
+.fil-outil[data-etat="erreur"] .fo-etat{color:var(--error);font-weight:700}
+.fil-outil[data-etat="fait"] .fo-etat{color:var(--success)}
+.fil-outil .fo-detail{margin:0;padding:8px 10px;border-top:1px solid var(--border);font:13px/1.45 var(--ff-code,ui-monospace,monospace);font-size:14px;
+  white-space:pre-wrap;overflow-wrap:anywhere;max-height:14rem;overflow:auto;color:var(--text2)}
+.fil-outil .fo-detail:empty{display:none}
+.fil-outil+.fil-outil{margin-top:-6px}
+.fil-activite{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text2)}
+.fa-tourne{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:gc-tourne .8s linear infinite;flex:none}
+@keyframes gc-tourne{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.fa-tourne,.fil-outil summary::before{animation:none!important}}
+.wz-file{margin-top:8px;font-size:14px;color:var(--text2)}
+#agentToggle.gc-attente{position:relative}
+#agentToggle.gc-attente::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--kit-attention,var(--warn));box-shadow:0 0 0 2px var(--bg)}
+#chatSection{flex:none;border-top:1px solid var(--border);background:var(--bg)}
+#chatBar{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;padding:10px 12px}
+#chatInput{min-height:44px;max-height:10rem;padding:10px 12px;border-radius:var(--rayon-moyen,3px);border:1.5px solid var(--kit-bord-champ,var(--border));
+  font:inherit;font-size:16px;color:var(--text);background:var(--bg);resize:none;line-height:1.4;overflow-y:auto}
+#chatInput:focus-visible{outline:2px solid var(--kit-focus,var(--accent));outline-offset:1px}
+#chatInput:disabled{opacity:.55;cursor:not-allowed}
+#chatSend{width:44px;height:44px;border:0;border-radius:var(--rayon-moyen,3px);background:var(--gc-action);color:var(--gc-action-texte);
+  display:grid;place-items:center;cursor:pointer}
+#chatSend:hover:not(:disabled){background:var(--gc-action-survol)}
+#chatSend:disabled{opacity:.45;cursor:not-allowed}
+#agNote{margin:0;padding:0 12px 10px;font-size:14px;color:var(--text2);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+#agNote[hidden]{display:none}
+#agNote button{all:unset;color:var(--accent);font-weight:700;text-decoration:underline;cursor:pointer}
+#agNote button:focus-visible{outline:2px solid var(--kit-focus,var(--accent))}
+.wz-msg{display:block;animation:ti .15s ease}
+.wz-msg-avatar{display:none}
+.wz-msg.user{align-self:flex-end;max-width:88%}
+.wz-msg-bubble{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.wz-msg.user .wz-msg-bubble{background:var(--gc-accent-fond);color:var(--text);padding:8px 12px;border-radius:var(--rayon-grand,4px)}
+.wz-msg.assistant .wz-msg-bubble{color:var(--text)}
+.wz-msg.assistant::before{content:'Agent';display:block;font-size:14px;font-weight:700;color:var(--text2);margin-bottom:2px}
 /* ACE scrollbars */
 .ace_scrollbar::-webkit-scrollbar{width:6px;height:6px}
 .ace_scrollbar::-webkit-scrollbar-track{background:transparent}
 .ace_scrollbar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:3px}
 .ace_scrollbar::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.26)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-.toast{position:fixed;bottom:20px;right:20px;padding:10px 18px;border-radius:6px;color:#fff;
-  font-size:12px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2);
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 18px;border-radius:6px;color:var(--gc-action-texte);
+  font-size:14px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2);
   animation:ti .2s ease;pointer-events:none}
 @keyframes ti{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 /* ── ZONE 1 — PLAN BANNER ──────────────────────────────────────────── */
-#planBanner{flex-shrink:0;background:#fff;border-bottom:1px solid var(--border);
-  z-index:60;font-size:.78rem;position:relative}
-.pb-main{display:flex;align-items:center;gap:8px;padding:8px 14px;cursor:pointer;
+#planBanner{flex:none;background:var(--bg);border-bottom:1px solid var(--border);font-size:14px;position:relative}
+.pb-main{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;min-height:40px;
   transition:background .12s;user-select:none}
-.pb-main:hover{background:#f8fafc}
-.pb-chip{font-size:.68rem;font-weight:700;padding:3px 10px;border-radius:14px;
-  background:#eef2ff;color:#3e5de7;border:1px solid rgba(62,93,231,.2);white-space:nowrap}
-.pb-bar{flex:1;height:5px;background:#e2e8f0;border-radius:3px;overflow:hidden;min-width:60px}
-.pb-fill{height:100%;background:linear-gradient(90deg,#3e5de7,#6c8cff);border-radius:3px;
+.pb-main:hover{background:var(--bg3)}
+.pb-chip{font-size:14px;font-weight:700;padding:3px 10px;border-radius:14px;
+  background:var(--gc-accent-fond);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);white-space:nowrap}
+.pb-bar{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;min-width:60px}
+.pb-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent));border-radius:3px;
   transition:width .5s ease}
-.pb-stats{font-size:.7rem;color:var(--text2);white-space:nowrap}
-.pb-toggle{font-size:.6rem;color:var(--text2);transition:transform .2s}
+.pb-stats{font-size:14px;color:var(--text2);white-space:nowrap}
+.pb-toggle{font-size:14px;color:var(--text2);transition:transform .2s}
 .pb-main.expanded .pb-toggle{transform:rotate(180deg)}
 .pb-detail{padding:0 14px 10px;border-top:1px solid var(--border);
   display:flex;flex-direction:column;gap:5px}
-.pb-section{display:flex;gap:8px;align-items:baseline;font-size:.74rem;
+.pb-section{display:flex;gap:8px;align-items:baseline;font-size:14px;
   padding:5px 10px;border-radius:6px}
 .pb-section.default{background:transparent}
-.pb-section.success{background:rgba(16,185,129,.08);color:#059669}
-.pb-section.info{background:rgba(59,130,246,.07);color:#2563eb}
-.pb-section.warn{background:rgba(245,158,11,.08);color:#d97706}
-.pb-section.code{background:#f1f5f9;color:#334155;font-family:monospace;font-size:.7rem;
-  border:1px solid #e2e8f0}
+.pb-section.success{background:color-mix(in srgb,var(--success) 8%,transparent);color:var(--success)}
+.pb-section.info{background:color-mix(in srgb,var(--gc-info) 7%,transparent);color:var(--gc-info)}
+.pb-section.warn{background:color-mix(in srgb,var(--warn) 8%,transparent);color:var(--warn)}
+.pb-section.code{background:var(--bg3);color:var(--text);font-family:monospace;font-size:14px;
+  border:1px solid var(--border)}
 .pb-label{font-weight:600;flex-shrink:0;opacity:.8}
 .pb-content{line-height:1.4}
-/* ── ZONE 2 — MODAL BACKDROP ──────────────────────────────────────── */
-/* z-index 100 > statusPanel (60) : le modal bloquant couvre le panneau bas
-   pour ne jamais laisser un bouton submit recouvert (clic absorbe). */
-#wizardBackdrop{position:absolute;inset:0;z-index:100;
-  background:rgba(15,23,42,.35);backdrop-filter:blur(2px);
-  display:flex;align-items:center;justify-content:center;
-  animation:wz-fade-in .2s ease}
-@keyframes wz-fade-in{from{opacity:0}to{opacity:1}}
-#wizardModal{width:92%;max-width:480px;max-height:85%;overflow-y:auto;
-  display:flex;flex-direction:column}
-/* ── ZONE 3 — STATUS PANEL + CHAT ─────────────────────────────────── */
-#statusPanel{flex-shrink:0;border-top:1px solid var(--border);background:var(--bg2);
-  z-index:60;max-height:40%;overflow-y:auto;position:relative}
-#statusCards{padding:8px 12px;display:flex;flex-direction:column;gap:8px}
-#chatSection{display:none;border-top:1px solid var(--border);background:var(--bg2)}
-#chatSection.active{display:block}
-#chatMsgs{max-height:120px;overflow-y:auto;padding:6px 12px;display:flex;
-  flex-direction:column;gap:4px}
-.wz-msg{display:flex;gap:6px;align-items:flex-end;animation:ti .15s ease}
-.wz-msg.user{flex-direction:row-reverse}
-.wz-msg-avatar{width:20px;height:20px;border-radius:50%;flex-shrink:0;
-  display:flex;align-items:center;justify-content:center;font-size:.62rem;font-weight:700}
-.wz-msg.user .wz-msg-avatar{background:#3e5de7;color:#fff}
-.wz-msg.assistant .wz-msg-avatar{background:#e2e8f0;color:var(--text2)}
-.wz-msg-bubble{max-width:82%;padding:6px 10px;border-radius:10px;font-size:.78rem;
-  line-height:1.5;word-break:break-word}
-.wz-msg.user .wz-msg-bubble{background:#3e5de7;color:#fff;border-bottom-right-radius:3px}
-.wz-msg.assistant .wz-msg-bubble{background:#fff;color:var(--text);
-  border:1px solid var(--border);border-bottom-left-radius:3px}
-#chatBar{display:flex;gap:7px;align-items:flex-end;padding:8px 12px}
-#chatInput{flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--border);
-  font-size:.8rem;font-family:inherit;color:var(--text);background:#fff;
-  outline:none;resize:none;line-height:1.45;max-height:80px;overflow-y:auto;
-  transition:border-color .12s}
-#chatInput:focus{border-color:#3e5de7;box-shadow:0 0 0 3px rgba(62,93,231,.07)}
-#chatInput:disabled{opacity:.45;cursor:not-allowed}
-#chatSend{width:32px;height:32px;flex-shrink:0;background:#3e5de7;color:#fff;
-  border:none;border-radius:8px;cursor:pointer;font-size:1rem;
-  display:flex;align-items:center;justify-content:center;transition:all .12s}
-#chatSend:hover:not(:disabled){background:#2845c1}
-#chatSend:disabled{opacity:.4;cursor:not-allowed}
-/* card container — used in both modal (Zone 2) and status panel (Zone 3) */
-.wz-card{background:#fff;border-radius:12px;border:1px solid var(--border);
+.wz-field[hidden]{display:none}
+.wz-group{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.wz-group legend{padding:0;margin-bottom:2px}
+.wz-opt{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.wz-err{color:var(--error);font-size:14px;min-height:0}
+.wz-err:empty{display:none}
+.wz-input[aria-invalid="true"]{border-color:var(--error)}
+.wz-form-error{color:var(--error);font-size:14px}
+.wz-form-error:empty{display:none}
+@media (prefers-reduced-motion:reduce){.wz-card,.wz-msg{animation:none}}
+/* cards de l'assistant — dans le panneau Agent */
+.wz-card{background:var(--bg);border-radius:12px;border:1px solid var(--border);
   box-shadow:0 2px 8px rgba(0,0,0,.06),0 0 1px rgba(0,0,0,.08);overflow:hidden;flex-shrink:0;
   animation:wz-ci .3s cubic-bezier(.34,1.15,.64,1)}
-.wz-card.card-blocking{border-color:rgba(62,93,231,.25);
-  box-shadow:0 8px 40px rgba(0,0,0,.15),0 0 0 1px rgba(62,93,231,.1)}
+.wz-card.card-blocking{border-color:color-mix(in srgb,var(--accent) 25%,transparent);
+  box-shadow:0 8px 40px rgba(0,0,0,.15),0 0 0 1px color-mix(in srgb,var(--accent) 10%,transparent)}
 .wz-card.card-exit{animation:wz-co .2s ease forwards;pointer-events:none}
 @keyframes wz-ci{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes wz-co{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-10px) scale(.97)}}
@@ -151,191 +279,272 @@ body{display:flex;flex-direction:column}
 .wz-hd{padding:14px 16px 12px;border-bottom:1px solid var(--border);flex-shrink:0;
   display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .wz-hd-l{flex:1;min-width:0}
-.wz-title{font-size:.9rem;font-weight:700;color:var(--text);line-height:1.3}
-.wz-subtitle{font-size:.74rem;color:var(--text2);margin-top:3px;line-height:1.4}
+.wz-title{font-size:16px;font-weight:700;font-family:var(--ff-titre,inherit);color:var(--text);line-height:1.3}
+.wz-subtitle{font-size:14px;color:var(--text2);margin-top:3px;line-height:1.4}
 .wz-hd-x{background:none;border:none;cursor:pointer;color:var(--text2);
-  font-size:1rem;padding:2px 4px;line-height:1;opacity:.35;flex-shrink:0;
+  font-size:16px;min-width:32px;min-height:32px;line-height:1;opacity:.7;flex-shrink:0;
   border-radius:4px;transition:opacity .12s,background .12s}
 .wz-hd-x:hover{opacity:1;background:rgba(0,0,0,.05)}
 /* Compteur de file : plusieurs cards bloquantes attendent leur tour. */
-.wz-file{margin-top:8px;text-align:center;font-size:.7rem;color:var(--text2);opacity:.8}
+.wz-file{margin-top:8px;text-align:center;font-size:14px;color:var(--text2);opacity:.8}
 .wz-body{padding:18px 16px;display:flex;flex-direction:column}
 .wz-inner{width:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 /* choice */
 .wz-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
 .wz-choice{display:flex;flex-direction:column;gap:5px;padding:14px 14px;border-radius:10px;
-  border:1.5px solid var(--border);background:#fff;cursor:pointer;text-align:left;
+  border:1.5px solid var(--border);background:var(--bg);cursor:pointer;text-align:left;
   font-family:inherit;min-height:52px;
   box-shadow:0 1px 4px rgba(0,0,0,.04);
   touch-action:manipulation;-webkit-tap-highlight-color:transparent;
   transition:border-color .15s,box-shadow .15s,background .15s,transform .15s}
-.wz-choice:hover{border-color:#3e5de7;box-shadow:0 2px 12px rgba(62,93,231,.1);transform:translateY(-1px)}
-.wz-choice.selected{border-color:#3e5de7;background:#eef2ff;box-shadow:0 0 0 3px rgba(62,93,231,.1)}
-.wz-choice-icon{font-size:1.7em;line-height:1;margin-bottom:3px}
-.wz-choice-label{font-size:.82rem;font-weight:600;color:var(--text)}
-.wz-choice-desc{font-size:.72rem;color:var(--text2);line-height:1.4}
+.wz-choice:hover{border-color:var(--accent);box-shadow:0 2px 12px color-mix(in srgb,var(--accent) 10%,transparent);transform:translateY(-1px)}
+.wz-choice.selected{border-color:var(--accent);background:var(--gc-accent-fond);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
+.wz-choice-icon{line-height:0;margin-bottom:4px;color:var(--accent)}
+.wz-choice-label{font-size:14px;font-weight:600;color:var(--text)}
+.wz-choice-desc{font-size:14px;color:var(--text2);line-height:1.4}
 /* form */
 .wz-form{display:flex;flex-direction:column;gap:11px;width:100%}
 .wz-field{display:flex;flex-direction:column;gap:4px}
-.wz-label{font-size:.75rem;font-weight:600;color:var(--text2)}
+.wz-label{font-size:14px;font-weight:600;color:var(--text2)}
 .wz-required{color:var(--error)}
 .wz-input{padding:8px 9px;border-radius:6px;border:1px solid var(--border);
-  font-size:.8rem;font-family:inherit;color:var(--text);background:#fff;
+  font-size:14px;font-family:inherit;color:var(--text);background:var(--bg);
   outline:none;transition:border-color .12s,box-shadow .12s;width:100%;
   min-height:36px;-webkit-appearance:none;appearance:none}
-.wz-input:focus{border-color:#3e5de7;box-shadow:0 0 0 3px rgba(62,93,231,.08)}
+.wz-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 8%,transparent)}
 textarea.wz-input{resize:vertical;min-height:62px;line-height:1.5}
-.wz-hint{font-size:.7rem;color:var(--text2);margin-top:1px}
+.wz-hint{font-size:14px;color:var(--text2);margin-top:1px}
 /* toggle — label inline seulement, pas de label extérieur */
 .wz-toggle{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;padding:2px 0}
-.wz-toggle input{display:none}
+.wz-toggle{position:relative}
+.wz-toggle input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.wz-toggle input:focus-visible+.wz-toggle-track{outline:2px solid var(--accent);outline-offset:2px}
 .wz-toggle-track{width:32px;height:17px;border-radius:9px;background:var(--border);
   position:relative;flex-shrink:0;transition:background .15s}
 .wz-toggle-track::after{content:'';position:absolute;top:2px;left:2px;
-  width:13px;height:13px;border-radius:50%;background:#fff;transition:left .15s;
+  width:13px;height:13px;border-radius:50%;background:var(--bg);transition:left .15s;
   box-shadow:0 1px 3px rgba(0,0,0,.2)}
-.wz-toggle input:checked+.wz-toggle-track{background:#3e5de7}
+.wz-toggle input:checked+.wz-toggle-track{background:var(--gc-action)}
 .wz-toggle input:checked+.wz-toggle-track::after{left:17px}
-.wz-toggle-label{font-size:.8rem;color:var(--text)}
+.wz-toggle-label{font-size:14px;color:var(--text)}
 /* confirm */
-.wz-confirm-content{font-size:.8rem;color:var(--text);line-height:1.65;overflow-y:auto;max-height:280px}
+.wz-confirm-content{font-size:14px;color:var(--text);line-height:1.65;overflow-y:auto;max-height:280px}
 .wz-confirm-content h1{font-size:1em;font-weight:700;margin:.7em 0 .25em}
-.wz-confirm-content h2{font-size:.9em;font-weight:700;margin:.6em 0 .2em}
-.wz-confirm-content h3{font-size:.82em;font-weight:700;margin:.5em 0 .15em}
+.wz-confirm-content h2{font-size:14px;font-weight:700;margin:.6em 0 .2em}
+.wz-confirm-content h3{font-size:14px;font-weight:700;margin:.5em 0 .15em}
 .wz-confirm-content li{margin:.15em 0 .15em 1.1em;list-style:disc}
 .wz-confirm-content p{margin:.3em 0}
-.wz-confirm-content code{background:#e2e8f0;padding:1px 5px;border-radius:4px;font-size:.88em;font-family:monospace}
+.wz-confirm-content code{background:var(--border);padding:1px 5px;border-radius:4px;font-size:14px;font-family:monospace}
 .wz-confirm-content strong{font-weight:700}
-.wz-md-table{border-collapse:collapse;width:100%;margin:.5em 0;font-size:.78rem}
-.wz-md-table th{background:#f1f5f9;font-weight:600;text-align:left;padding:5px 10px;border:1px solid #e2e8f0}
-.wz-md-table td{padding:4px 10px;border:1px solid #e2e8f0;color:var(--text)}
+.wz-md-table{border-collapse:collapse;width:100%;margin:.5em 0;font-size:14px}
+.wz-md-table th{background:var(--bg3);font-weight:600;text-align:left;padding:5px 10px;border:1px solid var(--border)}
+.wz-md-table td{padding:4px 10px;border:1px solid var(--border);color:var(--text)}
 /* progress */
 .wz-progress{display:flex;flex-direction:column;gap:6px;width:100%}
-.wz-progress-step{display:flex;align-items:center;gap:10px;font-size:.8rem;
+.wz-progress-step{display:flex;align-items:center;gap:10px;font-size:14px;
   padding:9px 14px;border-radius:8px;transition:all .2s}
-.wz-progress-step.done{color:#059669;background:rgba(16,185,129,.08)}
-.wz-progress-step.active{color:#3e5de7;background:#eef2ff;font-weight:600;
-  border-left:3px solid #3e5de7;padding-left:11px;
-  box-shadow:0 1px 4px rgba(62,93,231,.08)}
-.wz-progress-step.error{color:#dc2626;background:rgba(239,68,68,.06)}
+.wz-progress-step.done{color:var(--success);background:color-mix(in srgb,var(--success) 8%,transparent)}
+.wz-progress-step.active{color:var(--accent);background:var(--gc-accent-fond);font-weight:600;
+  border-left:3px solid var(--accent);padding-left:11px;
+  box-shadow:0 1px 4px color-mix(in srgb,var(--accent) 8%,transparent)}
+.wz-progress-step.error{color:var(--error);background:color-mix(in srgb,var(--error) 6%,transparent)}
 .wz-progress-step.pending{color:var(--text2);opacity:.65}
-.wz-step-icon{width:20px;flex-shrink:0;text-align:center;font-weight:700;font-size:.85rem}
+.wz-step-icon{width:20px;flex-shrink:0;display:grid;place-items:center;font-weight:700;font-size:14px}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
 .wz-progress-step.active .wz-step-icon{animation:blink 1.4s ease-in-out infinite}
 /* info */
-.wz-info-content{background:#fff;border-radius:8px;padding:12px 14px;
-  font-size:.8rem;color:var(--text);line-height:1.65;white-space:pre-line;
+.wz-info-content{background:var(--bg);border-radius:8px;padding:12px 14px;
+  font-size:14px;color:var(--text);line-height:1.65;white-space:pre-line;
   border:1px solid var(--border)}
 /* actions */
 .wz-actions{display:flex;gap:10px;flex-wrap:wrap;padding-top:4px;flex-shrink:0}
 .wz-btn{padding:10px 22px;border-radius:8px;border:1px solid var(--border);
-  font-size:.8rem;font-family:inherit;cursor:pointer;font-weight:600;
+  font-size:14px;font-family:inherit;cursor:pointer;font-weight:600;
   min-height:40px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
   transition:all .15s;line-height:1;letter-spacing:.01em}
-.wz-btn.primary{background:#3e5de7;color:#fff;border-color:#3e5de7;
-  box-shadow:0 2px 8px rgba(62,93,231,.25)}
-.wz-btn.primary:hover{background:#2845c1;border-color:#2845c1;
-  box-shadow:0 4px 12px rgba(62,93,231,.35);transform:translateY(-1px)}
-.wz-btn.secondary{background:#f8fafc;color:var(--text);border-color:#e2e8f0}
-.wz-btn.secondary:hover{background:#e2e8f0;border-color:#cbd5e1}
-.wz-btn.danger{background:#ef4444;color:#fff;border-color:#ef4444;
-  box-shadow:0 2px 8px rgba(239,68,68,.25)}
-.wz-btn.danger:hover{background:#dc2626;border-color:#dc2626;transform:translateY(-1px)}
+.wz-btn.primary{background:var(--gc-action);color:var(--gc-action-texte);border-color:var(--accent);
+  box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 25%,transparent)}
+.wz-btn.primary:hover{background:var(--gc-action-survol);border-color:var(--gc-action-survol);
+  box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 35%,transparent);transform:translateY(-1px)}
+.wz-btn.secondary{background:var(--bg3);color:var(--text);border-color:var(--border)}
+.wz-btn.secondary:hover{background:var(--border);border-color:var(--border)}
+.wz-btn.danger{background:var(--error);color:var(--gc-action-texte);border-color:var(--error);
+  box-shadow:0 2px 8px color-mix(in srgb,var(--error) 25%,transparent)}
+.wz-btn.danger:hover{background:var(--error);border-color:var(--error);transform:translateY(-1px)}
 /* ctx-* classes removed — plan card replaced by #planBanner (Zone 1) */
 /* ── WIZARD INPUT ─────────────────────────────────────────────────────── */
-.wz-request-ta{min-height:100px;font-size:.85rem;line-height:1.65;resize:vertical}
+.wz-request-ta{min-height:100px;font-size:14px;line-height:1.65;resize:vertical}
 .wz-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .wz-suggestion{padding:5px 12px;border-radius:20px;border:1px solid var(--border);
-  background:#fff;font-size:.74rem;color:var(--text2);cursor:pointer;
+  background:var(--bg);font-size:14px;color:var(--text2);cursor:pointer;
   font-family:inherit;transition:all .12s;touch-action:manipulation;
   -webkit-tap-highlight-color:transparent}
-.wz-suggestion:hover{border-color:#3e5de7;color:#3e5de7;background:#eef2ff}
+.wz-suggestion:hover{border-color:var(--accent);color:var(--accent);background:var(--gc-accent-fond)}
 /* ── WIZARD PREVIEW ───────────────────────────────────────────────────── */
 .wz-preview-wrap{border-radius:8px;overflow:hidden;border:1px solid var(--border);
-  background:#f8fafc;position:relative;flex-shrink:0}
-.wz-preview-wrap iframe{width:100%;display:block;border:none;background:#f8fafc}
+  background:var(--bg3);position:relative;flex-shrink:0}
+.wz-preview-wrap iframe{width:100%;display:block;border:none;background:var(--bg3)}
 .wz-preview-sep{height:1px;background:var(--border);margin:10px 0 6px}
 /* ── WIZARD DATA-IMPORT ───────────────────────────────────────────────── */
 .wz-di-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .wz-di-bar .wz-input{flex:1;min-width:80px}
-.wz-di-status{font-size:.74rem;color:var(--text2);min-height:16px}
-.wz-di-status.ok{color:#10b981}.wz-di-status.err{color:var(--error)}
+.wz-di-status{font-size:14px;color:var(--text2);min-height:16px}
+.wz-di-status.ok{color:var(--success)}.wz-di-status.err{color:var(--error)}
 .wz-di-prog{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin:2px 0}
-.wz-di-prog-fill{height:100%;background:#3e5de7;border-radius:2px;transition:width .3s}
+.wz-di-prog-fill{height:100%;background:var(--gc-action);border-radius:2px;transition:width .3s}
 .wz-di-table-wrap{overflow:auto;max-height:220px;border:1px solid var(--border);border-radius:7px}
-.wz-di-table{width:100%;border-collapse:collapse;font-size:.74rem}
-.wz-di-table thead th{position:sticky;top:0;background:#f1f5f9;padding:6px 8px;text-align:left;font-weight:600;color:var(--text2);white-space:nowrap}
-.wz-di-table tbody td{padding:5px 8px;border-top:1px solid #f1f5f9;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
-.wz-di-table tbody tr:hover{background:#f8fafc}
-.wz-di-tag{display:inline-block;background:#eff6ff;color:#3e5de7;border-radius:4px;padding:1px 5px;font-size:.68rem}
+.wz-di-table{width:100%;border-collapse:collapse;font-size:14px}
+.wz-di-table thead th{position:sticky;top:0;background:var(--bg3);padding:6px 8px;text-align:left;font-weight:600;color:var(--text2);white-space:nowrap}
+.wz-di-table tbody td{padding:5px 8px;border-top:1px solid var(--bg3);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.wz-di-table tbody tr:hover{background:var(--bg3)}
+.wz-di-tag{display:inline-block;background:var(--gc-accent-fond);color:var(--accent);border-radius:4px;padding:1px 5px;font-size:14px}
+
+/* Apparence : réglages de la personne et de l'écran (pages d'app, et aperçu dans la page Coder). */
+.ap-dlg :focus-visible{outline:2px solid var(--kit-focus,var(--accent));outline-offset:2px}
+.ap-dlg{margin:auto;border:1px solid var(--border);border-radius:var(--rayon-grand,4px);background:var(--bg);color:var(--text);
+  width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;font-size:14px}
+.ap-dlg::backdrop{background:var(--kit-ombre,transparent)}
+.ap-dlg .ap-tete{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.ap-dlg h2{font-family:var(--ff-titre,inherit);font-size:18px;margin:0}
+.ap-dlg .ap-corps{padding:12px 16px 16px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.ap-dlg fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ap-dlg legend{font-weight:700;font-size:15px;margin-bottom:6px}
+.ap-dlg .ap-groupe{display:flex;flex-direction:column;gap:6px}
+.ap-dlg .ap-lib{font-weight:600}
+.ap-dlg .ap-aide,.ap-dlg .ap-note{color:var(--text2)}
+.ap-dlg .ap-segment{display:flex;flex-wrap:wrap;gap:6px}
+.ap-dlg .ap-segment label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1.5px solid var(--kit-bord-champ,var(--border));
+  border-radius:var(--rayon-moyen,3px);cursor:pointer}
+.ap-dlg .ap-segment input:checked + span{font-weight:700}
+.ap-dlg .ap-segment label:has(input:checked){border-color:var(--gc-action);background:var(--gc-accent-fond)}
+.ap-dlg .ap-cases label{display:flex;align-items:center;gap:8px;min-height:36px}
+.ap-dlg input[type=text],.ap-dlg select{font:inherit;min-height:44px;padding:6px 10px;border:1.5px solid var(--kit-bord-champ,var(--border));
+  border-radius:var(--rayon-petit,2px);background:var(--bg);color:var(--text)}
+.ap-dlg .ap-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.ap-dlg .ap-actions button,.ap-dlg .ap-fermer{font:inherit;min-height:44px;padding:0 14px;border-radius:var(--rayon-moyen,3px);cursor:pointer;
+  border:1.5px solid var(--kit-bord-champ,var(--border));background:var(--bg);color:var(--text)}
+.ap-dlg .ap-actions .ap-principal{background:var(--gc-action);color:var(--gc-action-texte);border-color:var(--gc-action)}
+.ap-dlg .ap-fermer{min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.ap-dlg .ap-etat{min-height:20px}
 </style>
 </head>
 <body>
-<nav id="navbar">
-  <div id="n-brand">
-    <div class="n-brackets">
-      <svg width="7" height="14" viewBox="0 0 12 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 6 2 12 8 18"/></svg>
-      <div id="dot" onclick="copyToken()" title="Déconnecté"></div>
-      <svg width="7" height="14" viewBox="12 0 12 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/></svg>
+<div id="fen" data-agent="ferme" data-vue="rendu">
+<header id="navbar">
+  <span class="fen-marque" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <h1 class="fen-nom">Coder</h1>
+  <span class="fen-contexte">
+    <span id="sbDoc"></span>
+    <span id="dot" class="gc-etat" role="status" title="Hors ligne">Hors ligne</span>
+  </span>
+  <span id="sbArts" hidden></span><span id="sbTables" hidden></span><span id="sbCanvas" hidden></span><span id="tokenBadge" hidden></span>
+  <div class="fen-actions">
+    <label class="gc-sr" for="artSelect">Artefact affiché</label>
+    <select id="artSelect" onchange="onArtSelect()"><option value="">Aucun écran</option></select>
+    <div class="gc-segment" role="radiogroup" aria-label="Affichage">
+      <button type="button" role="radio" aria-checked="true" data-vue="rendu" onclick="choisirVue('rendu')">Rendu</button>
+      <button type="button" role="radio" aria-checked="false" data-vue="code" onclick="choisirVue('code')">Code</button>
     </div>
-    Coder
+    <button type="button" id="agentToggle" class="gc-btn" aria-pressed="false" aria-controls="agentPane" aria-label="Agent" onclick="basculerAgent()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="gc-lib">Agent</span>
+    </button>
+    <div class="gc-menu">
+      <button type="button" id="menuBtn" class="gc-btn gc-btn--icone" aria-haspopup="menu" aria-expanded="false" aria-controls="menuListe" aria-label="Plus d'actions" onclick="basculerMenu()">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+      <div id="menuListe" class="gc-menu-liste" role="menu" hidden>
+        <button type="button" role="menuitem" onclick="fermerMenu();nouvelleConversation()">Nouvelle conversation</button>
+        <button type="button" role="menuitem" onclick="fermerMenu();ouvrirReglagesAgent()">Réglages de l'agent intégré…</button>
+        <button type="button" role="menuitem" class="gc-menu-code" style="display:none" onclick="fermerMenu();togglePanel()">Rendu ou code</button>
+        <button type="button" role="menuitem" onclick="fermerMenu();ouvrirApparence()">Apparence et réglages de l'écran…</button>
+        <button type="button" role="menuitem" onclick="fermerMenu();copyToken()">Copier le jeton pour un client MCP</button>
+        <button type="button" role="menuitem" onclick="fermerMenu();loadArtefacts()">Recharger les artefacts</button>
+      </div>
+    </div>
   </div>
-  <span id="sbDoc" style="display:none"></span>
-  <span id="sbArts" style="display:none"></span>
-  <span id="sbTables" style="display:none"></span>
-  <span id="sbCanvas" style="display:none"></span>
-  <span id="tokenBadge" style="display:none"></span>
-  <div style="flex:1"></div>
-  <button id="panelToggle" class="off" onclick="togglePanel()" title="Ouvrir panel code">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-  </button>
-</nav>
-<div id="appBody">
+</header>
+<main id="appBody">
   <div id="previewPane">
-    <!-- Zone 1 — Plan banner (persistent, compact, above iframe) -->
-    <div id="planBanner" style="display:none">
-      <div class="pb-main" onclick="togglePlanDetail()">
-        <span class="pb-chip" id="pbChip">●</span>
-        <div class="pb-bar"><div class="pb-fill" id="pbFill"></div></div>
-        <span class="pb-stats" id="pbStats"></span>
-        <span class="pb-toggle">▾</span>
+    <iframe id="renderFrame" title="Rendu de l'artefact" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
+    <!-- La scène : ce qui se passe, au centre, pendant que l'agent travaille (principe du wizard).
+         Une question attend : elle est ici, en grand. L'agent construit sans écran à montrer : le chantier. -->
+    <section id="scene" hidden aria-label="Ce qui se passe">
+      <div id="sceneQuestion"></div>
+      <div id="sceneChantier" hidden>
+        <p class="sc-phase"><span id="scPhase">Construction</span><span id="scPct"></span></p>
+        <div class="sc-barre" aria-hidden="true"><span id="scBarre"></span></div>
+        <h2 id="scMaintenant" aria-live="polite">L'agent réfléchit…</h2>
+        <ol id="scEtapes" class="sc-etapes"></ol>
+        <div class="sc-fait"><h3>Déjà fait</h3><ul id="scFait"></ul></div>
       </div>
-      <div class="pb-detail" id="pbDetail" style="display:none">
-        <div id="pbSections"></div>
-      </div>
-    </div>
-    <!-- Zone 2 — Preview iframe + Modal overlay for blocking cards -->
-    <iframe id="renderFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
-    <div id="wizardBackdrop" style="display:none" onclick="event.target===this&&void 0">
-      <div id="wizardModal"></div>
-    </div>
-    <!-- Zone 3 — Status panel + Chat (bottom, collapsible) -->
-    <div id="statusPanel" style="display:none">
-      <div id="statusCards"></div>
-      <div id="chatSection">
-        <div id="chatMsgs"></div>
-        <div id="chatBar">
-          <textarea id="chatInput" rows="1" placeholder="Message…"
-            onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
-          <button id="chatSend" onclick="sendChat()" title="Envoyer">↑</button>
-        </div>
-      </div>
-    </div>
+    </section>
   </div>
-  <div id="splitter"></div>
-  <div id="editorPane">
+  <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Largeur du code"></div>
+  <div id="editorPane" aria-label="Code de l'artefact">
     <div id="editBar">
-      <div style="flex:1"></div>
-      <span id="saveStatus"></span>
-      <select id="artSelect" onchange="onArtSelect()"><option value="">— aucun —</option></select>
+      <span class="gc-titre-code" id="codeTitre">Code</span>
+      <span id="saveStatus" role="status"></span>
     </div>
     <div id="aceEditor"></div>
     <div id="editorEmpty">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3e5de7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".4"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      <span>Sélectionne un artefact</span>
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <span>Choisis un artefact dans la barre</span>
     </div>
   </div>
+</main>
+<aside id="agentPane" aria-label="Agent">
+  <div class="ag-tete">
+    <div class="ag-titre"><h2>Agent</h2><span id="agPilote" class="ag-pilote"></span></div>
+    <button type="button" class="gc-btn gc-btn--icone" onclick="fermerAgent()" aria-label="Fermer le panneau Agent">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div id="planBanner" style="display:none">
+    <button type="button" class="pb-main" onclick="togglePlanDetail()" aria-expanded="false" aria-controls="pbDetail">
+      <span class="pb-chip" id="pbChip">●</span>
+      <span class="pb-bar" aria-hidden="true"><span class="pb-fill" id="pbFill" style="display:block"></span></span>
+      <span class="pb-stats" id="pbStats"></span>
+      <span class="pb-toggle" aria-hidden="true">▾</span>
+    </button>
+    <div class="pb-detail" id="pbDetail" style="display:none"><div id="pbSections"></div></div>
+  </div>
+  <div id="statusPanel" role="log" aria-live="polite" aria-label="Conversation">
+    <div id="agAccueil">
+      <h3>Que veux-tu construire ?</h3>
+      <p>Toute app qui fonctionne dans Grist. Dis à quoi elle sert, qui s'en sert, ce qu'on y saisit et ce qu'on doit en voir. L'agent te pose ses questions, te dit ce qu'il a compris, puis construit.</p>
+      <div class="ag-departs">
+        <button type="button" onclick="depart(this)">Un suivi de tâches</button>
+        <button type="button" onclick="depart(this)">Une carte de lieux</button>
+        <button type="button" onclick="depart(this)">Un formulaire de saisie</button>
+        <button type="button" onclick="depart(this)">Un tableau de bord</button>
+        <button type="button" data-libre onclick="depart(this)">Je décris mon besoin</button>
+      </div>
+    </div>
+    <div id="chatMsgs"></div>
+  </div>
+  <div id="chatSection" class="active">
+    <p id="agExterne" hidden></p>
+    <div id="chatBar">
+      <label class="gc-sr" for="chatInput">Message à l'agent</label>
+      <textarea id="chatInput" rows="1" placeholder="Décris ce que tu veux…"
+        oninput="this.style.height='';this.style.height=Math.min(this.scrollHeight,160)+'px';_refletSaisie()"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}else if(event.key==='Escape'&&_agentOccupe){event.preventDefault();arreterAgent();}"></textarea>
+      <button id="chatSend" type="button" onclick="envoyerOuArreter()" aria-label="Envoyer" data-mode="envoi">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </div>
+    <p id="agNote">Aucun agent ne lit encore cette conversation.
+      <button type="button" data-lancer onclick="lancerAgentIntegre()">Lancer l'agent intégré</button>
+      <button type="button" onclick="copyToken()">ou copier le jeton pour Claude</button></p>
+  </div>
+</aside>
 </div>
+<script src="/harness/wizard-contrat.js"></script>
+<!-- Lecteur de ThemeDef (copie du lecteur de Form Builder, voir theme/LECTEUR.md) -->
+<script src="/theme/theme.js"></script>
+<script src="/theme/theme-instance.js"></script>
+<script src="/theme/derivation-valeurs.js"></script>
+<script src="/theme/themedef.js"></script>
 <script>
 // ── GRIST BRIDGE SCRIPT (injecte dans les iframes srcdoc) ──────────────────
 const GRIST_BRIDGE_SCRIPT =
@@ -347,6 +556,9 @@ const GRIST_BRIDGE_SCRIPT =
       "if(p){_p.delete(m.callbackId);if(m.error)p.reject(new Error(m.error));else p.resolve(m.result);}" +
       "else{console.warn('[grist-bridge] late response for cid='+m.callbackId+' (already timed out or unknown)');}}" +
     "if(m.type==='grist-bridge-callback'){var cb=_cbs.get(m.callbackId);if(cb)cb.apply(null,m.args||[]);}" +
+    // grist.on(evenement) : les messages de Grist (donnees modifiees) relayes par le widget. Un evenement
+    // que Grist n'emet pas ne fait rien, mais ne casse plus l'ecran (grist.on manquait : erreur au chargement).
+    "if(m.type==='grist-bridge-event'){var l=(window.__gristOn||{})[m.event]||[];l.forEach(function(f){try{f(m.data);}catch(x){console.error(x);}});}" +
   "});" +
   "function call(a,args){return new Promise(function(res,rej){" +
     "var id=++_id;_p.set(id,{resolve:res,reject:rej});" +
@@ -363,7 +575,12 @@ const GRIST_BRIDGE_SCRIPT =
   "var util={" +
     "toRows:function(d){if(!d||!d.id)return[];var n=d.id.length,r=[];for(var i=0;i<n;i++){var o={id:d.id[i]};for(var k in d){if(k!=='id'){var col=d[k];o[k]=(col&&col[i]!=null)?col[i]:null;}}r.push(o);}return r;}," +
     "toDate:function(t){return t?new Date(t*1000):null;}," +
-    "fromDate:function(x){if(x==null)return null;if(typeof x==='string')x=new Date(x);return Math.floor(x.getTime()/1000);}," +
+    "fromDate:function(x){if(x==null||x==='')return null;if(typeof x==='string'){if(/^\\d{4}-\\d{2}-\\d{2}$/.test(x)){var q=x.split('-');return Date.UTC(+q[0],+q[1]-1,+q[2])/1000;}x=new Date(x);}return Math.floor(x.getTime()/1000);}," +
+    // Colonne Date : la valeur Grist est en SECONDES (minuit UTC). dateISO donne 'AAAA-MM-JJ'
+    // pour un <input type=date> ; dateTexte l'affiche en francais.
+    "dateISO:function(s){if(s==null||s==='')return '';var d=new Date(s*1000);return isNaN(d)?'':d.toISOString().slice(0,10);}," +
+    "dateTexte:function(s,o){if(s==null||s==='')return '';return new Date(s*1000).toLocaleDateString('fr-FR',o||{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});}," +
+    "aujourdhui:function(){var d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/1000;}," +
     "refIds:function(l){return(l&&l[0]==='L')?l.slice(1):(Array.isArray(l)?l:[]);}," +
     "toRefList:function(a){return(a&&a.length)?['L'].concat(a.map(function(i){return parseInt(i,10);})):null;}," +
     "esc:function(t){var d=document.createElement('div');d.textContent=(t==null?'':String(t));return d.innerHTML;}," +
@@ -375,9 +592,28 @@ const GRIST_BRIDGE_SCRIPT =
     // l agent : le rendu est sauve ET la faute est nommee.
     "tolerant:function(rows,n){if(!n||typeof Proxy==='undefined')return rows;try{return new Proxy(rows,{get:function(t,p){if(p===n&&!(p in t)){console.error('[pont] .'+n+' sur un resultat de loadTable : la fonction renvoie DEJA '+'le tableau de lignes. Ecrire rows.map(...), pas rows.'+n+'. Rendu sauve, source a corriger.');return t;}return t[p];}});}catch(e){return rows;}}" +
   "};" +
+  // Ecritures sures : addRow/updateRow lisent le type de chaque colonne et convertissent ce qu'un
+  // formulaire renvoie (texte) vers ce que Grist attend. Sans cela, l'id '2' d'un <select> part en
+  // texte dans une colonne Ref (lien casse, affiche en rouge dans Grist) et une date en jours
+  // s'affiche 1970 dans les grilles. Chaque correction est dite dans la console.
+  "var _types={};" +
+  "function typesDe(t){if(_types[t])return _types[t];_types[t]=Promise.all([call('fetchTable',['_grist_Tables']),call('fetchTable',['_grist_Tables_column'])]).then(function(r){var ti=r[0].tableId.indexOf(t),tid=ti<0?-1:r[0].id[ti],m={};var c=r[1];for(var i=0;i<c.id.length;i++){if(c.parentId[i]===tid)m[c.colId[i]]=c.type[i];}return m;}).catch(function(){delete _types[t];return {};});return _types[t];}" +
+  "function versGrist(ty,v,col){if(!ty||v===undefined)return v;" +
+    "if(/^Ref:/.test(ty)){if(v==null||v==='')return 0;if(typeof v==='string'&&/^\\d+$/.test(v))return parseInt(v,10);if(typeof v==='object'&&v&&v.id)return v.id;return v;}" +
+    "if(/^RefList:/.test(ty)){if(v==null||v==='')return null;if(Array.isArray(v)&&v[0]!=='L')return ['L'].concat(v.map(function(i){return parseInt(i,10);}));return v;}" +
+    "if(ty==='Date'){if(v==null||v==='')return null;if(typeof v==='string')return util.fromDate(v);if(v instanceof Date)return Date.UTC(v.getUTCFullYear(),v.getUTCMonth(),v.getUTCDate())/1000;if(typeof v==='number'&&Math.abs(v)<1e6){console.error('[pont] '+col+' : '+v+' ressemble a des JOURS. Une colonne Date Grist attend des SECONDES (grist.util.fromDate). Converti.');return v*86400;}return v;}" +
+    "if(ty==='DateTime'){if(v==null||v==='')return null;if(typeof v==='string'||v instanceof Date)return util.fromDate(v);return v;}" +
+    "if(ty==='Numeric'||ty==='Int'){if(v==='')return null;if(typeof v==='string'&&v.trim()!==''&&!isNaN(+v.replace(',','.')))return +v.replace(',','.');return v;}" +
+    "if(ty==='Bool'){if(v==='true'||v==='on')return true;if(v==='false'||v==='')return false;return v;}" +
+    "if(ty==='ChoiceList'&&Array.isArray(v)&&v[0]!=='L')return ['L'].concat(v);" +
+    "return v;}" +
+  "function normaliser(t,f){return typesDe(t).then(function(m){var o={};for(var k in f){if(Object.prototype.hasOwnProperty.call(f,k))o[k]=versGrist(m[k],f[k],k);}return o;});}" +
   "window.grist={" +
     "ready:function(){return Promise.resolve();}," +
     "util:util," +
+    // Réglages de l'écran : declarer([{id,type,libelle,options,defaut}]) rend les valeurs en cours ;
+    // le panneau Apparence de GristCoder les propose, et l'écran est redessiné quand elles changent.
+    "reglages:{declarer:function(d){return call('reglagesDeclarer',[d]);},valeurs:function(){return window.__REGLAGES__||{};}}," +
     "docApi:{fetchTable:function(n){return call('fetchTable',[n]);}," +
       // Charge une table et renvoie DIRECTEMENT un tableau d'objets [{id,col},...]
       // pret a afficher (fetchTable renvoie du colonnaire {id:[...],col:[...]} que
@@ -393,8 +629,8 @@ const GRIST_BRIDGE_SCRIPT =
       // addRow(t,{col:val}) ajoute ; updateRow(t,id,{col:val}) modifie ; deleteRow(t,id) supprime.
       // addRow = 1 ligne : chaque valeur (listes ChoiceList/RefList ['L',...] incluses)
       // enveloppee dans un tableau 1-element -> 1 cellule, jamais N lignes.
-      "addRow:function(t,f){var c={};for(var k in f){if(Object.prototype.hasOwnProperty.call(f,k))c[k]=[f[k]];}return this.applyAndFetch([['BulkAddRecord',t,[null],c]],t);}," +
-      "updateRow:function(t,id,f){return this.applyAndFetch([['UpdateRecord',t,id,f]],t);}," +
+      "addRow:function(t,f){var s=this;return normaliser(t,f).then(function(g){var c={};for(var k in g)c[k]=[g[k]];return s.applyAndFetch([['BulkAddRecord',t,[null],c]],t);});}," +
+      "updateRow:function(t,id,f){var s=this;return normaliser(t,f).then(function(g){return s.applyAndFetch([['UpdateRecord',t,parseInt(id,10),g]],t);});}," +
       "deleteRow:function(t,id){return this.applyAndFetch([['RemoveRecord',t,id]],t);}," +
       "listTables:function(){return call('listTables',[]);}," +
       "getAccessToken:function(o){return call('getAccessToken',[o||{}]);}}," +
@@ -411,6 +647,8 @@ const GRIST_BRIDGE_SCRIPT =
     "getOptions:function(){return call('getOptions',[]);}," +
     "clearOptions:function(){return call('clearOptions',[]);}," +
     "onOptions:function(cb){reg('onOptions',cb);}," +
+    "on:function(ev,cb){var o=window.__gristOn=window.__gristOn||{};(o[ev]=o[ev]||[]).push(cb);}," +
+    "off:function(ev,cb){var o=window.__gristOn||{};if(o[ev])o[ev]=o[ev].filter(function(f){return f!==cb;});}," +
     "selectedTable:{" +
       "fetch:function(f){return call('selectedTable.fetch',[f||{}]);}," +
       "create:function(r){return call('selectedTable.create',[r]);}," +
@@ -524,6 +762,461 @@ function prepareReactHTML(code, ctx) {
   return prepareWidgetHTML(html, ctx);
 }
 
+// ── Apparence des écrans : thème du document, réglages de la personne, réglages de l'écran ──────────
+// Ordre du design system : la personne > le thème du document (ThemeDef) > l'hôte > le thème maison.
+var _derniereLigneRendue;      // mode lecture : la ligne courante du dernier rendu
+var _themeDoc = null;            // { clair, sombre, nom, raison, lu } ; null = pas encore lu
+var _policesSocle = '';          // @font-face des polices maison, en data: (un écran publié ne dépend pas du serveur)
+function _kitEnTexte(vars) {
+  return Object.keys(vars).filter(function (k) { return /^--kit-[a-z0-9-]+$/.test(k); })
+    .map(function (k) { return k + ':' + vars[k]; }).join(';');
+}
+function _chargerPolicesSocle() {
+  var f = [['Atkinson Hyperlegible', '400', 'atkinson-hyperlegible-latin-400-normal.woff2', 'woff2'],
+           ['Atkinson Hyperlegible', '700', 'atkinson-hyperlegible-latin-700-normal.woff2', 'woff2'],
+           ['Figtree', '300 900', 'figtree-latin-wght-normal.woff2', 'woff2-variations']];
+  return Promise.all(f.map(function (x) {
+    return fetch(BASE + '/theme/' + x[2]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(function (b) { return new Promise(function (ok) { var l = new FileReader(); l.onload = function () { ok(l.result); }; l.readAsDataURL(b); }); })
+      .then(function (url) {
+        return '@font-face{font-family:"' + x[0] + '";font-style:normal;font-weight:' + x[1] + ';font-display:swap;src:url(' + url
+          + ') format("' + x[3] + '");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}';
+      });
+  })).then(function (r) { _policesSocle = r.join(''); }).catch(function () { _policesSocle = ''; });
+}
+// Lit Theme_document (jamais d'écriture) pour les deux modes. Relu au plus toutes les 15 s, au rendu.
+var _themeLuA = 0;
+function _lireThemeDocument(force) {
+  if (!window.FormThemeDef || !window.grist || !grist.docApi) return Promise.resolve(_themeDoc);
+  if (!force && _themeDoc && Date.now() - _themeLuA < 15000) return Promise.resolve(_themeDoc);
+  _themeLuA = Date.now();
+  var api = { listTables: function () { return grist.docApi.listTables(); },
+              fetchTable: function (n) { return grist.docApi.fetchTable(n); } };
+  return Promise.all([FormThemeDef.charger(api, { mode: 'clair' }), FormThemeDef.charger(api, { mode: 'sombre' })])
+    .then(function (r) {
+      var avant = _themeDoc ? JSON.stringify([_themeDoc.clair, _themeDoc.sombre]) : undefined;
+      _themeDoc = { clair: r[0].theme || null, sombre: r[1].theme || null, nom: r[0].nom || '', raison: r[0].raison || '', lu: true };
+      if (avant !== JSON.stringify([_themeDoc.clair, _themeDoc.sombre]) && _currentArt && avant !== undefined) renderArt(_currentArt);
+      return _themeDoc;
+    }).catch(function () { _themeDoc = { clair: null, sombre: null, raison: 'lecture-impossible', lu: true }; return _themeDoc; });
+}
+var _RAISONS_THEME = {
+  'table-absente': 'le document n\'a pas de thème : thème maison',
+  'aucun-actif': 'aucun thème actif dans le document : thème maison',
+  'plusieurs-actifs': 'plusieurs thèmes sont actifs dans le document : aucun n\'est appliqué',
+  'contraste-insuffisant': 'le thème du document est refusé : un texte ou un bouton serait illisible',
+  'resolu-incomplet': 'le thème du document est refusé : il est incomplet',
+  'invalide': 'le thème du document est illisible : thème maison',
+  'version-inconnue': 'le thème du document est d\'une version inconnue : thème maison',
+  'preference-personne': 'ton système demande des contrastes renforcés : il passe avant le thème',
+  'lecture-impossible': 'le thème du document n\'a pas pu être lu : thème maison'
+};
+function _themeEnMots() {
+  if (!_themeDoc) return 'Thème : lecture en cours';
+  if (_themeDoc.clair) return 'Thème du document' + (_themeDoc.nom ? ' : « ' + _themeDoc.nom + ' »' : '');
+  return 'Thème : ' + (_RAISONS_THEME[_themeDoc.raison] || 'thème maison');
+}
+// Réglages de la personne : sur cet appareil, pour ce document. Rien n'est écrit dans le document.
+var _CLE_APPARENCE = 'gristcoder:apparence:';
+function _apparencePersonne() {
+  var d = { v: 1, mode: 'auto', taille: 'normale' };
+  try {
+    var x = JSON.parse(localStorage.getItem(_CLE_APPARENCE + (window._gcDocId || '')) || 'null');
+    if (x && x.v === 1) {
+      if (['auto', 'clair', 'sombre'].indexOf(x.mode) !== -1) d.mode = x.mode;
+      if (['normale', 'grande', 'tres-grande'].indexOf(x.taille) !== -1) d.taille = x.taille;
+    }
+  } catch (e) {}
+  return d;
+}
+var _apparenceMemoire = null;    // si l'appareil ne retient rien (navigation privée), le réglage vit le temps de la page
+function _enregistrerApparence(a) {
+  _apparenceMemoire = a;
+  try { localStorage.setItem(_CLE_APPARENCE + (window._gcDocId || ''), JSON.stringify(a)); return true; } catch (e) { return false; }
+}
+function _apparenceEcran() {
+  var a = _apparenceMemoire || _apparencePersonne();
+  var mode = a.mode !== 'auto' ? a.mode : (document.documentElement.getAttribute('data-mode') || '');
+  return { mode: mode, taille: a.taille };
+}
+// Réglages de l'écran : ce que l'écran déclare réglable (grist.reglages.declarer), gardés dans les options
+// de la page Grist, donc partagés par tous ceux qui ouvrent le document.
+var _reglagesDefs = {};          // nom d'artefact -> définitions validées
+var _reglagesPage = {};          // valeurs enregistrées (options du widget)
+var _TYPES_REGLAGE = ['interrupteur', 'choix', 'choix-multiple', 'texte'];
+function _validerReglages(def) {
+  if (!Array.isArray(def)) return [];
+  return def.slice(0, 12).map(function (r) {
+    if (!r || typeof r !== 'object' || !/^[a-zA-Z][\w-]{0,39}$/.test(String(r.id || ''))) return null;
+    var type = _TYPES_REGLAGE.indexOf(r.type) !== -1 ? r.type : 'texte';
+    var opts = Array.isArray(r.options) ? r.options.slice(0, 40).map(function (o) {
+      return (o && typeof o === 'object') ? { id: String(o.id), libelle: String(o.libelle || o.label || o.id).slice(0, 80) }
+                                           : { id: String(o), libelle: String(o).slice(0, 80) };
+    }) : [];
+    if ((type === 'choix' || type === 'choix-multiple') && !opts.length) return null;
+    return { id: String(r.id), type: type, libelle: String(r.libelle || r.label || r.id).slice(0, 80),
+             aide: r.aide ? String(r.aide).slice(0, 160) : '', options: opts, defaut: r.defaut };
+  }).filter(Boolean);
+}
+function _reglagesValeurs(nom) {
+  var defs = _reglagesDefs[nom] || [];
+  var art = _artefactsMap[nom];
+  var enr = (art && art.Reglages && typeof art.Reglages === 'object') ? art.Reglages
+          : ((_reglagesPage[nom] && typeof _reglagesPage[nom] === 'object') ? _reglagesPage[nom] : {});
+  var v = {};
+  defs.forEach(function (d) {
+    var x = Object.prototype.hasOwnProperty.call(enr, d.id) ? enr[d.id] : d.defaut;
+    if (d.type === 'interrupteur') x = !!x;
+    else if (d.type === 'choix') { if (!d.options.some(function (o) { return o.id === String(x); })) x = d.options[0].id; else x = String(x); }
+    else if (d.type === 'choix-multiple') { var ids = d.options.map(function (o) { return o.id; });
+      x = (Array.isArray(x) ? x : ids).map(String).filter(function (i) { return ids.indexOf(i) !== -1; }); }
+    else x = x == null ? '' : String(x).slice(0, 200);
+    v[d.id] = x;
+  });
+  return v;
+}
+function _chargerReglagesPage() {
+  if (!window.grist || typeof grist.getOption !== 'function') return Promise.resolve();
+  return Promise.resolve(grist.getOption('reglages')).then(function (o) { _reglagesPage = (o && typeof o === 'object') ? o : {}; })
+    .catch(function () {});
+}
+
+var _colReglages = false;
+function _lireJson(t) { if (!t || typeof t !== 'string') return null; try { var o = JSON.parse(t); return (o && typeof o === 'object') ? o : null; } catch (e) { return null; } }
+function _nomArt() { return (_currentArt && (_currentArt.Nom || (typeof _currentArt === 'string' ? _currentArt : ''))) || ''; }
+// L'apparence se règle dans Coder, jamais dans une page d'app en service : ses utilisateurs voient l'écran
+// tel qu'il a été réglé, sans panneau de construction.
+function _majBoutonApparence() {}
+function _apEsc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;'); }
+function _apSegment(nom, libelle, choix, valeur) {
+  return '<div class="ap-groupe" role="radiogroup" aria-labelledby="ap-l-' + nom + '"><span class="ap-lib" id="ap-l-' + nom + '">' + libelle + '</span>'
+    + '<div class="ap-segment">' + choix.map(function (c) {
+      return '<label><input type="radio" name="ap-' + nom + '" value="' + c[0] + '"' + (c[0] === valeur ? ' checked' : '') + '><span>' + c[1] + '</span></label>';
+    }).join('') + '</div></div>';
+}
+// Le panneau Apparence : la personne règle ce qui la concerne (sur cet appareil), et, quand l'écran l'a
+// déclaré, ce qui concerne l'écran (pour tout le document). Le thème lui-même reste celui du document.
+function ouvrirApparence() {
+  var dlg = document.getElementById('apDlg');
+  if (!dlg) return;
+  var a = _apparenceMemoire || _apparencePersonne();
+  var defs = _reglagesDefs[_nomArt()] || [];
+  var vals = _reglagesValeurs(_nomArt());
+  var h = '<div class="ap-tete"><h2 id="apTitre">Apparence</h2>'
+    + '<button type="button" class="ap-fermer" aria-label="Fermer" onclick="document.getElementById(\'apDlg\').close()">'
+    + '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+    + '<div class="ap-corps"><p class="ap-note">' + _apEsc(_themeEnMots()) + '</p>'
+    + '<fieldset><legend>Sur cet appareil</legend><p class="ap-note">Pour toi seulement : Coder et les pages de l\u2019app ouvertes sur cet appareil.</p>'
+    + _apSegment('mode', 'Couleurs', [['auto', 'Comme Grist'], ['clair', 'Clair'], ['sombre', 'Sombre']], a.mode)
+    + _apSegment('taille', 'Taille', [['normale', 'Normale'], ['grande', 'Grande'], ['tres-grande', 'Très grande']], a.taille)
+    + '<p class="ap-note ap-etat" id="apEtatPerso" aria-live="polite"></p></fieldset>';
+  if (defs.length) {
+    h += '<fieldset><legend>Cet écran, pour tous</legend>';
+    defs.forEach(function (d) {
+      var id = 'ap-r-' + d.id, v = vals[d.id];
+      var aide = d.aide ? '<span class="ap-aide" id="' + id + '-aide">' + _apEsc(d.aide) + '</span>' : '';
+      var decrit = d.aide ? ' aria-describedby="' + id + '-aide"' : '';
+      if (d.type === 'interrupteur') {
+        h += '<div class="ap-groupe ap-cases"><label><input type="checkbox" role="switch" data-reglage="' + d.id + '"' + (v ? ' checked' : '') + decrit + '> '
+          + _apEsc(d.libelle) + '</label>' + aide + '</div>';
+      } else if (d.type === 'choix') {
+        h += '<div class="ap-groupe"><label class="ap-lib" for="' + id + '">' + _apEsc(d.libelle) + '</label>' + aide
+          + '<select id="' + id + '" data-reglage="' + d.id + '"' + decrit + '>' + d.options.map(function (o) {
+            return '<option value="' + _apEsc(o.id) + '"' + (o.id === v ? ' selected' : '') + '>' + _apEsc(o.libelle) + '</option>'; }).join('') + '</select></div>';
+      } else if (d.type === 'choix-multiple') {
+        h += '<div class="ap-groupe ap-cases" role="group" aria-labelledby="' + id + '"><span class="ap-lib" id="' + id + '">' + _apEsc(d.libelle) + '</span>' + aide
+          + d.options.map(function (o) {
+            return '<label><input type="checkbox" data-reglage="' + d.id + '" value="' + _apEsc(o.id) + '"' + (v.indexOf(o.id) !== -1 ? ' checked' : '') + '> ' + _apEsc(o.libelle) + '</label>'; }).join('') + '</div>';
+      } else {
+        h += '<div class="ap-groupe"><label class="ap-lib" for="' + id + '">' + _apEsc(d.libelle) + '</label>' + aide
+          + '<input type="text" id="' + id + '" data-reglage="' + d.id + '" value="' + _apEsc(v) + '"' + decrit + '></div>';
+      }
+    });
+    h += '<p class="ap-note">Enregistré avec l\u2019écran : chaque page de l\u2019app qui l\u2019affiche l\u2019applique.</p>'
+      + '<p class="ap-note ap-etat" id="apEtatEcran" aria-live="polite"></p>'
+      + '<div class="ap-actions"><button type="button" onclick="reglagesEcranDefaut()">Valeurs d\'origine</button>'
+      + '<button type="button" class="ap-principal" onclick="enregistrerReglagesEcran()">Enregistrer pour cet écran</button></div></fieldset>';
+  } else if (!_DISPLAY_MODE && _currentArt) {
+    h += '<p class="ap-note">Cet écran ne déclare aucun réglage. Demande à l\'agent de rendre réglable ce qui doit l\'être (colonnes affichées, blocs visibles, libellés).</p>';
+  }
+  h += '</div>';
+  dlg.innerHTML = h;
+  dlg.querySelectorAll('input[name=ap-mode],input[name=ap-taille]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      var n = { v: 1, mode: (dlg.querySelector('input[name=ap-mode]:checked') || {}).value || 'auto',
+                taille: (dlg.querySelector('input[name=ap-taille]:checked') || {}).value || 'normale' };
+      var garde = _enregistrerApparence(n);
+      document.getElementById('apEtatPerso').textContent = garde ? 'Retenu sur cet appareil.' : 'Cet appareil ne retient rien : réglage gardé le temps de la page.';
+      if (_currentArt) renderArt(_currentArt);
+    });
+  });
+  try { if (!dlg.open) dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+}
+function _lireReglagesDialogue() {
+  var dlg = document.getElementById('apDlg'), out = {};
+  (_reglagesDefs[_nomArt()] || []).forEach(function (d) {
+    var els = dlg.querySelectorAll('[data-reglage="' + d.id + '"]');
+    if (d.type === 'interrupteur') out[d.id] = !!(els[0] && els[0].checked);
+    else if (d.type === 'choix-multiple') out[d.id] = Array.prototype.filter.call(els, function (e) { return e.checked; }).map(function (e) { return e.value; });
+    else out[d.id] = els[0] ? els[0].value : '';
+  });
+  return out;
+}
+// Les réglages d'un écran sont rangés avec lui (colonne Reglages de la table Artefacts) : réglés depuis
+// Coder, ils s'appliquent dans toutes les pages qui affichent cet écran. Rangés dans les options de la page,
+// ils restaient dans la page Coder, où personne ne les lisait.
+async function enregistrerReglagesEcran() {
+  var etat = document.getElementById('apEtatEcran');
+  var art = _artefactsMap[_nomArt()];
+  if (!art) return;
+  var vals = _lireReglagesDialogue();
+  try {
+    var actions = [];
+    if (!_colReglages) actions.push(['AddColumn', 'Artefacts', 'Reglages', { type: 'Text', isFormula: false, label: 'Réglages' }]);
+    actions.push(['UpdateRecord', 'Artefacts', art.id, { Reglages: JSON.stringify(vals) }]);
+    await grist.docApi.applyUserActions(actions);
+    _colReglages = true; art.Reglages = vals;
+    etat.textContent = 'Enregistré : toutes les pages qui affichent cet écran l\u2019appliquent.';
+  } catch (e) {
+    etat.textContent = 'Enregistrement impossible (' + (e && e.message || e) + ').';
+  }
+  if (_currentArt) renderArt(_currentArt);
+}
+function reglagesEcranDefaut() {
+  var art = _artefactsMap[_nomArt()];
+  if (art) art.Reglages = {};
+  var tous = Object.assign({}, _reglagesPage); delete tous[_nomArt()]; _reglagesPage = tous;
+  ouvrirApparence();
+  var etat = document.getElementById('apEtatEcran');
+  if (etat) etat.textContent = 'Valeurs d\'origine affichées : « Enregistrer pour le document » pour les garder.';
+  if (_currentArt) renderArt(_currentArt);
+}
+
+// ── Aides injectées dans chaque écran (socle) ─────────────────────────────────
+// Écrites comme de vraies fonctions et injectées par toString() : jamais de chaîne de code à la main.
+// AUCUNE séquence de fermeture de balise script ici (le parseur HTML couperait la page).
+
+// 1. Libellés reliés à leur champ, et confirmation dans l'écran (grist.ui.confirmer).
+function aidesEcran() {
+  var n = 0;
+  function relier() {
+    var labels = document.querySelectorAll('label:not([for])');
+    for (var i = 0; i < labels.length; i++) {
+      var l = labels[i];
+      if (l.querySelector('input,select,textarea')) continue;          // le champ est dans le libellé : déjà relié
+      var c = l.nextElementSibling;
+      while (c && /^(BR|SPAN|SMALL)$/.test(c.tagName) && !c.querySelector('input,select,textarea')) c = c.nextElementSibling;
+      if (c && !/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)) c = null;
+      if (!c) {
+        var p = l.parentElement;                                       // bloc d'un seul libellé et d'un seul champ
+        if (p && p.querySelectorAll('label').length === 1 && p.querySelectorAll('input,select,textarea').length === 1)
+          c = p.querySelector('input,select,textarea');
+      }
+      if (!c || c.type === 'hidden') continue;
+      if (!c.id) c.id = 'gc-champ-' + (++n);
+      l.setAttribute('for', c.id);
+    }
+  }
+  function lancer() {
+    relier();
+    try { new MutationObserver(function () { relier(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  }
+  if (document.body) lancer(); else document.addEventListener('DOMContentLoaded', lancer);
+
+  // Confirmation dans l'écran : promesse de booléen, au design system, au clavier (Échap = non).
+  function confirmer(message, opts) {
+    opts = opts || {};
+    return new Promise(function (ok) {
+      var fond = document.createElement('div');
+      fond.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;'
+        + 'background:color-mix(in srgb, var(--kit-texte) 35%, transparent);padding:16px');
+      var boite = document.createElement('div');
+      boite.setAttribute('role', 'alertdialog');
+      boite.setAttribute('aria-modal', 'true');
+      boite.setAttribute('style', 'background:var(--kit-surface);color:var(--kit-texte);border:1px solid var(--kit-bord);'
+        + 'border-radius:var(--rayon-grand);padding:20px;max-width:440px;width:100%;font-size:16px');
+      var p = document.createElement('p');
+      p.id = 'gc-confirmer-texte';
+      p.textContent = String(message || '');
+      p.setAttribute('style', 'margin:0 0 16px');
+      boite.setAttribute('aria-describedby', p.id);
+      var barre = document.createElement('div');
+      barre.setAttribute('style', 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap');
+      var non = document.createElement('button');
+      non.type = 'button';
+      non.textContent = opts.non || 'Annuler';
+      var oui = document.createElement('button');
+      oui.type = 'button';
+      oui.textContent = opts.oui || 'Confirmer';
+      oui.setAttribute('style', 'background:' + (opts.danger ? 'var(--kit-alerte)' : 'var(--kit-action)')
+        + ';color:' + (opts.danger ? 'var(--kit-surface)' : 'var(--kit-action-texte)') + ';border-color:transparent');
+      barre.appendChild(non); barre.appendChild(oui);
+      boite.appendChild(p); boite.appendChild(barre); fond.appendChild(boite);
+      var avant = document.activeElement;
+      function fin(v) {
+        document.removeEventListener('keydown', clavier, true);
+        if (fond.parentNode) fond.parentNode.removeChild(fond);
+        try { if (avant && avant.focus) avant.focus(); } catch (e) {}
+        ok(v);
+      }
+      function clavier(e) { if (e.key === 'Escape') { e.preventDefault(); fin(false); } }
+      non.addEventListener('click', function () { fin(false); });
+      oui.addEventListener('click', function () { fin(true); });
+      fond.addEventListener('mousedown', function (e) { if (e.target === fond) fin(false); });
+      document.addEventListener('keydown', clavier, true);
+      document.body.appendChild(fond);
+      non.focus();
+    });
+  }
+  window.grist = window.grist || {};
+  window.grist.ui = window.grist.ui || {};
+  window.grist.ui.confirmer = confirmer;
+}
+
+// 2. Joueur de gestes pour app_essai : remplit, choisit, coche, clique comme une personne le ferait
+// (pointeur enfoncé puis relâché, puis clic, événements qui remontent), et rend ce qui s'est passé.
+function essaiEcran() {
+  function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim().toLowerCase(); }
+  function visible(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    var r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+  }
+  function texteDe(el) { return norm(el.innerText || el.value || el.getAttribute('aria-label') || el.title || ''); }
+  function parSelecteur(cible) { return /^css:/.test(cible) ? document.querySelector(cible.slice(4)) : null; }
+  // La fenêtre ouverte par-dessus, s'il y en a une : ses boutons passent avant ceux de la page.
+  function fenetre() {
+    var f = [].slice.call(document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]')).filter(visible);
+    return f.length ? f[f.length - 1] : null;
+  }
+  // Le plus petit bloc autour de l'élément qui contient aussi le texte donné (sa ligne, sa carte).
+  function dansBloc(el, t) {
+    var n = el, k = 0;
+    while (n && n !== document.body && k++ < 8) { if (norm(n.innerText).indexOf(t) !== -1) return n; n = n.parentElement; }
+    return null;
+  }
+  // Plusieurs boutons du même nom (un « Suppr. » par ligne) : on ne devine jamais. Choisir le dernier
+  // supprimait une vraie ligne au lieu de la ligne d'essai. Sans « dans », c'est une erreur.
+  function cliquable(cible, dans) {
+    var el = parSelecteur(cible); if (el) return el;
+    var c = norm(cible);
+    var l = [].slice.call(document.querySelectorAll('button,a,[role=button],input[type=submit],input[type=button],summary,[role=tab],[role=menuitem],[onclick]')).filter(visible);
+    var f = fenetre();
+    if (f) { var lf = l.filter(function (e) { return f.contains(e); }); if (lf.length) l = lf; }
+    var ex = l.filter(function (e) { return texteDe(e) === c; });
+    var cand = ex.length ? ex : l.filter(function (e) { return texteDe(e).indexOf(c) !== -1; });
+    if (dans) {
+      var t = norm(dans);
+      var avec = cand.map(function (e) { var b = dansBloc(e, t); return b ? { e: e, n: norm(b.innerText).length } : null; })
+                     .filter(Boolean).sort(function (a, b) { return a.n - b.n; });
+      if (!avec.length) throw new Error('aucun « ' + cible + ' » à côté de « ' + dans + ' »');
+      if (avec.length > 1 && avec[0].n === avec[1].n) throw new Error('plusieurs « ' + cible + ' » à côté de « ' + dans + ' » : préciser');
+      return avec[0].e;
+    }
+    if (cand.length > 1) throw new Error(cand.length + ' éléments « ' + cible + ' » à l\'écran : préciser dans:\'<texte de la ligne>\'');
+    return cand[0] || null;
+  }
+  function nomsDe(e) {
+    var n = [e.getAttribute('aria-label'), e.name, e.placeholder, e.id];
+    if (e.id) { var lf = document.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(e.id) : e.id) + '"]'); if (lf) n.push(lf.innerText); }
+    var pl = e.closest('label'); if (pl) n.push(pl.innerText);
+    var prec = e.previousElementSibling;                       // le libellé posé juste avant le champ
+    while (prec && !/^(LABEL|INPUT|SELECT|TEXTAREA)$/.test(prec.tagName)) prec = prec.previousElementSibling;
+    if (prec && prec.tagName === 'LABEL' && !prec.getAttribute('for')) n.push(prec.innerText);
+    var p = e.parentElement;                                   // ou celui du bloc, s'il n'y a qu'un champ dedans
+    if (p && p.querySelectorAll('input,select,textarea').length === 1) { var l2 = p.querySelector('label'); if (l2) n.push(l2.innerText); }
+    var lb = e.getAttribute('aria-labelledby'); if (lb) { var x = document.getElementById(lb); if (x) n.push(x.innerText); }
+    return n.filter(Boolean).map(norm);
+  }
+  function champ(cible) {
+    var el = parSelecteur(cible); if (el) return el;
+    var c = norm(cible);
+    var l = [].slice.call(document.querySelectorAll('input,select,textarea')).filter(function (e) { return e.type !== 'hidden' && visible(e); });
+    var ex = l.filter(function (e) { return nomsDe(e).indexOf(c) !== -1; });
+    if (ex.length) return ex[ex.length - 1];
+    var pa = l.filter(function (e) { return nomsDe(e).some(function (x) { return x.indexOf(c) !== -1; }); });
+    return pa.length ? pa[pa.length - 1] : null;
+  }
+  function souris(el, type) {
+    var C = (type.indexOf('pointer') === 0 && window.PointerEvent) ? PointerEvent : MouseEvent;
+    el.dispatchEvent(new C(type, { bubbles: true, cancelable: true, view: window, button: 0 }));
+  }
+  function appuyer(el) {
+    try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (t) { souris(el, t); });
+    if (el.focus) el.focus();
+    el.click();
+  }
+  function poser(el, v) {
+    appuyer(el);                                               // on clique d'abord dans le champ, comme une personne
+    if (!el.isConnected) throw new Error('le champ a disparu au clic (la fenêtre s\'est fermée ?)');
+    if (el.tagName === 'SELECT') {
+      var o = [].find.call(el.options, function (o) { return norm(o.text) === norm(v) || o.value === String(v); })
+        || [].find.call(el.options, function (o) { return norm(o.text).indexOf(norm(v)) !== -1; });
+      if (!o) throw new Error('option introuvable : ' + v + ' (proposées : ' + [].map.call(el.options, function (o) { return o.text; }).join(', ') + ')');
+      el.value = o.value;
+    } else if (el.type === 'checkbox' || el.type === 'radio') {
+      el.checked = !(v === false || v === 'false' || v === 'non' || v === 0);
+    } else {
+      var d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value');
+      if (d && d.set) d.set.call(el, String(v)); else el.value = String(v);
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function attendre(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  window.addEventListener('message', async function (e) {
+    var d = e.data;
+    if (!d || d.type !== 'run-essai') return;
+    var res = [], erreurs = [], dialogues = [];
+    function surErreur(ev) { erreurs.push(String((ev && (ev.message || (ev.reason && (ev.reason.message || ev.reason)))) || ev).slice(0, 300)); }
+    window.addEventListener('error', surErreur);
+    window.addEventListener('unhandledrejection', surErreur);
+    var conf = window.confirm, al = window.alert;
+    window.confirm = function (m) { dialogues.push('confirm : ' + m); return d.confirmer !== false; };
+    window.alert = function (m) { dialogues.push('alert : ' + m); };
+    var etapes = (d.etapes || []).slice(0, 30);
+    for (var i = 0; i < etapes.length; i++) {
+      var s = etapes[i] || {}, a = s.action, el;
+      try {
+        if (a === 'cliquer') {
+          el = cliquable(String(s.cible || ''), s.dans ? String(s.dans) : '');
+          if (!el) throw new Error('rien à cliquer qui s\'appelle « ' + s.cible + ' »');
+          appuyer(el);
+        } else if (a === 'remplir' || a === 'choisir' || a === 'cocher') {
+          el = champ(String(s.champ || s.cible || ''));
+          if (!el) throw new Error('champ introuvable : « ' + (s.champ || s.cible) + ' »');
+          poser(el, a === 'cocher' ? (s.valeur === undefined ? true : s.valeur) : s.valeur);
+        } else if (a === 'voir') {
+          await attendre(300);
+          if (norm(document.body.innerText).indexOf(norm(s.texte)) === -1) throw new Error('texte absent de l\'écran : « ' + s.texte + ' »');
+        } else if (a === 'absent') {
+          await attendre(300);
+          if (norm(document.body.innerText).indexOf(norm(s.texte)) !== -1) throw new Error('texte toujours à l\'écran : « ' + s.texte + ' »');
+        } else if (a === 'attendre') {
+          await attendre(Math.min(Number(s.ms) || 500, 5000));
+        } else {
+          throw new Error('action inconnue : ' + a + ' (cliquer, remplir, choisir, cocher, voir, absent, attendre)');
+        }
+        await attendre(Math.min(Number(d.pause) || 450, 2000));
+        res.push({ etape: i + 1, action: a, ok: true });
+      } catch (x) {
+        res.push({ etape: i + 1, action: a, ok: false, erreur: String(x && x.message || x) });
+        if (d.continuer !== true) break;
+      }
+    }
+    await attendre(600);
+    window.confirm = conf; window.alert = al;
+    window.removeEventListener('error', surErreur);
+    window.removeEventListener('unhandledrejection', surErreur);
+    var ouvertes = [].slice.call(document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]')).filter(visible).length;
+    (e.source || window.parent).postMessage({ type: 'essai-data', id: d.id, resultat: {
+      etapes: res, reussies: res.filter(function (r) { return r.ok; }).length, demandees: etapes.length,
+      erreurs_page: erreurs.slice(0, 10), boites_navigateur: dialogues.slice(0, 10), fenetres_ouvertes: ouvertes,
+      ecran: document.body.innerText.replace(/\s+\n/g, '\n').slice(0, 2500) } }, '*');
+  });
+}
+
 // ── prepareWidgetHTML ───────────────────────────────────────────────────────
 function prepareWidgetHTML(html, ctx) {
   ctx = ctx || {};
@@ -540,20 +1233,41 @@ function prepareWidgetHTML(html, ctx) {
   // fond blanc, boutons par defaut — et c est ce que produisait l agent, faute qu on
   // lui ait jamais parle d apparence. Tout est en :where(), donc de specificite NULLE :
   // la moindre regle de l artefact l emporte. On pose un plancher, pas un theme.
-  var BASE_CSS = ':where(body){font-family:system-ui,-apple-system,Segoe UI,sans-serif;'
-    + 'color:#1a1a1a;background:#fff;margin:0;padding:16px;line-height:1.5}'
-    + ':where(h1){font-size:1.4rem;margin:0 0 12px}'
-    + ':where(h2){font-size:1.1rem;margin:16px 0 8px}'
+  // Plancher visuel. Un artefact sans style s affichait en HTML nu. Tout est en :where(), donc de specificite
+  // NULLE : la moindre regle de l artefact l emporte. Il pose aussi les variables du design system (contrat
+  // kit-theme/0.1, theme « maison », clair et sombre) : un artefact qui ecrit var(--kit-accent), var(--kit-texte)...
+  // prend le theme sans rien copier. Valeurs ecrites ici, jamais une adresse du pod : l artefact publie doit
+  // survivre au serveur.
+  var BASE_KIT_CLAIR = '--kit-accent:#3E5DE7;--kit-accent-fond:#E8EEFE;--kit-accent-texte:#FFFFFF;--kit-action:#3E5DE7;--kit-action-actif:#2D46CF;--kit-action-survol:#3450D9;--kit-action-texte:#FFFFFF;--kit-alerte:#A04038;--kit-alerte-fond:#FEEBE8;--kit-attention:#84590C;--kit-attention-filet:#84590C;--kit-attention-fond:#FEEDD7;--kit-bord:#E1D7CE;--kit-bord-champ:#8C857D;--kit-focus:#000000;--kit-fond:#FFFFFF;--kit-info:#0B6E8F;--kit-info-fond:#E1F3F8;--kit-ok:#137738;--kit-ok-fond:#E0F7E4;--kit-ombre:rgba(0, 0, 0, 0.35);--kit-papier:#FFFFFF;--kit-surface:#FFFFFF;--kit-surface-2:#E8EEFE;--kit-texte:#000000;--kit-texte-2:#4F463C';
+  var BASE_KIT_SOMBRE = '--kit-accent:#6084FF;--kit-accent-fond:#1D253D;--kit-accent-texte:#1E1812;--kit-action:#3E5DE7;--kit-action-actif:#2D46CF;--kit-action-survol:#3450D9;--kit-action-texte:#FFFFFF;--kit-alerte:#FDA297;--kit-alerte-fond:#3B1C19;--kit-attention:#EBB25F;--kit-attention-filet:#EBB25F;--kit-attention-fond:#352206;--kit-bord:#3E372F;--kit-bord-champ:#8A8279;--kit-focus:#F5EDE5;--kit-fond:#130E09;--kit-info:#62C6DD;--kit-info-fond:#0E2A33;--kit-ok:#83D494;--kit-ok-fond:#122D19;--kit-ombre:rgba(0, 0, 0, 0.6);--kit-papier:#FFFFFF;--kit-surface:#1E1812;--kit-surface-2:#1D253D;--kit-texte:#F5EDE5;--kit-texte-2:#CFC8C0';
+  // Le thème actif du document (ThemeDef, lu par le lecteur commun) remplace le thème maison, mode par mode.
+  // Ses valeurs ont été jugées par le lecteur (couleurs en syntaxe connue, jamais de CSS) : elles peuvent
+  // entrer dans une feuille. La personne passe avant : sous contraste forcé, le lecteur ne rend rien.
+  if (_themeDoc && _themeDoc.clair) BASE_KIT_CLAIR = _kitEnTexte(_themeDoc.clair);
+  if (_themeDoc && _themeDoc.sombre) BASE_KIT_SOMBRE = _kitEnTexte(_themeDoc.sombre);
+  else if (_themeDoc && _themeDoc.clair) BASE_KIT_SOMBRE = BASE_KIT_CLAIR;
+  var BASE_CSS = _policesSocle + ':where(:root){' + BASE_KIT_CLAIR + ';--rayon-petit:2px;--rayon-moyen:3px;--rayon-grand:4px;'
+    + '--ff-texte:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    + '--ff-titre:Figtree,"Atkinson Hyperlegible",system-ui,sans-serif;color-scheme:light dark}'
+    + '@media (prefers-color-scheme:dark){:where(:root){' + BASE_KIT_SOMBRE + '}}'
+    + ':where(:root[data-mode=sombre]){' + BASE_KIT_SOMBRE + '}:where(:root[data-mode=clair]){' + BASE_KIT_CLAIR + '}'
+    + ':where(body){font-family:var(--ff-texte);font-size:16px;'
+    + 'color:var(--kit-texte);background:var(--kit-fond);margin:0;padding:16px;line-height:1.5}'
+    + ':where(h1,h2,h3){font-family:var(--ff-titre);line-height:1.25}'
+    + ':where(h1){font-size:1.6rem;margin:0 0 12px}'
+    + ':where(h2){font-size:1.3rem;margin:16px 0 8px}'
     + ':where(table){border-collapse:collapse;width:100%}'
-    + ':where(th,td){padding:8px 10px;text-align:left;border-bottom:1px solid #e2e8f0}'
-    + ':where(th){font-weight:600;color:#475569;background:#f8fafc}'
-    + ':where(tbody tr:nth-child(even)){background:#fafbfc}'
-    + ':where(button){font:inherit;padding:7px 12px;border:1px solid #cbd5e1;'
-    + 'border-radius:6px;background:#fff;cursor:pointer}'
-    + ':where(button:hover){background:#f1f5f9}'
-    + ':where(input,select,textarea){font:inherit;padding:7px 9px;'
-    + 'border:1px solid #cbd5e1;border-radius:6px;background:#fff}'
-    + ':where(a){color:#3e5de7}';
+    + ':where(th,td){padding:8px 10px;text-align:left;border-bottom:1px solid var(--kit-bord)}'
+    + ':where(th){font-weight:700;color:var(--kit-texte-2);background:var(--kit-surface-2)}'
+    + ':where(button){font:inherit;min-height:44px;padding:0 16px;border:1.5px solid var(--kit-bord-champ);'
+    + 'border-radius:var(--rayon-moyen);background:var(--kit-surface);color:var(--kit-texte);cursor:pointer}'
+    + ':where(button:hover){background:var(--kit-surface-2)}'
+    + ':where(input,select,textarea){font:inherit;min-height:44px;padding:8px 10px;color:var(--kit-texte);'
+    + 'border:1.5px solid var(--kit-bord-champ);border-radius:var(--rayon-petit);background:var(--kit-surface)}'
+    + ':where(:focus-visible){outline:2px solid var(--kit-focus);outline-offset:2px}'
+    + ':where(a){color:var(--kit-accent)}'
+    // Réglages de la personne (panneau Apparence) : taille d'affichage.
+    + ':root[data-taille=grande]{zoom:1.15}:root[data-taille=tres-grande]{zoom:1.3}';
   var dsfrInject = '<style>' + BASE_CSS + '<' + '/style>';
   // JSON.stringify n'echappe NI '<' NI U+2028/2029 : une cellule Grist contenant une
   // balise de fermeture de script (ou un separateur de ligne unicode) refermerait la
@@ -573,7 +1287,12 @@ function prepareWidgetHTML(html, ctx) {
   var userTag = '<' + 'script>try{window.grist=window.grist||{};window.grist.user='
     + jsonForScript(_gristUser || {id: null, email: null, nom: null})
     + ';}catch(e){}<' + '/script>';
-  var init = diagTag + dsfrInject + bridgeTag + userTag + '<script>window.__APP_STATE__=' + jsonForScript(stateClean) +
+  var ap = _apparenceEcran();
+  var apTag = '<' + 'script>(function(r){' + (ap.mode ? 'r.setAttribute("data-mode",' + JSON.stringify(ap.mode) + ');' : '')
+    + (ap.taille && ap.taille !== 'normale' ? 'r.setAttribute("data-taille",' + JSON.stringify(ap.taille) + ');' : '')
+    + '})(document.documentElement);window.__REGLAGES__=' + jsonForScript(_reglagesValeurs(_nomArt())) + ';<' + '/script>';
+  var aidesTag = '<' + 'script>(' + aidesEcran.toString() + ')();(' + essaiEcran.toString() + ')();<' + '/script>';
+  var init = diagTag + apTag + dsfrInject + bridgeTag + userTag + aidesTag + '<script>window.__APP_STATE__=' + jsonForScript(stateClean) +
     ';window.__APP_ROUTE__=' + jsonForScript(ctx.route || '/') + ';' + APP_RUNTIME_SCRIPT + '<' + '/script>';
   return html.includes('</head>') ? html.replace('</head>', init + '</head>') : init + html;
 }
@@ -660,6 +1379,12 @@ window.addEventListener('message', async function(e) {
       else if (action === 'applyUserActions') result = await grist.docApi.applyUserActions(_normalizeUserActions(args[0]));
       else if (action === 'listTables')     result = await grist.docApi.listTables();
       else if (action === 'getAccessToken') result = await grist.docApi.getAccessToken(args[0]||{});
+      else if (action === 'reglagesDeclarer') {
+        // L'écran déclare ce qui est réglable ; il reçoit les valeurs en cours. Le panneau Apparence les propose.
+        _reglagesDefs[_nomArt()] = _validerReglages(args[0]);
+        result = _reglagesValeurs(_nomArt());
+        _majBoutonApparence();
+      }
       else if (action === 'setCursorPos')   grist.setCursorPos(args[0]);
       else if (action === 'setSelectedRows') grist.setSelectedRows(args[0]);
       else if (action === 'fetchSelectedTable')   result = await grist.fetchSelectedTable(args[0]||{});
@@ -711,10 +1436,10 @@ window.addEventListener('message', async function(e) {
       src.postMessage({type:'grist-bridge-response',callbackId:cid,error:err.message},'*');
     }
   }
+  if (m.type === 'ouvrir-agent' && _estNotreCadre(e.source)) { ouvrirAgent(true); }
   if (m.type === 'art-select' && m.nom) {
     var sel = document.getElementById('artSelect');
     if (sel) { sel.value = m.nom; onArtSelect(); }
-    if (!_panelOpen) openPanel();
   }
   if (m.type === 'app-navigate') showToast('Navigate: ' + m.path, 'info');
   if (m.type === 'app-event') {
@@ -831,11 +1556,11 @@ function _setSyncStatus(state) {
   var ss = document.getElementById('saveStatus');
   if (!ss) return;
   var styles = {
-    syncing: {text:'● syncing…', color:'#f59e0b'},
-    saving:  {text:'saving…',    color:'#64748b'},
-    saved:   {text:'saved ✓',    color:'#10b981'},
-    patched: {text:'patched ✓',  color:'#10b981'},
-    error:   {text:'err',        color:'#ef4444'},
+    syncing: {text:'● syncing…', color:'var(--warn)'},
+    saving:  {text:'saving…',    color:'var(--text2)'},
+    saved:   {text:'enregistré', color:'var(--success)'},
+    patched: {text:'modifié',    color:'var(--success)'},
+    error:   {text:'err',        color:'var(--error)'},
     '':      {text:'',           color:''},
   };
   var s = styles[state] || styles[''];
@@ -860,6 +1585,15 @@ window.addEventListener('DOMContentLoaded', function() {
     if (_ed) { _ed.style.display = 'none'; _ed.setAttribute('aria-hidden', 'true'); }
     var _sp = document.getElementById('splitter');
     if (_sp) { _sp.style.display = 'none'; }
+    // L'app livrée n'a pas de panneau Agent : la conversation de construction reste dans la page Coder.
+    var _fenL = document.getElementById('fen');
+    if (_fenL) _fenL.setAttribute('data-agent', 'ferme');
+    // La rangée de la barre restait réservée (56 px vides en haut de chaque page d'app) : l'écran prend tout.
+    if (_fenL) _fenL.style.gridTemplateRows = '0 minmax(0,1fr)';
+    var _ag = document.getElementById('agentPane');
+    if (_ag) { _ag.style.display = 'none'; _ag.setAttribute('aria-hidden', 'true'); }
+    var _sc = document.getElementById('scene');
+    if (_sc) _sc.style.display = 'none';
     return;
   }
   _editor = ace.edit('aceEditor');
@@ -894,8 +1628,14 @@ function setEditorMode(type) {
 grist.ready({ requiredAccess: 'full' });
 grist.on('message', async function(msg) {
   window._gristMsg = msg;
+  // Relayé à l'écran : un écran qui écoute grist.on('message') apprend que les données ont changé.
+  try { var fr = document.getElementById('renderFrame'); if (fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'grist-bridge-event', event: 'message', data: msg }, '*'); } catch (_) {}
   if (!_registered) await doRegister(msg);
 });
+// Grist n'envoie pas toujours de message au chargement : sans lui, le widget restait hors ligne et l'agent
+// ne pouvait pas démarrer. On s'inscrit de toute façon, puis on réessaie tant que ce n'est pas fait.
+setTimeout(function () { _refletNote(); if (!_registered && !_registering) doRegister(window._gristMsg || {}); }, 1500);
+setInterval(function () { if (!_registered && !_registering && !_standalone) doRegister(window._gristMsg || {}); }, 15000);
 // React to row selection from linked grid
 grist.onRecord(function(record) {
   if (!record) return;
@@ -910,8 +1650,15 @@ grist.onRecord(function(record) {
     frame.contentWindow.postMessage({type:'app-event-relay',event:'record',data:record},'*');
   }
   if (_DISPLAY_MODE) {
-    // Re-render iframe with fresh __APP_STATE__.record on every selection change
-    if (_currentArt) renderArt(_currentArt);
+    // Redessiner l'écran efface ce qu'on y fait (un formulaire à moitié rempli disparaissait) : Grist
+    // renvoie la ligne courante bien plus souvent qu'elle ne change. Un écran qui écoute lui-même la
+    // ligne (grist.onRecord) la reçoit déjà : on ne le redessine pas. Les autres, seulement quand la
+    // ligne choisie est une autre.
+    var _idLigne = record && record.id;
+    if (_currentArt && !_bridgeOnRecordRelays.length && _idLigne !== _derniereLigneRendue) {
+      _derniereLigneRendue = _idLigne;
+      renderArt(_currentArt);
+    }
   } else {
     // IDE mode: auto-select artefact ONLY if the user has already selected one.
     // When _currentArt is null (home view), don't auto-switch to the first record.
@@ -961,7 +1708,15 @@ grist.onOptions(function(options) {
 async function doRegister(msg) {
   if (_registering) return; _registering = true;
   try {
-    var tk = await grist.docApi.getAccessToken({readOnly: false});
+    var tk;
+    try {
+      tk = await Promise.race([grist.docApi.getAccessToken({readOnly: false}),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error('delai')); }, 10000); })]);
+    } catch (e) {
+      // Pas de jeton : le plus souvent, le widget n'a pas l'accès complet au document.
+      _etatConnexion('hors', 'Hors ligne', 'Grist ne donne pas l\u2019accès au document : dans le panneau de création, règle l\u2019accès du widget sur « accès complet ».');
+      return;
+    }
     var parts = (tk.baseUrl||'').split('/api/docs/');
     if (parts.length !== 2) { showToast('baseUrl invalide','error'); return; }
     var siteUrl = parts[0], docId = parts[1].split('/')[0];
@@ -1000,6 +1755,9 @@ async function doRegister(msg) {
       // Mode standalone (hébergement statique sans MCP) — on charge les artefacts
       // directement depuis Grist, sans session MCP ni SSE.
       _standalone = true;
+      _etatConnexion('hors', 'Hors ligne', (data && data.error)
+        ? 'Le serveur a refusé l\u2019inscription du widget : ' + String(data.error).slice(0, 160)
+        : 'Le serveur ne répond pas : les écrans se lisent, mais l\u2019agent ne peut pas travailler.');
       document.getElementById('sbDoc').textContent = docTitle;
       await loadArtefacts();
       return;
@@ -1012,15 +1770,26 @@ async function doRegister(msg) {
     _gristUser = {id: userId || null,
                   email: (msg && msg.userEmail) || (data && data.email) || null,
                   nom: (msg && msg.userName) || (data && data.name) || null};
-    var dot = document.getElementById('dot');
-    dot.className = 'on'; dot.title = 'Connecté · cliquer pour copier token MCP';
-    document.getElementById('sbDoc').textContent = docTitle;
+    _etatConnexion('on', 'Connecté', '');
+    document.getElementById('sbDoc').textContent = /^[A-Za-z0-9]{16,}$/.test(docTitle || '') ? '' : docTitle;
     listenSSE();
     // Hook harness agent LLM navigateur : _token défini + SSE lancé. Idempotent
     // (garde anti-double-init côté HarnessBoot) — appelé aussi au refresh de token.
     // Ne démarre PAS l'agent : le pilote SSE reste le défaut jusqu'au clic « Lancer ».
+    window._gcDocId = docId;
     if (window.HarnessBoot) HarnessBoot.init(_token);
+    // Avant le premier rendu : polices maison, thème du document, réglages de la page (1,5 s au plus).
+    await Promise.race([Promise.all([_chargerPolicesSocle(), _lireThemeDocument(true), _chargerReglagesPage()]),
+                        new Promise(function (ok) { setTimeout(ok, 1500); })]);
     await loadArtefacts();
+    _accueilSelonDocument();
+    // L'agent intégré pilotait ce document à la dernière visite : il reprend, avec sa conversation.
+    // Jamais dans une page d'app (mode lecture) : chaque page lancerait son propre agent sur la
+    // même conversation, et l'utilisateur de l'app n'a rien à faire du chantier.
+    if (!_DISPLAY_MODE && window.HarnessConfig && HarnessConfig.etaitActif && HarnessConfig.etaitActif()
+        && !(window.HarnessAgent && HarnessAgent.isStarted && HarnessAgent.isStarted())) {
+      HarnessConfig.demarrer({silencieux: true});
+    }
     if (_refreshTimer) clearTimeout(_refreshTimer);
     var delay = Math.max((tk.ttlMsecs||3600000)*0.8, 60000);
     _refreshTimer = setTimeout(async function() {
@@ -1046,7 +1815,7 @@ function _armSSEWatchdog() {
 function listenSSE() {
   if (!_token) return;
   if (_es) { _es.close(); _es = null; }
-  var _sseUrl = BASE+'/mcp?token='+encodeURIComponent(_token)+(_DISPLAY_MODE?'&display=1':'')
+  var _sseUrl = BASE+'/evenements?token='+encodeURIComponent(_token)+(_DISPLAY_MODE?'&display=1':'')
     +(APP_TOKEN?'&app_token='+encodeURIComponent(APP_TOKEN):'');
   _es = new EventSource(_sseUrl);
   _armSSEWatchdog();
@@ -1055,6 +1824,8 @@ function listenSSE() {
     try {
       var ev = JSON.parse(e.data);
       if (ev.type === 'heartbeat') return;  // keep-alive : rien a router
+      // Le signal « qui pilote » vaut pour le compte : il ne porte un jeton que si l'appel visait une session.
+      if (ev.type === 'pilote') { if (!ev.token || ev.token === _token) { _pilote = {nom: ev.nom || 'un client MCP', ts: Date.now()}; _refletPilote(); } return; }
       if (ev.token === _token) {
         if (ev.type === 'canvas_updated' || ev.type === 'canvas_patched') {
           var _evData = ev; // capture for async closure
@@ -1139,7 +1910,7 @@ function listenSSE() {
             renderArt(_selArt);
             // NO saveArt() — this is read-only
             // Keep _canvasTargetArt locked — it will only be released when:
-            //   - User selects "— aucun —" in the dropdown
+            //   - User selects "Aucun écran" in the dropdown
             //   - A new canvas_updated/art_select SSE arrives for a different artefact
           }
         }
@@ -1151,11 +1922,13 @@ function listenSSE() {
           renderArtSelect();
         }
         if (ev.type === 'screenshot_request') captureScreenshot();
+        if (ev.type === 'essai_request') jouerEssai(ev);
         if (ev.type === 'apply_request') applyFromServer(ev.actions, ev.token);
         if (ev.type === 'wizard_step')    showWizardCard(ev.step, ev.token);
         if (ev.type === 'wizard_close')   { if(ev.card_id) closeWizardCard(ev.card_id); else closeWizard(); }
         if (ev.type === 'context_update') _ctxToCard(ev.panel, ev.token);
         if (ev.type === 'chat_message')   appendChatMsg(ev.role||'assistant', ev.content||'');
+        if (ev.type === 'attente_chat' && (!ev.token || ev.token === _token)) { _clientAttend = !!ev.attend; if (_clientAttend) _pilote = _pilote || {nom:'un client MCP', ts: Date.now()}; _refletPilote(); if (_clientAttend) ouvrirAgent(true); }
         if (ev.type === 'context_changed') {
           _currentContext = ev.context || 'qualifying';
           updatePlanChip(_currentContext);
@@ -1199,15 +1972,40 @@ async function applyFromServer(actions, token) {
 }
 
 // ── MCP TOOL CALL ────────────────────────────────────────────────────────────
+// ── CLIENT MCP du widget (et du harness) ───────────────────────────────────────
+// Le serveur parle MCP par le SDK officiel. Le widget l'appelle en 2026-07-28,
+// sans etat : chaque requete porte sa version, sa methode et son nom en en-tetes
+// (MCP-Protocol-Version, Mcp-Method, Mcp-Name) et les memes dans params._meta.
+// Une requete brute sans ces marques est refusee (« Missing session ID »).
+var MCP_VERSION = '2026-07-28';
+async function mcpRequete(method, params) {
+  if (!_token) throw new Error('widget non connecte');
+  params = Object.assign({}, params || {});
+  params._meta = Object.assign({
+    'io.modelcontextprotocol/protocolVersion': MCP_VERSION,
+    'io.modelcontextprotocol/clientInfo': {name: 'grist-coder-widget', version: '6.0'},
+    'io.modelcontextprotocol/clientCapabilities': {}
+  }, params._meta || {});
+  var h = {'Content-Type':'application/json','Accept':'application/json, text/event-stream',
+           'Authorization':'Bearer '+_token,'MCP-Protocol-Version':MCP_VERSION,'Mcp-Method':method};
+  if (method === 'tools/call' || method === 'prompts/get') h['Mcp-Name'] = params.name;
+  else if (method === 'resources/read') h['Mcp-Name'] = params.uri;
+  if (APP_TOKEN) h['X-App-Token'] = APP_TOKEN;
+  var r = await fetch(BASE+'/mcp', {method:'POST', headers:h,
+    body: JSON.stringify({jsonrpc:'2.0', id:_mcpId++, method:method, params:params})});
+  var type = r.headers.get('content-type') || '';
+  if (type.indexOf('text/event-stream') !== -1) {
+    // Reponse en flux : la derniere ligne data: porte le message JSON-RPC.
+    var lignes = (await r.text()).split('\n').filter(function(l){ return l.indexOf('data:') === 0; });
+    return lignes.length ? JSON.parse(lignes[lignes.length - 1].slice(5)) : {};
+  }
+  return await r.json();
+}
+window.mcpRequete = mcpRequete;
+
 async function tool(name, args) {
   if (!_token) throw new Error('Widget non connecte');
-  var _toolHeaders = {'Content-Type':'application/json','Authorization':'Bearer '+_token};
-  if (APP_TOKEN) _toolHeaders['X-App-Token'] = APP_TOKEN;
-  var r = await fetch(BASE+'/mcp', {method:'POST',
-    headers:_toolHeaders,
-    body: JSON.stringify({jsonrpc:'2.0',id:_mcpId++,method:'tools/call',
-                          params:{name:name,arguments:args||{}}})});
-  var d = await r.json();
+  var d = await mcpRequete('tools/call', {name:name, arguments:args||{}});
   if (d.error) throw new Error(d.error.message);
   // Tout ne revient pas en JSON : un contenu non-texte (image de canvas_screenshot)
   // ou une reponse en texte simple faisait echouer JSON.parse sur un resultat
@@ -1244,11 +2042,12 @@ async function initArtefactsTable() {
     {id:'IsDoc',        type:'Bool'},
     {id:'Output',       type:'Text'},
     {id:'UpdatedAt',    type:'DateTime:Europe/Paris'},
+    {id:'Reglages',     type:'Text'},
   ]]]);
-  showToast('Table Artefacts créée ✓', 'success');
+  showToast('Table Artefacts créée', 'success');
 }
 
-// Renomme la page hote du widget Coder en "🟢Coder" (best-effort, guarde).
+// Renomme la page hote du widget en "Coder" (best-effort, guarde).
 // Ne touche QUE si la page porte encore le nom par defaut Grist ("New page" /
 // "Nouvelle page"), jamais un nom choisi par l'utilisateur. Idempotent.
 async function renameCoderPage() {
@@ -1272,8 +2071,8 @@ async function renameCoderPage() {
       if (vids[j] === targetView) { curName = (views.name || [])[j] || ''; break; }
     }
     if (curName && !/^new page$|^nouvelle page/i.test(curName)) return; // deja nomme
-    if (curName === '🟢Coder') return;
-    await grist.docApi.applyUserActions([['UpdateRecord', '_grist_Views', targetView, { name: '🟢Coder' }]]);
+    if (curName === 'Coder') return;
+    await grist.docApi.applyUserActions([['UpdateRecord', '_grist_Views', targetView, { name: 'Coder' }]]);
   } catch (e) { /* best-effort silencieux */ }
 }
 
@@ -1291,6 +2090,7 @@ async function loadArtefacts() {
     }
   }
   var n = (data.id||[]).length;
+  _colReglages = Object.prototype.hasOwnProperty.call(data, 'Reglages');
   _artefacts = []; _artefactsMap = {};
   for (var i=0; i<n; i++) {
     var nom = (data.Nom||[])[i]||'';
@@ -1300,6 +2100,7 @@ async function loadArtefacts() {
       id: data.id[i], Nom: nom, Type: (data.Type||[])[i]||'html',
       Code: (data.Code||[])[i]||'',
       Description: (data.Description||[])[i]||'', IsDoc: !!(data.IsDoc||[])[i],
+      Reglages: _lireJson((data.Reglages||[])[i]),
     };
     _artefacts.push(art);
     if (art.Nom) _artefactsMap[art.Nom] = art;
@@ -1319,19 +2120,21 @@ async function loadArtefacts() {
     renderEmpty();
   }
   _artefactsLoaded = true; // onRecord auto-select actif seulement après init
-  if (!_DISPLAY_MODE) { renameCoderPage(); } // "🟢Coder" best-effort, non bloquant
+  if (!_DISPLAY_MODE) { renameCoderPage(); } // "Coder" best-effort, non bloquant
 }
 
-var TYPE_ICONS = {html:'🌐',react:'⚛',grist:'🧮',app:'📦',markdown:'📄',mermaid:'🔀',python:'🐍',sql:'⚡',svg:'📐'};
-function typeIcon(t){ return TYPE_ICONS[t]||'📄'; }
+// Le type d'un artefact, dit par un mot (pas d'emoji : le design system n'en emploie pas).
+var TYPE_NOMS = {html:'page',react:'React',grist:'Grist',app:'app',markdown:'texte',mermaid:'schéma',python:'Python',sql:'SQL',svg:'image'};
+function typeNom(t){ return TYPE_NOMS[t]||t||'page'; }
+function typeIcon(t){ return ''; }
 
 function renderArtSelect() {
   var sel = document.getElementById('artSelect');
   var cur = sel.value;
-  sel.innerHTML = '<option value="">— aucun —</option>' +
-    '<option value="__new__">➕ Nouvel artefact…</option>' +
+  sel.innerHTML = '<option value="">Aucun écran</option>' +
+    '<option value="__new__">Nouvel artefact…</option>' +
     _artefacts.map(function(a) {
-      return '<option value="'+a.Nom+'">'+typeIcon(a.Type)+' '+a.Nom+'</option>';
+      return '<option value="'+_wzEsc(a.Nom)+'">'+_wzEsc(a.Nom)+' · '+typeNom(a.Type)+'</option>';
     }).join('');
   if (cur) sel.value = cur;
 }
@@ -1387,49 +2190,68 @@ async function onArtSelect(initOnly) {
   // canvas_patch / canvas_write sequences.
 }
 
-function setEditorHeader(art) { /* artSelect IS the header */ }
+function setEditorHeader(art) {
+  var c = document.getElementById('codeTitre');
+  if (c) c.textContent = art ? ('Code · ' + (art.Nom || '')) : 'Code';
+}
+
+// Les variables du thème telles que le widget les voit (clair ou sombre, d'après Grist) : une page servie en srcdoc
+// ne charge pas /theme/maison.css, on lui pose les valeurs résolues.
+var _KIT_NOMS = ['fond','surface','surface-2','texte','texte-2','bord','bord-champ','accent','accent-texte','accent-fond',
+  'action','action-texte','action-survol','action-actif','focus','ok','ok-fond','attention','attention-fond','attention-filet',
+  'alerte','alerte-fond','info','info-fond','papier','ombre'];
+function _kitVarsCss() {
+  var cs = getComputedStyle(document.documentElement), out = [];
+  _KIT_NOMS.forEach(function (k) { var v = cs.getPropertyValue('--kit-' + k).trim(); if (v && /^[#a-zA-Z0-9(),.\s%-]+$/.test(v)) out.push('--kit-' + k + ':' + v); });
+  ['--rayon-petit','--rayon-moyen','--rayon-grand'].forEach(function (k) { var v = cs.getPropertyValue(k).trim(); if (/^[\d.]+px$/.test(v)) out.push(k + ':' + v); });
+  var dark = document.documentElement.getAttribute('data-mode') === 'sombre' ||
+    (!document.documentElement.getAttribute('data-mode') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  return ':root{' + out.join(';') + ';color-scheme:' + (dark ? 'dark' : 'light') + '}';
+}
 
 // ── RENDER ───────────────────────────────────────────────────────────────────
 function renderEmpty() {
+  setTimeout(_sceneMaj, 0);
   var frame = document.getElementById('renderFrame');
   var doc = document.getElementById('sbDoc').textContent || 'Coder';
   var n = _artefacts.length;
   var tiles = _artefacts.slice(0,8).map(function(a) {
-    return '<button onclick="window.parent.postMessage({type:\'art-select\',nom:\''+a.Nom+'\'},\'*\')" style="display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#1e293b;font-size:.78rem;cursor:pointer;font-family:inherit;transition:border-color .12s,box-shadow .12s" onmouseover="this.style.borderColor=\'#3e5de7\';this.style.boxShadow=\'0 0 0 3px rgba(62,93,231,.1)\'" onmouseout="this.style.borderColor=\'#e2e8f0\';this.style.boxShadow=\'\'">'+
-      '<span style="font-size:1em">'+typeIcon(a.Type)+'</span>'+
-      '<span>'+a.Nom+'</span></button>';
+    return '<button class="tile" onclick="window.parent.postMessage({type:\'art-select\',nom:\''+_wzJs(a.Nom)+'\'},\'*\')">'+
+      '<span>'+_wzEsc(a.Nom)+'</span><span class="tile-type">'+typeNom(a.Type)+'</span></button>';
   }).join('');
   var body = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
-    '<style>*{box-sizing:border-box;margin:0;padding:0}' +
-    'html,body{height:100%;font-family:Inter,-apple-system,sans-serif;background:#f8fafc}' +
+    '<style>' + _kitVarsCss() + '*{box-sizing:border-box;margin:0;padding:0}' +
+    'html,body{height:100%;font-family:var(--ff-texte,system-ui,sans-serif);background:var(--kit-fond);color:var(--kit-texte)}' +
     '.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:32px}' +
     '.hero{display:flex;flex-direction:column;align-items:center;gap:8px}' +
-    '.hero-icon{display:flex;align-items:center;gap:5px}' +
-    '.brand-dot{width:9px;height:9px;border-radius:50%;background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18)}' +
-    '.hero-label{font-size:.95rem;font-weight:700;color:#3e5de7;letter-spacing:.01em}' +
-    '.hint{font-size:.82rem;color:#64748b;text-align:center;max-width:280px;line-height:1.6}' +
-    '.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:420px}' +
+    '.hero-icon{display:grid;grid-template-columns:repeat(2,12px);gap:3px}' +
+    '.hero-icon i{width:12px;height:12px;border-radius:2px;background:var(--kit-accent)}.hero-icon i:nth-child(4){background:var(--kit-ok)}' +
+    '.hero-label{font-size:20px;font-weight:700;color:var(--kit-texte);font-family:var(--ff-titre,inherit);letter-spacing:.01em}' +
+    '.hint{font-size:16px;color:var(--kit-texte-2);text-align:center;max-width:320px;line-height:1.5}' +
+    '.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:440px}' +
+    '.tile{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:var(--rayon-moyen,3px);' +
+    'border:1.5px solid var(--kit-bord-champ);background:var(--kit-surface);color:var(--kit-texte);font:inherit;font-size:14px;cursor:pointer}' +
+    '.tile-type{font-size:14px;color:var(--kit-texte-2)}' +
+    '.tile--action{background:var(--kit-action);color:var(--kit-action-texte);border-color:var(--kit-action);font-weight:700}' +
+    '.tile:hover{border-color:var(--kit-accent)}.tile:focus-visible{outline:2px solid var(--kit-focus);outline-offset:2px}' +
     '</style></head><body>' +
     '<div class="wrap">' +
     '<div class="hero">' +
-    '<div class="hero-icon">' +
-    '<svg width="9" height="18" viewBox="0 0 12 24" fill="none" stroke="#3e5de7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 6 2 12 8 18"/></svg>' +
-    '<div class="brand-dot"></div>' +
-    '<svg width="9" height="18" viewBox="12 0 12 24" fill="none" stroke="#3e5de7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/></svg>' +
-    '</div>' +
+    '<div class="hero-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
     '<div class="hero-label">Coder</div>' +
     '</div>' +
     (n > 0
       ? '<div class="hint">'+n+' artefact'+(n>1?'s':'')+' · sélectionne pour voir le rendu</div>' +
         '<div class="tiles">'+tiles+'</div>'
       : '<div class="hint">'+({
-          qualifying: 'Décris ton projet à Claude pour commencer',
+          qualifying: 'Aucun écran pour l\'instant. Décris l\'app à l\'agent pour commencer.',
           assessing:  'Claude explore le document…',
           designing:  'Conception en cours…',
           building:   'Construction en cours — suis l\'avancement dans le panneau',
           verifying:  'Vérification finale en cours…',
-          done:       'Application livrée ✓'
-        }[_currentContext] || 'Aucun artefact — demande à Claude d\'en créer un')+'</div>'
+          done:       'Application livrée'
+        }[_currentContext] || 'Aucun artefact — demande à l\'agent d\'en créer un')+'</div>' +
+        '<button class="tile tile--action" onclick="window.parent.postMessage({type:\'ouvrir-agent\'},\'*\')">Parler à l\'agent</button>'
     ) +
     '</div>' +
     '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="art-select")window.parent.postMessage(e.data,"*");});<'+'/script>' +
@@ -1451,6 +2273,9 @@ function setFrameContent(frame, html) {
 }
 
 function renderArt(art) {
+  setTimeout(_sceneMaj, 0);
+  setTimeout(_majBoutonApparence, 0);
+  _lireThemeDocument();            // relu au plus toutes les 15 s ; redessine si le thème du document a changé
   if (!art) { renderEmpty(); return; }
   _bridgeOnRecordRelays = []; // Reset relays: new iframe will re-register
   _bridgeOnOptionsRelays = [];
@@ -1575,7 +2400,7 @@ function renderArt(art) {
       'var d=e.data.data,btn=document.getElementById("runBtn"),dot=document.getElementById("dot"),st=document.getElementById("st");' +
       'btn.disabled=false;btn.textContent="▶ Exécuter";' +
       'dot.className="dot "+(d.returncode===0?"ok":"err");' +
-      'st.textContent=(d.returncode===0?"✓ ":"✗ ")+d.elapsed+"s · exit "+d.returncode;' +
+      'st.textContent=(d.returncode===0?"réussi · ":"échec · ")+d.elapsed+" s · code "+d.returncode;' +
       'var out=document.getElementById("out"),h="<span class=\'om\'>$ python artefact</span>";' +
       'if(d.stdout)d.stdout.split("\\n").forEach(function(l){' +
       'var esc=l.replace(/&/g,"&amp;").replace(/</g,"&lt;");' +
@@ -1694,6 +2519,53 @@ function autoSave() {
 }
 
 // ── SCREENSHOT ───────────────────────────────────────────────────────────────
+// app_essai : le serveur demande de jouer des gestes dans un écran. On affiche l'écran demandé, on attend
+// qu'il soit prêt, on transmet les gestes au joueur injecté dans l'écran, puis on renvoie ce qui s'est passé.
+async function jouerEssai(ev) {
+  var resultat;
+  try {
+    if (!ev.ecran && !_currentArt) throw new Error('aucun écran affiché : préciser ecran');
+    if (ev.ecran && (!_currentArt || _currentArt.Nom !== ev.ecran)) {
+      var a = _artefactsMap[ev.ecran];
+      if (!a) throw new Error('écran introuvable : ' + ev.ecran);
+      _currentArt = a;
+      var sel = document.getElementById('artSelect'); if (sel) sel.value = a.Nom;
+      renderArt(a);
+    } else if (ev.recharger !== false && _currentArt) {
+      renderArt(_currentArt);                 // on part d'un écran neuf, sans état laissé par un essai précédent
+    }
+    var frame = document.getElementById('renderFrame');
+    await new Promise(function (r) { var fait = false; frame.addEventListener('load', function () { if (!fait) { fait = true; r(); } }, { once: true }); setTimeout(function () { if (!fait) { fait = true; r(); } }, 2500); });
+    await new Promise(function (r) { setTimeout(r, Math.min(Number(ev.attente) || 1200, 6000)); });   // chargement des données
+    if (ev.ligne && typeof ev.ligne === 'object') {
+      // Fiche liée à la sélection : on lui donne la ligne comme si on l'avait choisie dans la grille.
+      Object.assign(_sharedState, { record: ev.ligne });
+      _bridgeOnRecordRelays.forEach(function (r) {
+        try { r.src.postMessage({ type: 'grist-bridge-callback', callbackId: r.cid, args: [ev.ligne, null] }, '*'); } catch (_) {}
+      });
+      try { frame.contentWindow.postMessage({ type: 'app-event-relay', event: 'record', data: ev.ligne }, '*'); } catch (_) {}
+      await new Promise(function (r) { setTimeout(r, 900); });
+    }
+    resultat = await new Promise(function (ok, ko) {
+      var minuteur = setTimeout(function () { window.removeEventListener('message', h); ko(new Error('pas de réponse de l\'écran en 30 s')); }, 30000);
+      function h(e) {
+        if (e.data && e.data.type === 'essai-data' && e.data.id === ev.id) {
+          clearTimeout(minuteur); window.removeEventListener('message', h); ok(e.data.resultat);
+        }
+      }
+      window.addEventListener('message', h);
+      frame.contentWindow.postMessage({ type: 'run-essai', id: ev.id, etapes: ev.etapes, confirmer: ev.confirmer,
+                                        continuer: ev.continuer, pause: ev.pause }, '*');
+    });
+  } catch (e) {
+    resultat = { erreur: String(e && e.message || e) };
+  }
+  try {
+    await fetch(BASE + '/essai-result', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: _token, id: ev.id, resultat: resultat }) });
+  } catch (e) { console.warn('essai :', e.message); }
+}
+
 async function captureScreenshot() {
   try {
     var frame = document.getElementById('renderFrame');
@@ -1732,32 +2604,203 @@ async function captureScreenshot() {
 var SVG_CLOSE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
 var SVG_OPEN  = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
 
-function openPanel() {
-  _panelOpen = true;
-  var ep = document.getElementById('editorPane');
-  var sp = document.getElementById('splitter');
-  var pt = document.getElementById('panelToggle');
-  var w = ep._savedWidth || Math.round(document.getElementById('appBody').offsetWidth * 0.4);
-  ep.classList.add('open');
-  ep.style.width = w + 'px';
-  sp.classList.add('visible');
-  pt.innerHTML = SVG_OPEN; pt.classList.remove('off'); pt.title = 'Rendu plein';
-  // resize after CSS transition completes (~220ms)
-  setTimeout(function(){ if (_editor) _editor.resize(); }, 240);
+// ── Affichage : rendu seul, ou code (à côté du rendu en large, à sa place en étroit) ──
+function choisirVue(vue) {
+  var fen = document.getElementById('fen');
+  _panelOpen = (vue === 'code');
+  fen.setAttribute('data-vue', vue);
+  document.querySelectorAll('.gc-segment [role=radio]').forEach(function (b) {
+    b.setAttribute('aria-checked', String(b.getAttribute('data-vue') === vue));
+  });
+  if (_panelOpen) {
+    var ep = document.getElementById('editorPane');
+    var w = ep._savedWidth || Math.round(document.getElementById('appBody').offsetWidth * 0.45);
+    ep.style.width = w + 'px';
+  }
+  setTimeout(function(){ if (_editor) _editor.resize(); }, 30);
 }
-function closePanel() {
-  _panelOpen = false;
-  var ep = document.getElementById('editorPane');
-  ep.classList.remove('open');
-  ep.style.width = '0';
-  document.getElementById('splitter').classList.remove('visible');
-  var pt = document.getElementById('panelToggle');
-  pt.innerHTML = SVG_CLOSE; pt.classList.add('off'); pt.title = 'Ouvrir panel code';
-  setTimeout(function(){ if (_editor) _editor.resize(); }, 240);
+function openPanel() { choisirVue('code'); }
+function closePanel() { choisirVue('rendu'); }
+function togglePanel() { choisirVue(_panelOpen ? 'rendu' : 'code'); }
+// Le segment au clavier : flèches gauche/droite (motif radiogroup).
+document.addEventListener('keydown', function (ev) {
+  var b = ev.target; if (!b || !b.closest || !b.closest('.gc-segment')) return;
+  if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+  ev.preventDefault();
+  var vue = b.getAttribute('data-vue') === 'rendu' ? 'code' : 'rendu';
+  choisirVue(vue); var n = document.querySelector('.gc-segment [data-vue="'+vue+'"]'); if (n) n.focus();
+});
+
+// ── Le panneau Agent ──
+var _agentVu = false;
+function ouvrirAgent(focus) {
+  var fen = document.getElementById('fen');
+  fen.setAttribute('data-agent', 'ouvert');
+  document.getElementById('agentToggle').setAttribute('aria-pressed', 'true');
+  _agentVu = true;
+  if (focus) { var i = document.getElementById('chatInput'); if (i && !i.disabled) setTimeout(function(){ i.focus(); }, 0); }
 }
-function togglePanel() {
-  if (_panelOpen) closePanel(); else openPanel();
+function fermerAgent() {
+  document.getElementById('fen').setAttribute('data-agent', 'ferme');
+  var b = document.getElementById('agentToggle'); b.setAttribute('aria-pressed', 'false'); b.focus();
 }
+function basculerAgent() {
+  if (document.getElementById('fen').getAttribute('data-agent') === 'ouvert') fermerAgent(); else ouvrirAgent(true);
+}
+// Quelque chose arrive dans la conversation : on l'ouvre (sauf si la personne l'a fermée après l'avoir vue).
+function _agentActivite(force) {
+  var acc = document.getElementById('agAccueil'); if (acc) acc.hidden = true;
+  if (force || !_agentVu) ouvrirAgent(false);
+}
+function depart(btn) {
+  var i = document.getElementById('chatInput'); if (!i) return;
+  i.value = btn.hasAttribute('data-libre') ? '' : btn.textContent + ' : ';
+  i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+}
+// L'accueil part de l'état du document : vierge, données existantes, ou app déjà en place. Les départs ne sont
+// que des exemples : l'agent construit toute app qui fonctionne dans Grist, et cadre selon ce qu'il trouve.
+async function _accueilSelonDocument() {
+  var acc = document.getElementById('agAccueil'); if (!acc || typeof grist === 'undefined' || !grist.docApi) return;
+  var tables = [];
+  try { tables = (await grist.docApi.listTables() || []).filter(function (x) { return x && x !== 'Artefacts'; }); } catch (e) { return; }
+  var lignes = {};
+  for (var k = 0; k < Math.min(tables.length, 8); k++) {
+    try { var d = await grist.docApi.fetchTable(tables[k]); lignes[tables[k]] = (d && d.id ? d.id.length : 0); } catch (e) {}
+  }
+  var pleines = tables.filter(function (x) { return (lignes[x] || 0) > 0; });
+  var ecrans = (_artefacts || []).filter(function (a) { return a && a.Nom && a.Nom !== '__project_meta__'; });
+  var h = acc.querySelector('h3'), p = acc.querySelector('p'), dep = acc.querySelector('.ag-departs');
+  function boutons(l) {
+    dep.innerHTML = '';
+    l.forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = x.t;
+      if (x.libre) b.setAttribute('data-libre', '');
+      b.onclick = function () { depart(b); }; dep.appendChild(b);
+    });
+  }
+  function liste(noms) {
+    return noms.slice(0, 5).map(function (x) { return x + (lignes[x] != null ? ' (' + lignes[x] + ' ligne' + (lignes[x] > 1 ? 's' : '') + ')' : ''); }).join(', ')
+      + (noms.length > 5 ? ' et ' + (noms.length - 5) + ' autres' : '');
+  }
+  if (!pleines.length && !ecrans.length) {
+    h.textContent = 'Que veux-tu construire ?';
+    p.textContent = 'Toute app qui fonctionne dans Grist. Dis à quoi elle sert, qui s\u2019en sert, ce qu\u2019on y saisit et ce qu\u2019on doit en voir. L\u2019agent te pose ses questions, te dit ce qu\u2019il a compris, puis construit.';
+    boutons([{t:'Un suivi de tâches'},{t:'Une carte de lieux'},{t:'Un formulaire de saisie'},{t:'Un tableau de bord'},{t:'Je décris mon besoin',libre:true}]);
+  } else if (!ecrans.length) {
+    h.textContent = 'Ce document a déjà des données';
+    p.textContent = liste(pleines) + '. L\u2019agent commence par te montrer ce qu\u2019il en comprend, puis te demande ce que tu veux en faire.';
+    boutons([{t:'Une app pour gérer ces données'},{t:'Un écran de saisie pour ' + pleines[0]},{t:'Un tableau de bord sur ces données'},{t:'Autre chose',libre:true}]);
+  } else {
+    h.textContent = 'Ce document a déjà une app';
+    p.textContent = (pleines.length ? liste(pleines) + ', et ' : '') + ecrans.length + ' écran' + (ecrans.length > 1 ? 's' : '')
+      + ' (' + ecrans.slice(0, 4).map(function (a) { return a.Nom; }).join(', ') + '). L\u2019agent part de ce qui existe.';
+    boutons([{t:'Améliorer un écran'},{t:'Ajouter une fonction'},{t:'Corriger quelque chose'},{t:'Autre chose',libre:true}]);
+  }
+}
+// L'agent intégré : se lance avec la configuration enregistrée (ou celle du pod) ; s'il manque quelque chose,
+// les réglages s'ouvrent avec le message.
+function lancerAgentIntegre() {
+  if (!_token) { _refletNote(); reconnecter(); return; }
+  if (window.HarnessConfig && typeof HarnessConfig.launch === 'function') HarnessConfig.launch();
+  _refletNote();
+}
+function ouvrirReglagesAgent() { if (window.HarnessConfig) HarnessConfig.openPanel(); }
+function _agentLocalActif() {
+  return !!(window.HarnessAgent && typeof HarnessAgent.isStarted === 'function' && HarnessAgent.isStarted());
+}
+var _agentAParle = false;
+function _refletNote() {
+  var n = document.getElementById('agNote'); if (!n) return;
+  if (!_token) {
+    n.hidden = false;
+    n.innerHTML = '';
+    n.appendChild(document.createTextNode(_raisonHorsLigne || 'Connexion au serveur en cours…'));
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Réessayer'; b.onclick = reconnecter;
+    n.appendChild(b);
+    return;
+  }
+  if (n.getAttribute('data-defaut') === null) n.setAttribute('data-defaut', '');
+  if (!n.querySelector('[data-lancer]')) {
+    n.innerHTML = 'Aucun agent ne lit encore cette conversation. '
+      + '<button type="button" data-lancer onclick="lancerAgentIntegre()">Lancer l\u2019agent intégré</button> '
+      + '<button type="button" onclick="copyToken()">ou copier le jeton pour Claude</button>';
+  }
+  n.hidden = _agentAParle || _agentLocalActif() || (typeof _piloteExterne === 'function' && _piloteExterne());
+}
+// ── Qui pilote, et ce que fait la saisie ──
+// Agent intégré : la conversation se passe ici. Client MCP (Claude Desktop…) : elle se passe dans le client ;
+// la saisie n'apparaît que quand ce client attend un message (chat_reply / wait_for_chat), sinon le message
+// resterait sans lecteur. Aucun pilote : la saisie lance l'agent intégré.
+var _pilote = null, _clientAttend = false, _agentOccupe = false;
+function _piloteExterne() { return !!(_pilote && (Date.now() - _pilote.ts) < 15 * 60 * 1000) && !_agentLocalActif(); }
+function _refletPilote() {
+  var lab = document.getElementById('agPilote'), ext = document.getElementById('agExterne'), bar = document.getElementById('chatBar');
+  if (!lab) return;
+  if (_agentLocalActif()) {
+    var cfg = (window.HarnessConfig && HarnessConfig.get) ? HarnessConfig.get() : {};
+    lab.textContent = 'Agent intégré' + (cfg.model ? ' · ' + cfg.model : '');
+    ext.hidden = true; bar.hidden = false;
+  } else if (_piloteExterne()) {
+    lab.textContent = 'Piloté par ' + _pilote.nom + ', depuis ton client MCP';
+    ext.textContent = _clientAttend ? 'Il attend ta réponse : écris-la ci-dessous.'
+      : 'Écris-lui dans ton client MCP ; ses questions arrivent ici.';
+    ext.hidden = false; bar.hidden = !_clientAttend;
+  } else { lab.textContent = ''; ext.hidden = true; bar.hidden = false; }
+  _refletNote();
+}
+// Appelé par l'agent intégré à chaque changement d'état (tour commencé / fini).
+window.harnessEtat = function (etat) {
+  var avant = _agentOccupe;
+  _agentOccupe = !!(etat && etat.occupe);
+  if (_agentOccupe && !avant) _scFait = [];
+  _refletSaisie(); _refletPilote(); _sceneMaj();
+};
+function _refletSaisie() {
+  var b = document.getElementById('chatSend'), i = document.getElementById('chatInput'); if (!b || !i) return;
+  var arret = _agentOccupe && !i.value.trim();
+  b.setAttribute('data-mode', arret ? 'arret' : 'envoi');
+  b.setAttribute('aria-label', arret ? 'Arrêter l\u2019agent' : 'Envoyer');
+  b.disabled = !arret && i.disabled;
+  b.innerHTML = arret
+    ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+}
+function arreterAgent() { if (window.HarnessAgent && HarnessAgent.interrompre) HarnessAgent.interrompre(); }
+function envoyerOuArreter() {
+  var b = document.getElementById('chatSend');
+  if (b && b.getAttribute('data-mode') === 'arret') arreterAgent(); else sendChat();
+}
+function nouvelleConversation() {
+  if (window.HarnessAgent && HarnessAgent.nouvelleConversation) HarnessAgent.nouvelleConversation();
+  var f = _filEl(); if (f) f.innerHTML = '';
+  _wzCards = {}; _wzOrder = []; _agentAParle = false;
+  var acc = document.getElementById('agAccueil'); if (acc) acc.hidden = false;
+  document.getElementById('planBanner').style.display = 'none';
+  _refletPilote(); _signalAgent();
+}
+
+// ── Le menu « Plus d'actions » (motif bouton de menu) ──
+function basculerMenu() {
+  var l = document.getElementById('menuListe');
+  if (l.hidden) { l.hidden = false; document.getElementById('menuBtn').setAttribute('aria-expanded','true'); var f = l.querySelector('[role=menuitem]'); if (f) f.focus(); }
+  else fermerMenu(true);
+}
+function fermerMenu(rendreFocus) {
+  var l = document.getElementById('menuListe'); if (!l || l.hidden) return;
+  l.hidden = true; var b = document.getElementById('menuBtn'); b.setAttribute('aria-expanded','false'); if (rendreFocus) b.focus();
+}
+document.addEventListener('keydown', function (ev) {
+  var l = document.getElementById('menuListe'); if (!l || l.hidden) return;
+  var items = Array.prototype.slice.call(l.querySelectorAll('[role=menuitem]'));
+  var i = items.indexOf(document.activeElement);
+  if (ev.key === 'Escape') { ev.preventDefault(); fermerMenu(true); }
+  else if (ev.key === 'ArrowDown') { ev.preventDefault(); items[(i + 1) % items.length].focus(); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  else if (ev.key === 'Tab') fermerMenu(false);
+});
+document.addEventListener('mousedown', function (ev) {
+  if (!ev.target.closest || !ev.target.closest('.gc-menu')) fermerMenu(false);
+});
 
 function initSplitter() {
   var sp = document.getElementById('splitter');
@@ -1787,6 +2830,15 @@ function initSplitter() {
 }
 
 // ── UTILS ────────────────────────────────────────────────────────────────────
+// L'état de connexion au serveur, dit en mots ; la raison d'un échec va aussi dans la saisie de l'agent.
+var _raisonHorsLigne = '';
+function _etatConnexion(etat, mot, raison) {
+  var dot = document.getElementById('dot'); if (!dot) return;
+  dot.className = 'gc-etat' + (etat === 'on' ? ' on' : ''); dot.textContent = mot; dot.title = raison || mot;
+  _raisonHorsLigne = etat === 'on' ? '' : (raison || 'Le widget n\u2019est pas encore connecté au serveur.');
+  if (typeof _refletNote === 'function') _refletNote();
+}
+function reconnecter() { _registered = false; doRegister(window._gristMsg || {}); }
 function copyToken() {
   if (!_token) return;
   navigator.clipboard.writeText(_token);
@@ -1794,10 +2846,13 @@ function copyToken() {
 }
 
 function showToast(msg, type) {
-  var colors={info:'#3b82f6',success:'#10b981',error:'#ef4444',warn:'#f59e0b',warning:'#f59e0b'};
+  // Couleurs des états du thème ; le texte prend le fond de la page, lisible sur l'état en clair comme en sombre.
+  var colors={info:'var(--gc-info)',success:'var(--success)',error:'var(--error)',warn:'var(--warn)',warning:'var(--warn)'};
   var t = document.createElement('div');
   t.className = 'toast';
+  t.setAttribute('role', type === 'error' ? 'alert' : 'status');
   t.style.background = colors[type] || colors.info;
+  t.style.color = 'var(--bg2)';
   t.textContent = msg;
   document.body.appendChild(t);
   setTimeout(function(){t.remove();}, 3000);
@@ -1826,7 +2881,20 @@ function updatePlanBanner(step) {
     banner.style.display = 'none'; return;
   }
   banner.style.display = 'block';
+  _planDernier = {phase: step.phase || _currentContext, progress: step.progress, steps: step.steps || (_planDernier && _planDernier.steps) || null, title: step.title};
+  _planMaj = Date.now();
+  _agentActivite(false);
   var secs = step.sections || [];
+  // Une carte « progress » (étapes) devient le détail du plan : chaque étape avec son état, en mots.
+  if (Array.isArray(step.steps) && step.steps.length && _planDernier) _planDernier.steps = step.steps;
+  if (!secs.length && Array.isArray(step.steps) && step.steps.length) {
+    var mots = {done:'fait', active:'en cours', pending:'à faire', error:'erreur'};
+    var styles = {done:'success', active:'info', pending:'default', error:'warn'};
+    secs = step.steps.map(function (s) { return {label: mots[s.status] || s.status || '', content: s.label || '', style: styles[s.status] || 'default'}; });
+    var faits = step.steps.filter(function (s) { return s.status === 'done'; }).length;
+    if (typeof step.progress !== 'number') step.progress = Math.round(faits * 100 / step.steps.length);
+    secs.unshift({label: 'étapes', content: faits + '/' + step.steps.length, style: 'code'});
+  }
   // Phase explicite du step (pilotee par le harness/contexte) prioritaire sur _currentContext.
   var ctx = step.phase || _currentContext || 'qualifying';
   if (step.phase) _currentContext = step.phase;  // garde la puce et le reste en phase
@@ -1836,12 +2904,17 @@ function updatePlanBanner(step) {
   document.getElementById('pbFill').style.width = pct + '%';
   // Phase chip
   var chip = document.getElementById('pbChip');
-  var phaseLabels = {qualifying:'Qualif.',assessing:'Explore',designing:'Design',
-    building:'Build',verifying:'Vérif.',done:'Livré'};
+  var phaseLabels = {qualifying:'Cadrage',assessing:'Exploration',designing:'Conception',
+    building:'Construction',verifying:'Vérification',done:'Livré'};
   chip.textContent = phaseLabels[ctx] || ctx;
   // Stats (from code sections, sinon %)
   var parts = [];
-  secs.forEach(function(s) { if (s.style === 'code') parts.push(s.content); });
+  // Les chiffres du plan, avec leur nom : « 2 tables · 1 écran · 5 pages » plutôt que « 2 — Table1, Essai · 1 · 5 ».
+  secs.forEach(function(s) {
+    if (s.style !== 'code') return;
+    var m = /^(\d+(?:\/\d+)?)/.exec(String(s.content || ''));
+    parts.push(m && s.label ? m[1] + ' ' + String(s.label).toLowerCase() : s.content);
+  });
   document.getElementById('pbStats').textContent = parts.join(' · ') || (pct + '%');
   // Detail sections + toggle masque si rien a deplier
   var detail = document.getElementById('pbSections');
@@ -1858,9 +2931,9 @@ function togglePlanDetail() {
   var detail = document.getElementById('pbDetail');
   var main = document.querySelector('.pb-main');
   if (detail.style.display === 'none') {
-    detail.style.display = 'block'; main.classList.add('expanded');
+    detail.style.display = 'block'; main.classList.add('expanded'); main.setAttribute('aria-expanded','true');
   } else {
-    detail.style.display = 'none'; main.classList.remove('expanded');
+    detail.style.display = 'none'; main.classList.remove('expanded'); main.setAttribute('aria-expanded','false');
   }
 }
 
@@ -1882,120 +2955,266 @@ function _ctxToCard(panel, token) {
   }
 }
 
+// ── LE FIL DE LA CONVERSATION ─────────────────────────────────────────────────
+// Un seul fil, dans l'ordre d'arrivée : messages, questions de l'assistant, appels d'outils de l'agent intégré.
+// Une question répondue se replie en une ligne (titre + réponse) : on garde la trace de ce qui a été décidé.
+// L'avancement (cartes « progress », plan) ne va pas dans le fil mais dans le plan, en haut du panneau.
+// Les questions bloquantes passent une à une : la suivante n'apparaît qu'une fois la précédente répondue.
+var _wzReponses = {};   // cid -> {type, values} : notée au moment de répondre, pour le résumé
+function _filEl() { return document.getElementById('chatMsgs'); }
+function _filDefiler() { var f = document.getElementById('statusPanel'); if (f) f.scrollTop = f.scrollHeight; }
+function _filInserer(el) {
+  var fil = _filEl(); if (!fil) return;
+  var act = document.getElementById('filActivite');   // l'indicateur de travail reste toujours en dernier
+  if (act && act.parentNode === fil) fil.insertBefore(el, act); else fil.appendChild(el);
+  _filDefiler();
+}
+function _wzCarteEl(id) { return document.querySelector('.fil-carte[data-wid="' + _wzCss(id) + '"]'); }
+function _wzCss(s) { return String(s == null ? '' : s).replace(/["\\]/g, '\\$&'); }
+
+function _wzRendreCarte(id) {
+  var c = _wzCards[id]; if (!c) return;
+  var el = _wzCarteEl(id);
+  var neuf = !el;
+  var bloquante = _wzIsBlocking(c.step);
+  if (neuf) { el = document.createElement('div'); el.className = 'fil-carte'; el.setAttribute('data-wid', id); }
+  // Une carte déjà affichée et en cours de saisie n'est pas redessinée : on perdrait ce qui est tapé.
+  if (!neuf && el.contains(document.activeElement) && _wzIsBlocking(c.step)) return;
+  el.innerHTML = _wzBuildCard(id, c.step);
+  if (neuf) {
+    if (bloquante) {
+      // Principe du wizard : la question se pose au centre, en grand. Le fil en garde une ligne qui y renvoie.
+      document.getElementById('sceneQuestion').appendChild(el);
+      var r = document.createElement('button'); r.type = 'button'; r.className = 'fil-renvoi'; r.setAttribute('data-renvoi', id);
+      r.innerHTML = '<b>Question posée à l\u2019écran</b>' + _wzEsc(c.step.title || 'Question');
+      r.onclick = function () { _sceneMontrerQuestion(); };
+      _filInserer(r);
+      _sceneMaj();
+    } else _filInserer(el);
+  }
+  _wzBind(el);
+  el.querySelectorAll('iframe[data-srcdoc-b64]').forEach(function(fr) {
+    try { fr.srcdoc = decodeURIComponent(escape(atob(fr.getAttribute('data-srcdoc-b64')))); } catch(e) {}
+  });
+  if (bloquante && !el.contains(document.activeElement)) {
+    var premier = el.querySelector('.wz-body input:not([type=hidden]):not([disabled]),.wz-body select,.wz-body textarea,.wz-body button');
+    if (premier) setTimeout(function(){ try { premier.focus({preventScroll:true}); el.scrollIntoView({block:'nearest'}); } catch(e) {} }, 0);
+  }
+}
+// Les questions bloquantes en file : seule la première est montrée ; un compteur dit combien attendent.
+function _wzFileBloquante() {
+  var file = _wzOrder.filter(function(x){ var c = _wzCards[x]; return c && _wzIsBlocking(c.step); });
+  file.forEach(function (x, i) {
+    if (i === 0) _wzRendreCarte(x);
+    else { var e = _wzCarteEl(x); if (e) e.remove(); }
+  });
+  var tete = file.length ? _wzCarteEl(file[0]) : null;
+  if (tete) {
+    var n = tete.querySelector('.wz-file'); if (n) n.remove();
+    if (file.length > 1) {
+      var d = document.createElement('div'); d.className = 'wz-file';
+      d.textContent = (file.length - 1) + ' autre' + (file.length > 2 ? 's questions attendent' : ' question attend') + ' après celle-ci';
+      tete.appendChild(d);
+    }
+  }
+  return file.length;
+}
+
 function showWizardCard(step, token) {
   if (!step || !step.id) return;
   var id = step.id;
-  _wzCards[id] = {step:step, token:token||_token};
-  if (_wzOrder.indexOf(id) < 0) _wzOrder.push(id);
-
-  // Seule la card plan dediee va au bandeau (Zone 1). Les cards progress nommees
-  // (ex: build-progress) tombent en Zone 3 et sont rendues avec leurs steps.
-  if (id === 'ctx-plan-progress' && !_wzIsBlocking(step)) {
+  // L'avancement va au plan, pas dans le fil : un seul endroit pour suivre la construction.
+  if (!_wzIsBlocking(step) && (id === 'ctx-plan-progress' || step.type === 'progress' || step.type === 'plan')) {
     updatePlanBanner(step);
     return;
   }
-
-  if (_wzIsBlocking(step)) {
-    // Blocking card → Zone 2 modal. Masquer le panneau bas tant que le modal
-    // est ouvert (evite tout recouvrement du bouton submit).
-    _wzRenderModal();
-    document.getElementById('statusPanel').style.display = 'none';
-    _updateChatVisibility();
-  } else {
-    // Non-blocking card → Zone 3 status panel
-    _rebuildStatusCards();
-    document.getElementById('statusPanel').style.display = 'block';
-    _updateChatVisibility();
-  }
+  _wzCards[id] = {step:step, token:token||_token};
+  if (_wzOrder.indexOf(id) < 0) _wzOrder.push(id);
+  if (_wzIsBlocking(step)) { _wzFileBloquante(); _signalAgent(); _sceneMontrerQuestion(); }
+  else { _wzRendreCarte(id); _agentActivite(false); }
+  _updateChatVisibility();
 }
 
-// Le modal ne montre qu'UNE card bloquante a la fois — la plus ancienne. Deux
-// cards bloquantes simultanees s'ecrasaient dans le meme conteneur : la premiere
-// disparaissait de l'ecran tout en restant en attente cote serveur, donc son
-// appel gelait jusqu'au delai sans que personne puisse la voir. Les suivantes
-// patientent et prennent la place des qu'on a repondu a celle du dessus.
-function _wzRenderModal() {
-  var backdrop = document.getElementById('wizardBackdrop');
-  var modal = document.getElementById('wizardModal');
-  if (!backdrop || !modal) return;
-  var files = _wzOrder.filter(function(xid) {
-    var c = _wzCards[xid]; return c && _wzIsBlocking(c.step);
-  });
-  if (!files.length) {
-    backdrop.style.display = 'none';
-    modal.innerHTML = '';
-    return;
+// Le résumé d'une réponse, en mots : ce qu'on a choisi ou saisi.
+function _wzResumeReponse(step, rep) {
+  if (!rep) return 'sans réponse';
+  if (rep.type === 'cancel' || (rep.values && rep.values.cancelled)) return 'question ignorée';
+  var v = rep.values;
+  if (v == null) return 'répondu';
+  if (typeof v !== 'object') return String(v);
+  if (v.selected != null) {
+    var sel = [].concat(v.selected), lib = [];
+    sel.forEach(function (s) { var c = (step.choices || []).filter(function (x) { return String(x.id) === String(s); })[0]; lib.push(c ? (c.label || c.id) : s); });
+    return lib.join(', ');
   }
-  var id = files[0];
-  var html = _wzBuildCard(id, _wzCards[id].step);
-  if (files.length > 1) {
-    html += '<div class="wz-file">1 sur ' + files.length
-          + ' — les suivantes s\'afficheront apres celle-ci</div>';
+  if (v.action != null) {
+    var a = (step.actions || []).filter(function (x) { return String(x.id) === String(v.action); })[0];
+    return a ? (a.label || a.id) : String(v.action);
   }
-  modal.innerHTML = html;
-  // Activate mermaid iframes if present
-  modal.querySelectorAll('iframe[data-srcdoc-b64]').forEach(function(fr) {
-    try { fr.srcdoc = decodeURIComponent(escape(atob(fr.getAttribute('data-srcdoc-b64')))); } catch(e) {}
+  if (v.text != null) return String(v.text);
+  var parts = [], libs = {};
+  (step.fields || []).forEach(function (f) { if (f && f.colId) libs[f.colId] = String(f.label || f.colId).replace(/\s*\?$/, ''); });
+  Object.keys(v).forEach(function (k) {
+    var x = v[k]; if (x === '' || x == null) return;
+    var nomChamp = libs[k] ? (libs[k].length > 48 ? libs[k].slice(0, 46) + '…' : libs[k]) : k;
+    if (Array.isArray(x)) x = x.join(', '); else if (typeof x === 'object') { try { x = JSON.stringify(x); } catch (_) { x = '…'; } }
+    parts.push(nomChamp + ' : ' + x);
   });
-  backdrop.style.display = 'flex';
-}
-
-function _rebuildStatusCards() {
-  var container = document.getElementById('statusCards');
-  if (!container) return;
-  var html = '';
-  _wzOrder.forEach(function(id) {
-    var c = _wzCards[id]; if (!c) return;
-    // Skip cards routed to Zone 1 (plan banner) or Zone 2 (modal)
-    if (_wzIsBlocking(c.step)) return;
-    if (id === 'ctx-plan-progress') return;
-    html += _wzBuildCard(id, c.step);
-  });
-  container.innerHTML = html;
-  // Show/hide status panel
-  document.getElementById('statusPanel').style.display = html ? 'block' : 'none';
+  return parts.join(' · ') || 'répondu';
 }
 
 function closeWizardCard(id) {
-  // Animate exit in whichever zone
-  var el = document.querySelector('.wz-card[data-wid="'+_wzEsc(id)+'"]');
-  if (el) {
-    el.classList.add('card-exit');
-    setTimeout(function() { _wzRemove(id); }, 200);
-  } else { _wzRemove(id); }
-}
-
-function _wzRemove(id) {
+  var c = _wzCards[id];
+  var el = _wzCarteEl(id);
+  var rep = _wzReponses[id]; delete _wzReponses[id];
   _wzOrder = _wzOrder.filter(function(x){return x!==id;});
   delete _wzCards[id];
-  // Affiche la card bloquante suivante, ou ferme le modal s'il n'en reste plus.
-  _wzRenderModal();
-  // _rebuildStatusCards restaure aussi le panneau bas masque pendant un modal bloquant
-  _rebuildStatusCards();
+  if (c && _wzIsBlocking(c.step)) {
+    // Repliée en une ligne dans le fil : la question et la réponse restent ; la carte quitte la scène.
+    var r = document.createElement('div'); r.className = 'fil-resume';
+    r.innerHTML = '<span class="fil-resume-q">' + _wzEsc(c.step.title || 'Question') + '</span>'
+      + '<span class="fil-resume-r">' + _wzEsc(_wzResumeReponse(c.step, rep)).slice(0, 400) + '</span>';
+    var renvoi = document.querySelector('.fil-renvoi[data-renvoi="' + _wzCss(id) + '"]');
+    if (renvoi) renvoi.replaceWith(r); else if (el && el.closest('#chatMsgs')) { el.replaceWith(r); el = null; } else _filInserer(r);
+    if (el) el.remove();
+  } else if (el) { el.remove(); }
+  _wzFileBloquante();
   _updateChatVisibility();
-  // If nothing left, hide all
-  if (_wzOrder.length === 0) {
-    document.getElementById('statusPanel').style.display = 'none';
-  }
+  _signalAgent();
+  _sceneMaj();
+  if (_agentReplie && !_sceneQuestionActive()) { _agentReplie = false; ouvrirAgent(false); }
 }
+function _wzRemove(id) { closeWizardCard(id); }
+function _wzNoterReponse(cid, type, values) { _wzReponses[cid] = {type:type, values:values}; }
 
 function closeWizard() {
+  _wzOrder.slice().forEach(function (id) { var e = _wzCarteEl(id); if (e) e.remove(); });
   _wzCards = {}; _wzOrder = [];
-  document.getElementById('wizardBackdrop').style.display = 'none';
-  document.getElementById('wizardModal').innerHTML = '';
-  document.getElementById('statusPanel').style.display = 'none';
   document.getElementById('planBanner').style.display = 'none';
+  _updateChatVisibility();
 }
 
 function _updateChatVisibility() {
-  var cs = document.getElementById('chatSection');
-  // Show chat if any wizard cards are active or chat has history
-  var hasMsgs = document.getElementById('chatMsgs').children.length > 0;
-  cs.classList.toggle('active', _wzOrder.length > 0 || hasMsgs);
-  // Pendant une card bloquante, le LLM attend la reponse du formulaire, pas un
-  // message de chat : la saisie restait active et un message tape la partait
-  // dans le vide pendant que l'agent continuait d'attendre.
+  // Pendant une question bloquante, l'agent attend la réponse du formulaire, pas un message :
+  // la saisie se met en attente (sinon le message partait dans le vide).
   _wzUpdateChatState();
+}
+
+// ── La scène ──
+// Au centre, selon ce qui se passe : une question attend -> la question ; l'agent travaille et aucun écran n'est
+// affiché -> le chantier (phase, ce qu'il fait maintenant, étapes, déjà fait) ; sinon -> le rendu de l'écran.
+var _planDernier = null, _planMaj = 0, _scFait = [], _agentReplie = false;
+function _sceneQuestionActive() { return !!document.querySelector('#sceneQuestion .fil-carte'); }
+function _sceneTravail() {
+  var planRecent = _planDernier && _planDernier.phase !== 'done' && (Date.now() - _planMaj) < 5 * 60 * 1000;
+  return _agentOccupe || (planRecent && _piloteExterne());
+}
+function _sceneMaj() {
+  var sc = document.getElementById('scene'); if (!sc) return;
+  var q = _sceneQuestionActive();
+  var chantier = !q && _sceneTravail() && !_currentArt;
+  document.getElementById('sceneChantier').hidden = !chantier;
+  sc.hidden = !(q || chantier);
+  if (chantier) _sceneRemplir();
+}
+function _sceneMontrerQuestion() {
+  _sceneMaj();
+  if (_vueCode()) choisirVue('rendu');
+  // En étroit, le panneau Agent couvre le centre : on le replie pour laisser voir la question.
+  if (document.body.clientWidth < 1024 && document.getElementById('fen').getAttribute('data-agent') === 'ouvert') {
+    document.getElementById('fen').setAttribute('data-agent', 'ferme');
+    document.getElementById('agentToggle').setAttribute('aria-pressed', 'false');
+    _agentReplie = true;   // on le rouvrira une fois la question répondue
+  }
+  var c = document.querySelector('#sceneQuestion .fil-carte');
+  if (c) { var f = c.querySelector('.wz-body input:not([type=hidden]),.wz-body select,.wz-body textarea,.wz-body button');
+    if (f && !c.contains(document.activeElement)) setTimeout(function () { try { f.focus({preventScroll:true}); } catch (e) {} }, 0); }
+}
+function _vueCode() { return document.getElementById('fen').getAttribute('data-vue') === 'code' && document.body.clientWidth < 768; }
+function _sceneRemplir() {
+  var noms = {qualifying:'Cadrage',assessing:'Exploration',designing:'Conception',building:'Construction',verifying:'Vérification',done:'Livré'};
+  var p = _planDernier || {};
+  document.getElementById('scPhase').textContent = (p.phase && noms[p.phase]) || 'Au travail';
+  var pct = typeof p.progress === 'number' ? Math.max(0, Math.min(100, p.progress)) : null;
+  document.getElementById('scPct').textContent = pct != null ? pct + ' %' : '';
+  document.getElementById('scBarre').style.width = (pct != null ? pct : 8) + '%';
+  var et = document.getElementById('scEtapes'); et.innerHTML = '';
+  var mots = {done:'fait', active:'en cours', pending:'à faire', error:'erreur'};
+  (p.steps || []).forEach(function (s) {
+    var li = document.createElement('li'); li.setAttribute('data-etat', s.status || 'pending');
+    li.innerHTML = '<span class="sc-etat">' + (mots[s.status] || '') + '</span><span>' + _wzEsc(s.label || '') + '</span>';
+    et.appendChild(li);
+  });
+  var f = document.getElementById('scFait'); f.innerHTML = '';
+  _scFait.slice(-6).forEach(function (x) { var li = document.createElement('li'); li.textContent = x.lib; if (x.etat === 'erreur') li.setAttribute('data-etat', 'erreur'); f.appendChild(li); });
+}
+function _sceneMaintenant(texte) { var h = document.getElementById('scMaintenant'); if (h && texte) h.textContent = texte; }
+
+// ── L'activité de l'agent dans le fil : appels d'outils, et « travaille… » pendant qu'il réfléchit ──
+var _OUTIL_LIBELLES = {
+  sessions_list:'Repère le document', session_info:'Lit l\u2019état de la session', grist_schema:'Lit la structure du document', grist_apply:'Modifie le document', grist_sql:'Interroge les données',
+  grist_records:'Lit des lignes', grist_upsert:'Écrit des lignes', grist_view_create:'Crée une page',
+  grist_view_add_widget:'Ajoute une vue à une page', grist_webhooks:'Règle les webhooks',
+  canvas_write:'Écrit l\u2019écran', canvas_patch:'Modifie l\u2019écran', canvas_read:'Relit l\u2019écran',
+  canvas_select:'Choisit l\u2019écran', canvas_screenshot:'Regarde l\u2019écran', artefact_init:'Prépare un écran',
+  artefact_publish:'Publie l\u2019écran', savoir_faire:'Consulte le savoir-faire',
+  plan_design:'Consulte les spécialistes', app_check:'Contrôle l\'app', app_essai:'Essaie l\'écran', app_ranger_pages:'Range les pages', grist_records_add:'Ajoute des lignes', grist_records_patch:'Modifie des lignes',
+  grist_records_delete:'Supprime des lignes', grist_view_list:'Lit les pages', grist_view_update:'Modifie une page',
+  grist_column_update:'Modifie une colonne', canvas_list:'Liste les écrans', artefact_list:'Liste les écrans'
+};
+function _libOutil(nom) {
+  if (_OUTIL_LIBELLES[nom]) return _OUTIL_LIBELLES[nom];
+  var n = String(nom || '');
+  if (/^grist_/.test(n)) return 'Travaille dans le document';
+  if (/^(canvas|artefact)_/.test(n)) return 'Travaille sur un écran';
+  return n;
+}
+function filOutil(id, nom, etat, detail) {
+  var fil = _filEl(); if (!fil) return;
+  var el = fil.querySelector('.fil-outil[data-oid="' + _wzCss(id) + '"]');
+  if (!el) {
+    el = document.createElement('details'); el.className = 'fil-outil'; el.setAttribute('data-oid', id);
+    el.innerHTML = '<summary><span class="fo-lib"></span><span class="fo-etat"></span></summary><pre class="fo-detail"></pre>';
+    _filInserer(el);
+  }
+  el.setAttribute('data-etat', etat);
+  el.querySelector('.fo-lib').textContent = _libOutil(nom);
+  el.querySelector('.fo-lib').title = nom;
+  el.querySelector('.fo-etat').textContent = ({'en-cours':'en cours', fait:'fait', erreur:'erreur', refuse:'refusé'})[etat] || etat;
+  if (detail != null) el.querySelector('.fo-detail').textContent = String(detail).slice(0, 4000);
+  var lib = _libOutil(nom);
+  if (etat === 'en-cours') _sceneMaintenant(lib + '…');
+  else if (etat === 'fait' || etat === 'erreur') { _scFait.push({lib: lib + (etat === 'erreur' ? ' (erreur)' : ''), etat: etat}); if (_scFait.length > 30) _scFait.shift(); }
+  _sceneMaj();
+}
+function filActivite(on, texte) {
+  var fil = _filEl(); if (!fil) return;
+  var el = document.getElementById('filActivite');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'filActivite'; el.className = 'fil-activite';
+    el.innerHTML = '<span class="fa-tourne" aria-hidden="true"></span><span class="fa-texte"></span>'; fil.appendChild(el); }
+  el.querySelector('.fa-texte').textContent = texte || 'L\u2019agent travaille…';
+  _sceneMaintenant(texte || 'L\u2019agent travaille…');
+  _filDefiler();
+}
+// Des suites proposées sous le dernier message (« Continuer », « Ouvrir l'écran »…) : un clic les envoie.
+function filSuites(suites) {
+  var anc = document.querySelector('#chatMsgs .fil-suites'); if (anc) anc.remove();
+  if (!suites || !suites.length) return;
+  var el = document.createElement('div'); el.className = 'fil-suites ag-departs';
+  suites.forEach(function (s) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = s;
+    b.onclick = function () { el.remove(); var i = document.getElementById('chatInput'); if (i) { i.value = s; sendChat(); } };
+    el.appendChild(b);
+  });
+  _filInserer(el);
+}
+// Le repère du bouton Agent quand le panneau est fermé : une question attend.
+function _signalAgent() {
+  var b = document.getElementById('agentToggle'); if (!b) return;
+  var attente = _wzOrder.some(function(x){ var c = _wzCards[x]; return c && _wzIsBlocking(c.step); });
+  b.classList.toggle('gc-attente', attente);
+  b.setAttribute('aria-label', attente ? 'Agent, une question attend ta réponse' : 'Agent');
 }
 
 function _wzHasChatHistory() {
@@ -2013,10 +3232,10 @@ function _wzBuildCard(id, step) {
   // laissait l'agent attendre 300 s des qu'on ne voulait pas y repondre ; la
   // fermer envoie desormais une annulation, que l'agent recoit et peut traiter.
   var fermeture = blocking
-    ? '<button class="wz-hd-x" onclick="wzCancel(\''+jid+'\')" title="Annuler">✕</button>'
-    : '<button class="wz-hd-x" onclick="closeWizardCard(\''+jid+'\')" title="Fermer">✕</button>';
+    ? '<button class="wz-hd-x" onclick="wzCancel(\''+jid+'\')" title="Annuler" aria-label="Annuler"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'
+    : '<button class="wz-hd-x" onclick="closeWizardCard(\''+jid+'\')" title="Fermer" aria-label="Fermer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
   var hd  = '<div class="wz-hd"><div class="wz-hd-l">'
-    + '<div class="wz-title">'+_wzEsc(step.title||'')+'</div>'
+    + '<div class="wz-title" id="wzt-'+esc+'">'+_wzEsc(step.title||'')+'</div>'
     + (step.subtitle?'<div class="wz-subtitle">'+_wzEsc(step.subtitle)+'</div>':'')
     + '</div>'
     + fermeture
@@ -2112,7 +3331,7 @@ function _wzRenderBody(step, cid) {
 }
 
 function _wzPlan(step, cid) {
-  var ICONS = {success:'✓ ',info:'ℹ ',warn:'⚠ ',code:'',default:''};
+  var ICONS = {success:'',info:'',warn:'',code:'',default:''};
   var h = '';
   if (typeof step.progress === 'number')
     h += '<div class="ctx-progress"><div class="ctx-progress-fill" style="width:'
@@ -2146,6 +3365,26 @@ function wzPlanInput(cid) {
   if (ta && ta.value.trim()) wzPost(cid,'input',{text:ta.value.trim()});
 }
 
+// Icônes des choix : un NOM parmi un petit jeu, dessiné au trait. Un emoji (ou tout autre texte) n'est pas affiché :
+// le design system n'emploie pas d'emoji, et un nom connu ne laisse passer aucun balisage venu du modèle.
+var _WZ_ICONES = {
+  taches:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  carte:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  formulaire:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  tableau:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  liste:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  calendrier:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  personnes:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2-1.5-4-4-4.6"/>',
+  stock:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
+  document:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/>',
+  reglages:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  projet:'<path d="M3 7h18v13H3z"/><path d="M8 7V4h8v3"/>',
+  libre:'<path d="M12 5v14M5 12h14"/>'
+};
+function _wzIcone(nom) {
+  var d = _WZ_ICONES[String(nom || '').toLowerCase()];
+  return d ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>' : '';
+}
 function _wzChoice(step, cid) {
   var multi = !!step.multi;
   var html = '<div class="wz-choices">';
@@ -2155,7 +3394,8 @@ function _wzChoice(step, cid) {
     // Echappe : le contenu d'etape vient du LLM, et le widget porte le token de
     // session et l'accessToken Grist. Une icone laissee brute permettait d'executer
     // du script dans cette origine. Un emoji passe l'echappement sans dommage.
-    if (c.icon) html += '<span class="wz-choice-icon">'+_wzEsc(c.icon)+'</span>';
+    var ico = _wzIcone(c.icon);
+    if (ico) html += '<span class="wz-choice-icon" aria-hidden="true">'+ico+'</span>';
     html += '<span class="wz-choice-label">'+_wzEsc(c.label||c.id)+'</span>';
     if (c.desc) html += '<span class="wz-choice-desc">'+_wzEsc(c.desc)+'</span>';
     html += '</button>';
@@ -2181,72 +3421,165 @@ function wzSubmitChoice(cid, multi, singleId) {
   wzPost(cid, 'choice', {selected: selected});
 }
 
+// ── FORMULAIRE — contrat unique : harness/wizard-contrat.js ─────────────────
+// Les champs arrivent sous forme canonique (le serveur les a valides) ; les
+// cards locales du harness passent par le meme normaliseur. Aucun gestionnaire
+// inline : _wzBind relie le formulaire apres insertion dans le DOM.
+function _wzChamps(step) {
+  var C = window.WizardContrat;
+  if (!step._champs) step._champs = C ? C.validerChamps(step.fields || []).champs : (step.fields || []);
+  return step._champs;
+}
+function _wzFid(sid, col) {
+  return 'wzf-' + String(sid).replace(/[^A-Za-z0-9_-]/g, '_') + '-' + String(col).replace(/[^A-Za-z0-9_-]/g, '_');
+}
+function _wzChamp(c, sid) {
+  var fid = _wzFid(sid, c.colId), e = _wzEsc, name = e(c.colId);
+  var desc = c.description ? '<div class="wz-hint" id="'+fid+'-d">'+e(c.description)+'</div>' : '';
+  var aria = ' aria-describedby="'+fid+'-e'+(c.description ? ' '+fid+'-d' : '')+'"';
+  var req = c.required ? ' required aria-required="true"' : '';
+  var etoile = c.required ? '<span class="wz-required" aria-hidden="true"> *</span>' : '';
+  var lab = '<label class="wz-label" for="'+fid+'">'+e(c.label || c.colId)+etoile+'</label>';
+  var def = c['default'];
+  var val = (def != null && typeof def !== 'object') ? ' value="'+e(def)+'"' : '';
+  var ph = c.placeholder ? ' placeholder="'+e(c.placeholder)+'"' : '';
+  var corps = '';
+  switch (c.widget) {
+    case 'textarea':
+      corps = lab + '<textarea class="wz-input" id="'+fid+'" name="'+name+'" rows="4"'+ph+req+aria+'>'+(def != null ? e(def) : '')+'</textarea>';
+      break;
+    case 'number': case 'integer':
+      var lim = (c.min != null ? ' min="'+e(c.min)+'"' : '') + (c.max != null ? ' max="'+e(c.max)+'"' : '')
+              + ' step="'+(c.step != null ? e(c.step) : (c.widget === 'integer' ? '1' : 'any'))+'"';
+      corps = lab + '<input type="number" inputmode="'+(c.widget === 'integer' ? 'numeric' : 'decimal')+'" class="wz-input" id="'+fid+'" name="'+name+'"'+lim+val+ph+req+aria+'>';
+      break;
+    case 'date': case 'email': case 'url':
+      corps = lab + '<input type="'+c.widget+'" class="wz-input" id="'+fid+'" name="'+name+'"'+val+ph+req+aria+'>';
+      break;
+    case 'select':
+      corps = lab + '<select class="wz-input" id="'+fid+'" name="'+name+'"'+req+aria+'>'
+        + '<option value="">— choisir —</option>'
+        + (c.options || []).map(function(o){
+            return '<option value="'+e(o.id)+'"'+(String(def) === o.id ? ' selected' : '')+'>'+e(o.label)+'</option>';
+          }).join('') + '</select>';
+      break;
+    case 'radio': case 'multiselect':
+      var multi = c.widget === 'multiselect';
+      var defs = Array.isArray(def) ? def.map(String) : (def != null ? [String(def)] : []);
+      corps = '<fieldset class="wz-group" id="'+fid+'"'+aria+'><legend class="wz-label">'+e(c.label || c.colId)+etoile+'</legend>'
+        + (c.options || []).map(function(o, i){
+            return '<label class="wz-opt"><input type="'+(multi ? 'checkbox' : 'radio')+'" name="'+name+'" value="'+e(o.id)+'"'
+              + (defs.indexOf(o.id) !== -1 ? ' checked' : '')+'> '+e(o.label)+'</label>';
+          }).join('') + '</fieldset>';
+      break;
+    case 'checkbox':
+      corps = '<label class="wz-toggle"><input type="checkbox" role="switch" id="'+fid+'" name="'+name+'"'+(def ? ' checked' : '')+aria+'>'
+        + '<span class="wz-toggle-track"></span><span class="wz-toggle-label">'+e(c.label || c.colId)+'</span></label>';
+      break;
+    default:
+      corps = lab + '<input type="text" class="wz-input" id="'+fid+'" name="'+name+'"'+val+ph+req+aria+'>';
+  }
+  return '<div class="wz-field" data-col="'+name+'">' + corps + desc
+    + '<div class="wz-err" id="'+fid+'-e" aria-live="polite"></div></div>';
+}
 function _wzForm(step, sid) {
-  var html = '<form class="wz-form" onsubmit="wzSubmitForm(event,\''+sid+'\');return false;">';
-  (step.fields||[]).forEach(function(f) {
-    var fid = _wzEsc(f.id||'');
-    html += '<div class="wz-field">';
-    if (f.type !== 'toggle') {
-      html += '<label class="wz-label" for="wzf-'+fid+'">'+_wzEsc(f.label||f.id)+(f.required?'<span class="wz-required"> *</span>':'')+'</label>';
-    }
-    var ph = _wzEsc(f.placeholder||'');
-    var req = f.required?' required':'';
-    switch (f.type) {
-      case 'textarea':
-        html += '<textarea class="wz-input" id="wzf-'+fid+'" name="'+fid+'" placeholder="'+ph+'" rows="4"'+req+'></textarea>';
-        break;
-      case 'number':
-        html += '<input type="number" class="wz-input" id="wzf-'+fid+'" name="'+fid+'" placeholder="'+ph+'"'+req+'>';
-        break;
-      case 'select':
-        html += '<select class="wz-input" id="wzf-'+fid+'" name="'+fid+'"'+req+'>';
-        (f.options||[]).forEach(function(o) {
-          var ov = (typeof o==='object')?_wzEsc(o.id||o.label||o):_wzEsc(o);
-          var ol = (typeof o==='object')?_wzEsc(o.label||o.id||o):_wzEsc(o);
-          html += '<option value="'+ov+'">'+ol+'</option>';
-        });
-        html += '</select>';
-        break;
-      case 'toggle':
-        html += '<label class="wz-toggle"><input type="checkbox" id="wzf-'+fid+'" name="'+fid+'">'
-          + '<span class="wz-toggle-track"></span>'
-          + '<span class="wz-toggle-label">'+_wzEsc(f.label||f.id)+'</span></label>';
-        break;
-      default: // text
-        html += '<input type="text" class="wz-input" id="wzf-'+fid+'" name="'+fid+'" placeholder="'+ph+'"'+req+'>';
-    }
-    if (f.hint) html += '<div class="wz-hint">'+_wzEsc(f.hint)+'</div>';
-    html += '</div>';
+  var champs = _wzChamps(step);
+  return '<form class="wz-form" novalidate data-wz-form="'+_wzEsc(sid)+'">'
+    + champs.map(function(c){ return _wzChamp(c, sid); }).join('')
+    + '<div class="wz-form-error" role="alert"></div>'
+    + '<div class="wz-actions"><button type="submit" class="wz-btn primary">Valider</button></div></form>';
+}
+// Valeurs brutes lues dans le DOM, une par champ du contrat.
+function _wzLire(form, champs) {
+  var v = {};
+  champs.forEach(function(c) {
+    var els = form.querySelectorAll('[name="'+c.colId.replace(/"/g, '\\"')+'"]');
+    if (!els.length) return;
+    if (c.widget === 'checkbox') v[c.colId] = !!els[0].checked;
+    else if (c.widget === 'multiselect') v[c.colId] = Array.prototype.filter.call(els, function(x){ return x.checked; }).map(function(x){ return x.value; });
+    else if (c.widget === 'radio') { var r = Array.prototype.filter.call(els, function(x){ return x.checked; })[0]; v[c.colId] = r ? r.value : ''; }
+    else v[c.colId] = els[0].value;
   });
-  html += '<div class="wz-actions"><button type="submit" class="wz-btn primary">Valider</button></div></form>';
-  return html;
+  return v;
+}
+// Champs conditionnels : masques (et desactives) tant que leur condition est fausse.
+function _wzConditions(form, champs) {
+  var C = window.WizardContrat; if (!C) return;
+  var v = _wzLire(form, champs);
+  champs.forEach(function(c) {
+    if (!c.condition) return;
+    var bloc = form.querySelector('.wz-field[data-col="'+c.colId.replace(/"/g, '\\"')+'"]');
+    if (!bloc) return;
+    var vis = true;
+    try { vis = C.evaluer(c.condition, v); } catch (e) { vis = true; }
+    bloc.hidden = !vis;
+    bloc.querySelectorAll('input,select,textarea').forEach(function(x){ x.disabled = !vis; });
+  });
+}
+function _wzErreurs(form, erreurs, sid) {
+  var premier = null, n = 0;
+  form.querySelectorAll('.wz-field').forEach(function(bloc) {
+    var col = bloc.getAttribute('data-col');
+    var msg = erreurs && erreurs[col];
+    var slot = bloc.querySelector('.wz-err');
+    if (slot) slot.textContent = msg || '';
+    bloc.querySelectorAll('.wz-input,fieldset').forEach(function(x){ x.setAttribute('aria-invalid', msg ? 'true' : 'false'); });
+    if (msg) { n++; if (!premier) premier = bloc.querySelector('input,select,textarea'); }
+  });
+  var resume = form.querySelector('.wz-form-error');
+  if (resume) resume.textContent = n ? (n === 1 ? '1 champ a corriger.' : n + ' champs a corriger.') : '';
+  if (premier) try { premier.focus(); } catch (e) {}
+  return n;
+}
+function _wzBind(root) {
+  root.querySelectorAll('form[data-wz-form]').forEach(function(form) {
+    if (form._wzLie) return; form._wzLie = true;
+    var cid = form.getAttribute('data-wz-form');
+    var card = _wzCards[cid]; if (!card) return;
+    var champs = _wzChamps(card.step);
+    form.addEventListener('submit', function(ev){ wzSubmitForm(ev, cid); });
+    var maj = function(ev){
+      _wzConditions(form, champs);
+      // L'erreur d'un champ disparait des qu'on le corrige : elle ne doit pas
+      // contredire ce que l'utilisateur vient de saisir.
+      var bloc = ev && ev.target && ev.target.closest ? ev.target.closest('.wz-field') : null;
+      if (bloc) {
+        var slot = bloc.querySelector('.wz-err');
+        if (slot && slot.textContent) {
+          slot.textContent = '';
+          bloc.querySelectorAll('[aria-invalid]').forEach(function(x){ x.setAttribute('aria-invalid', 'false'); });
+          var reste = form.querySelectorAll('.wz-err:not(:empty)').length;
+          var resume = form.querySelector('.wz-form-error');
+          if (resume) resume.textContent = reste ? (reste === 1 ? '1 champ a corriger.' : reste + ' champs a corriger.') : '';
+        }
+      }
+    };
+    form.addEventListener('input', maj);
+    form.addEventListener('change', maj);
+    maj();
+  });
 }
 
+// Clavier de la card bloquante : Echap l'annule (l'agent recoit l'annulation au
+// lieu d'attendre son delai), Tab reste dans le panneau tant qu'il est ouvert.
+document.addEventListener('keydown', function(ev) {
+  if (ev.key !== 'Escape') return;
+  var carte = ev.target && ev.target.closest && ev.target.closest('.fil-carte');
+  if (!carte) return;
+  var id = carte.getAttribute('data-wid'), c = _wzCards[id];
+  if (c && _wzIsBlocking(c.step)) { ev.preventDefault(); wzCancel(id); }
+});
+
 function wzSubmitForm(event, cid) {
-  var vals = {};
-  var missing = [];
-  event.target.querySelectorAll('[name]').forEach(function(el) {
-    var v = (el.type==='checkbox') ? el.checked : el.value.trim();
-    if (el.required && !v && el.type !== 'checkbox') {
-      missing.push(el.name);
-      el.style.borderColor = '#ef4444';
-    } else {
-      el.style.borderColor = '';
-      vals[el.name] = (el.type==='checkbox') ? el.checked : el.value;
-    }
-  });
-  if (missing.length) {
-    var errEl = event.target.querySelector('.wz-form-error');
-    if (!errEl) {
-      errEl = document.createElement('div');
-      errEl.className = 'wz-form-error';
-      errEl.style.cssText = 'color:#ef4444;font-size:12px;margin-top:4px';
-      event.target.querySelector('.wz-actions').before(errEl);
-    }
-    errEl.textContent = 'Champs requis : ' + missing.join(', ');
-    return;
-  }
-  wzPost(cid, 'form', vals);
+  if (event && event.preventDefault) event.preventDefault();
+  var form = event.target.closest ? event.target.closest('form') : event.target;
+  var card = _wzCards[cid];
+  var champs = card ? _wzChamps(card.step) : [];
+  var C = window.WizardContrat;
+  var brut = _wzLire(form, champs);
+  var t = C ? C.typer(champs, brut) : { values: brut, erreurs: {} };
+  if (_wzErreurs(form, t.erreurs, cid)) return;
+  wzPost(cid, 'form', t.values);
 }
 
 function _wzConfirm(step, cid) {
@@ -2262,7 +3595,7 @@ function _wzConfirm(step, cid) {
 }
 
 function _wzProgress(step) {
-  var icons = {done:'✓', active:'→', pending:'·', error:'✗'};
+  var icons = {done:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>', active:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>', pending:'·', error:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
   var html = '';
   if (typeof step.progress === 'number')
     html += '<div class="ctx-progress"><div class="ctx-progress-fill" style="width:'
@@ -2300,7 +3633,7 @@ function _wzProgress(step) {
 }
 
 function _wzInfo(step, cid) {
-  var ICONS = {success:'✓ ',info:'ℹ ',warn:'⚠ ',code:'',default:''};
+  var ICONS = {success:'',info:'',warn:'',code:'',default:''};
   var html = '';
   if (typeof step.progress === 'number')
     html += '<div class="ctx-progress"><div class="ctx-progress-fill" style="width:'
@@ -2486,7 +3819,7 @@ async function wzDiImport(cid) {
     });
     await grist.docApi.applyUserActions([['BulkAddRecord', tbl, rows.map(function(){return null;}), fields]]);
     _wzDiSetProg(cid, 100);
-    _wzDiSetStatus(cid, '✓ '+rows.length+' lignes importées dans '+tbl, 'ok');
+    _wzDiSetStatus(cid, rows.length+' lignes importées dans '+tbl, 'ok');
     setTimeout(function(){_wzDiSetProg(cid,0,false);}, 800);
     wzPost(cid, 'import', {imported: rows.length, table: tbl});
   } catch(e) {
@@ -2609,33 +3942,54 @@ function updatePlanChip(ctx) {
   // Phase chip is now inside the plan banner — update it there
   var chip = document.getElementById('pbChip');
   if (!chip) return;
-  var labels = {qualifying:'Qualif.',assessing:'Explore',designing:'Design',
-    building:'Build',verifying:'Vérif.',done:'Livré'};
+  var labels = {qualifying:'Cadrage',assessing:'Exploration',designing:'Conception',
+    building:'Construction',verifying:'Vérification',done:'Livré'};
   chip.textContent = labels[ctx] || ctx || '';
 }
 
+// Le design system n'a pas d'emoji : ceux qu'un modèle écrit quand même sont retirés de l'affichage
+// (une coche en tête de ligne devient un tiret, le reste disparaît).
+function _sansEmoji(s) {
+  return String(s == null ? '' : s)
+    .replace(/^(\s*)[\u2705\u2714\u2611]\uFE0F?\s*/gm, '$1- ')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/ {2,}/g, ' ');
+}
+
 function appendChatMsg(role, text) {
-  var msgs = document.getElementById('chatMsgs');
+  var msgs = _filEl();
   if (!msgs) return;
-  var sec = document.getElementById('chatSection');
-  if (sec) sec.classList.add('active');
-  document.getElementById('statusPanel').style.display = 'block';
+  if (role !== 'user') { _agentAParle = true; _refletNote(); }
+  _agentActivite(false);
+  var anc = msgs.querySelector('.fil-suites'); if (anc && role === 'user') anc.remove();
   var div = document.createElement('div');
   div.className = 'wz-msg ' + (role === 'user' ? 'user' : 'assistant');
-  var initials = role === 'user' ? 'U' : 'AI';
-  div.innerHTML =
-    '<div class="wz-msg-avatar">'+initials+'</div>' +
-    '<div class="wz-msg-bubble">'+(role==='user'?_wzEsc(text):_wzMd(text))+'</div>';
-  msgs.appendChild(div);
-  msgs.scrollTop = msgs.scrollHeight;
+  if (role !== 'user') text = _sansEmoji(text);
+  div.innerHTML = '<div class="wz-msg-bubble">'+(role==='user'?_wzEsc(text):_wzMd(text))+'</div>';
+  _filInserer(div);
+  return div;
 }
 
 async function sendChat() {
   var inp = document.getElementById('chatInput');
   if (!inp || !inp.value.trim() || inp.disabled) return;
+  if (!_token) { _refletNote(); if (!_registering) reconnecter(); return; }   // le texte reste dans la saisie
+  // Personne d'autre ne pilote ce document : le message démarre l'agent intégré, qui le reçoit aussitôt.
+  // (Le pilote local, une fois lancé, reprend sendChat à son compte : voir harness/render-bridge.js.)
+  if (!_piloteExterne() && window.HarnessConfig && typeof HarnessConfig.demarrer === 'function') {
+    var texte = inp.value.trim();
+    var ok = await HarnessConfig.demarrer();
+    if (!ok) return;                       // réglages ouverts avec ce qui manque ; le texte reste dans la saisie
+    if (inp.value.trim() === texte) { inp.value = ''; inp.style.height = ''; }
+    if (window.HarnessRender) HarnessRender.echoUser(texte);
+    if (window.HarnessAgent) HarnessAgent.userTurn(texte);
+    _refletSaisie();
+    return;
+  }
   var text = inp.value.trim();
   inp.value = '';
   inp.style.height = '';
+  _agentActivite(false);
   try {
     await fetch(BASE+'/chat/'+_token, {
       method:'POST',
@@ -2652,9 +4006,13 @@ function _wzUpdateChatState() {
   var hasBlocking = _wzOrder.some(function(id){
     var c = _wzCards[id]; return c && _wzIsBlocking(c.step);
   });
+  // Agent intégré : on peut répondre à une question en écrivant (« ajuste ceci… ») ; le texte devient la réponse.
+  var parEcrit = hasBlocking && window.HarnessRender && HarnessRender.getDriver && HarnessRender.getDriver() === 'local';
+  if (parEcrit) hasBlocking = false;
   inp.disabled = hasBlocking;
   btn.disabled = hasBlocking;
-  inp.placeholder = hasBlocking ? 'Réponds au formulaire ci-dessus…' : 'Message…';
+  if (typeof _refletSaisie === 'function') setTimeout(_refletSaisie, 0);
+  inp.placeholder = hasBlocking ? 'Réponds d\'abord à la question' : (parEcrit ? 'Réponds à la question, ou écris ta réponse ici' : 'Décris ce que tu veux…');
 }
 
 // Refus explicite d'une card bloquante : l'agent recoit status:'cancelled' et un
@@ -2664,6 +4022,7 @@ async function wzCancel(cid) {
 }
 
 async function wzPost(cid, type, values) {
+  _wzNoterReponse(cid, type, values);
   // La card etait fermee AVANT l'envoi : si le POST echouait, la reponse etait
   // perdue et l'utilisateur n'avait plus aucun moyen de repondre, pendant que
   // l'agent attendait ses 300 s. On ne ferme qu'une fois la reponse acceptee.
@@ -2673,6 +4032,11 @@ async function wzPost(cid, type, values) {
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({step_id: cid, type: type, values: values})
     });
+    if (r.status === 422) {
+      var d = {}; try { d = await r.json(); } catch (e2) {}
+      var f = document.querySelector('form[data-wz-form="'+_wzEsc(cid)+'"]');
+      if (f && d.erreurs) { _wzErreurs(f, d.erreurs, cid); return; }
+    }
     if (!r.ok) throw new Error('HTTP '+r.status);
     closeWizardCard(cid);
   } catch(e) {
@@ -2695,5 +4059,7 @@ async function wzPost(cid, type, values) {
 <script src="/harness/agent-loop.js"></script>
 <script src="/harness/config-panel.js"></script>
 <script src="/harness/boot.js"></script>
+
+<dialog id="apDlg" class="ap-dlg" aria-labelledby="apTitre"></dialog>
 </body>
 </html>

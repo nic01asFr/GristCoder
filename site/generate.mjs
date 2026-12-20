@@ -16,11 +16,13 @@
  * parce que la version recopiée dérive toujours — au moment d'écrire ces lignes,
  * le README annonçait 34 outils et la docstring 32, pour 35 réellement exposés.
  *
- * LA CHARTE EST UNE DONNÉE, PAS DU CODE. `vitrine.json.theme` porte la palette
- * et la typographie ; ce fichier ne connaît aucune couleur en dur. Un produit de
- * la gamme se présente donc avec l'identité de l'application qu'il sert, sans
- * forker le générateur. Ici, le tricolore vient du logo Grist de La Suite
- * numérique et le rythme typographique du DSFR.
+ * LA CHARTE EST UNE DONNÉE, PAS DU CODE. La page suit le design system maison :
+ * polices et forme par `theme/maison.css` (copiée avec la page), couleurs par
+ * `vitrine.json.theme` (clair et sombre, rôles du gabarit commun des vitrines) ;
+ * ce fichier ne connaît aucune couleur en dur. Service hébergé par Grist : la
+ * couleur du service est la principale, le bleu de la marque reste dans le carré.
+ * Ordre de lecture du registre « métier » : promesse, aperçu, usages, capacités,
+ * parcours, puis démarrer et à savoir.
  *
  * Usage : node site/generate.mjs
  */
@@ -34,6 +36,7 @@ const RACINE = path.join(__dirname, "..");
 const VITRINE = path.join(__dirname, "vitrine.json");
 const DIST = path.join(RACINE, "docs");
 const SERVEUR = path.join(RACINE, "grist_coder.py");
+const PROTOCOLE = path.join(RACINE, "gristcoder", "protocole.py");
 const ORIGINE = "https://nic01asfr.github.io";
 
 /* ------------------------------------------------------------------ */
@@ -48,12 +51,14 @@ export function echapper(s) {
     .replace(/"/g, "&quot;");
 }
 
-const CHAMPS_LANGUE = ["nom", "titreHero", "titrePage", "pitch", "tags", "libelles", "points", "produit"];
-const CHAMPS_THEME = ["primaire", "secondaire", "surface", "fond", "encre", "attenue", "bordure", "police", "policeBase", "marque"];
+const CHAMPS_LANGUE = ["nom", "titreHero", "titrePage", "pitch", "description", "tags", "libelles", "points", "produit"];
+const CHAMPS_THEME = ["pack", "clair", "sombre", "marque"];
+/** Rôles de couleur d'une vitrine, par mode : ceux du gabarit commun des vitrines du design system maison. */
+export const ROLES = ["fond", "surface", "douce", "ligne", "encre", "second", "accent", "surAccent", "accentTexte", "accentFond", "bleu", "attention", "attentionFond"];
 
 export function chargerVitrine(fichier = VITRINE) {
   const v = JSON.parse(fs.readFileSync(fichier, "utf8"));
-  for (const k of ["theme", "base", "depot", "langues", "mcp", "distribution"]) {
+  for (const k of ["theme", "base", "depot", "langues", "mcp", "distribution", "hub"]) {
     if (v[k] == null) throw new Error(`vitrine.json : champ requis manquant : ${k}`);
   }
   for (const k of ["installScript", "image", "helmRepo"]) {
@@ -66,6 +71,11 @@ export function chargerVitrine(fichier = VITRINE) {
   }
   for (const k of CHAMPS_THEME) {
     if (!v.theme[k]) throw new Error(`vitrine.json : champ requis manquant : theme.${k}`);
+  }
+  for (const mode of ["clair", "sombre"]) {
+    for (const r of ROLES) {
+      if (!/^#[0-9a-fA-F]{6}$/.test(v.theme[mode][r] || "")) throw new Error(`vitrine.json : theme.${mode}.${r} doit être une couleur #RRGGBB`);
+    }
   }
   if (!v.langues.fr) throw new Error("vitrine.json : la langue fr est obligatoire (page par défaut)");
   for (const [code, l] of Object.entries(v.langues)) {
@@ -154,19 +164,47 @@ function blocTete(v, code, l, inv) {
       return `<link rel="alternate" hreflang="${c}" href="${echapper(u)}">`;
     })
     .join("\n  ");
+  const hub = v.hub;
+  const hubLangue = `${hub.url}${code === "fr" ? "" : `${code}/`}`;
+  const [il, ih] = v.captures?.[0] ? taillePng(path.join(DIST, v.captures[0].fichier)) : [];
+  const auteur = { "@type": "Person", name: v.auteur, url: hub.url };
+  // Le graphe relie la vitrine au hub : l'application fait partie du site nic01asFr, le fil d'Ariane
+  // reprend celui du hub (accueil, famille, projet), et la fiche du hub est une autre page du même projet.
   const jsonld = {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: l.nom,
-    description: l.pitch,
-    applicationCategory: "DeveloperApplication",
-    operatingSystem: "Linux, macOS, Windows",
-    softwareVersion: inv.version,
-    url,
-    codeRepository: v.depot,
-    license: "https://opensource.org/licenses/MIT",
-    author: { "@type": "Person", name: v.auteur },
-    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${url}#application`,
+        name: l.nom,
+        description: l.description,
+        abstract: l.pitch,
+        inLanguage: code,
+        applicationCategory: "BusinessApplication",
+        applicationSubCategory: "Model Context Protocol server",
+        operatingSystem: "Linux, macOS, Windows",
+        softwareVersion: inv.version,
+        url,
+        image: image || undefined,
+        screenshot: v.captures.map((c) => `${ORIGINE}${v.base}${c.fichier}`),
+        featureList: l.points.map((p) => p.titre),
+        codeRepository: v.depot,
+        license: "https://opensource.org/licenses/MIT",
+        isAccessibleForFree: true,
+        author: auteur,
+        isPartOf: { "@type": "WebSite", name: hub.nom, url: hub.url },
+        sameAs: [v.depot, `${hubLangue}${hub.fiche}`],
+        offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: hub.nom, item: hubLangue },
+          { "@type": "ListItem", position: 2, name: hub.famille.nom, item: `${hubLangue}${hub.famille.chemin}` },
+          { "@type": "ListItem", position: 3, name: l.nom, item: url },
+        ],
+      },
+    ],
   };
   // Le littéral fermant de script est coupé : ce fichier n'est pas du HTML, mais
   // la maison coupe partout, pour qu'un copier-coller vers un gabarit ne tronque rien.
@@ -174,31 +212,35 @@ function blocTete(v, code, l, inv) {
   return `  <link rel="canonical" href="${echapper(url)}">
   ${alternes}
   <link rel="alternate" hreflang="x-default" href="${echapper(ORIGINE + v.base)}">
-  <meta name="theme-color" content="${echapper(v.theme.primaire)}">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="${echapper(v.theme.clair.fond)}">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${echapper(v.theme.sombre.fond)}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="${echapper(l.nom)}">
+  <meta property="og:site_name" content="${echapper(v.hub.nom)}">
   <meta property="og:locale" content="${code === "fr" ? "fr_FR" : "en_US"}">
   <meta property="og:url" content="${echapper(url)}">
   <meta property="og:title" content="${echapper(l.titrePage)}">
-  <meta property="og:description" content="${echapper(l.pitch)}">
-  ${image ? `<meta property="og:image" content="${echapper(image)}">` : ""}
+  <meta property="og:description" content="${echapper(l.description)}">
+  ${image ? `<meta property="og:image" content="${echapper(image)}">
+  <meta property="og:image:alt" content="${echapper(v.captures[0][code] || "")}">${il ? `
+  <meta property="og:image:width" content="${il}">
+  <meta property="og:image:height" content="${ih}">` : ""}
+  <meta name="twitter:image" content="${echapper(image)}">` : ""}
   <meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}">
   <meta name="twitter:title" content="${echapper(l.titrePage)}">
-  <meta name="twitter:description" content="${echapper(l.pitch)}">
+  <meta name="twitter:description" content="${echapper(l.description)}">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
   ${script}`;
 }
 
 /**
- * La marque du produit, telle qu'elle apparaît déjà dans le widget : deux
- * chevrons encadrant le point d'état, puis « Coder ». Le point est vert parce
- * que, dans le widget, vert veut dire connecté — la vitrine montre donc le
- * produit dans l'état où l'utilisateur le voit quand tout va bien.
+ * La marque maison : le carré à quatre briques, trois bleues, le coin à la couleur du service ;
+ * puis la signature et le nom du service. Les couleurs viennent des variables posées par le thème.
  */
-function blocMarque(t) {
-  const m = t.marque;
-  const chevron = (points) =>
-    `<svg width="7" height="14" viewBox="0 0 24 24" fill="none" stroke="${echapper(m.chevrons)}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="${points}"/></svg>`;
-  return `<span class="marque">${chevron("14 6 8 12 14 18")}<span class="point"></span>${chevron("10 18 16 12 10 6")}<b>${echapper(m.libelle)}</b></span>`;
+function blocMarque(t, hubUrl, titre) {
+  const brique = (x, y, remplissage, extra = "") =>
+    `<rect x="${x}" y="${y}" width="8" height="8" rx="1.5" fill="${remplissage}"${extra}/>`;
+  const carre = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">${brique(1, 1, "var(--v-accent)")}${brique(11, 1, "var(--v-bleu)")}${brique(1, 11, "var(--v-bleu)")}${brique(11, 11, "var(--v-bleu)", ' opacity=".55"')}</svg>`;
+  return `<span class="marque"><a class="signature" href="${echapper(hubUrl)}" title="${echapper(titre)}">${carre}<span>${echapper(t.marque.signature)}</span></a><b>${echapper(t.marque.libelle)}</b></span>`;
 }
 
 function blocSecurite(l) {
@@ -206,7 +248,7 @@ function blocSecurite(l) {
   if (!s?.items?.length) return "";
   return `<section class="bande alt" id="securite">
   <div class="wrap">
-    ${surtitre(s.surtitre, "rouge")}
+    ${surtitre(s.surtitre, "bleu")}
     <h2>${echapper(s.titre)}</h2>
     <p class="accroche">${echapper(s.chapo)}</p>
     <div class="garde-grid">
@@ -255,7 +297,7 @@ ${chiffres.map((c) => `      <div><strong>${echapper(c.valeur)}</strong><span>${
     <p class="note">${echapper(l.libelles.inventaireNote)}</p>
     <dl class="ident">
       <dt>${echapper(l.libelles.identifiant)}</dt><dd><code>${echapper(m.identifiant)}</code></dd>
-      <dt>Transport</dt><dd><code>${echapper(m.transport)}</code> — ${echapper(m.spec)}, ${echapper(l.libelles.sur)} <code>${echapper(m.endpoint)}</code></dd>
+      <dt>Transport</dt><dd><code>${echapper(m.transport)}</code>, ${echapper(m.spec)}, ${echapper(l.libelles.sur)} <code>${echapper(m.endpoint)}</code></dd>
       <dt>Image</dt><dd><code>${echapper(m.image)}</code></dd>
     </dl>
     <div class="clients">
@@ -273,6 +315,7 @@ ${l.points.map((p) => `      <li><b>${echapper(p.titre)}</b><span>${echapper(p.t
 
 function blocCaptures(v, code, l) {
   if (!v.captures?.length) return "";
+  // La première capture est l'image principale, dans le haut de page ; la galerie montre les autres.
   // La page francaise est a la racine du site, les autres langues un cran plus bas.
   const vers = code === "fr" ? "" : "../";
   return `<section class="bande alt" id="captures">
@@ -281,6 +324,7 @@ function blocCaptures(v, code, l) {
     <h2>${echapper(l.libelles.captures)}</h2>
     <div class="shots">
 ${v.captures
+  .slice(1)
   .map(
     (c) => `      <figure>
         <img src="${echapper(vers + c.fichier)}" alt="${echapper(c[code] || "")}" loading="lazy">
@@ -291,6 +335,28 @@ ${v.captures
     </div>
   </div>
 </section>`;
+}
+
+/** Largeur et hauteur d'un PNG, lues dans son en-tête (réserve la place de l'image avant son chargement). */
+function taillePng(fichier) {
+  try {
+    const b = fs.readFileSync(fichier);
+    return b.toString("ascii", 12, 16) === "IHDR" ? [b.readUInt32BE(16), b.readUInt32BE(20)] : [];
+  } catch {
+    return [];
+  }
+}
+
+/** L'image principale : la capture qui présente le service au mieux (la première de la liste), avec sa légende. */
+function blocImagePrincipale(v, code) {
+  const c = v.captures?.[0];
+  if (!c) return "";
+  const vers = code === "fr" ? "" : "../";
+  const [l, h] = taillePng(path.join(DIST, c.fichier));
+  return `<figure class="hero-image">
+        <img src="${echapper(vers + c.fichier)}" alt="${echapper(c[code] || "")}"${l ? ` width="${l}" height="${h}"` : ""}>
+        <figcaption>${echapper(c[code] || "")}</figcaption>
+      </figure>`;
 }
 
 function blocFonctionnalites(l) {
@@ -338,27 +404,54 @@ ${s.etapes
     <p class="note">${echapper(opt)}</p>
     <p class="note">${echapper(s.noteImage)} <code>${echapper(d.image)}:&lt;version&gt;</code> (voir <a href="${echapper(v.depot)}">GitHub Packages</a>).</p>
     <p class="note">${echapper(s.noteHelm)} <code>${echapper(d.helmRepo)}</code></p>
-    <p class="note"><a href="${echapper(d.chartDoc || v.depot)}">${echapper(l.libelles.lienSspcloud)} — chart Helm</a></p>
+    <p class="note"><a href="${echapper(d.chartDoc || v.depot)}">${echapper(l.libelles.lienSspcloud)} (chart Helm)</a></p>
   </div>
 </section>`;
 }
 
-function blocSequence(l) {
+/**
+ * Le parcours en images : un carrousel d'étapes, chaque étape une capture réelle et son texte.
+ * Sans script, la piste défile au doigt ou au clavier et les numéros sont des ancres ; le script
+ * ajoute les boutons précédent / suivant et suit l'étape visible.
+ */
+function blocSequence(l, code) {
   const produit = l.produit;
+  const vers = code === "fr" ? "" : "../";
+  const n = produit.sequence.length;
+  const nav = produit.sequence
+    .map((s, i) => `<li><a href="#etape-${i + 1}"${i === 0 ? ' aria-current="step"' : ""}><span class="n">${i + 1}</span><span class="t">${echapper(s.titre)}</span></a></li>`)
+    .join("");
+  const diapos = produit.sequence
+    .map((s, i) => {
+      const [lg, h] = s.image ? taillePng(path.join(DIST, s.image)) : [];
+      const img = s.image
+        ? `<img src="${echapper(vers + s.image)}" alt="${echapper(s.titre)}"${lg ? ` width="${lg}" height="${h}"` : ""} loading="lazy">`
+        : "";
+      return `      <figure class="diapo" id="etape-${i + 1}" aria-label="${i + 1} / ${n}">${img}<figcaption><b><span class="n">${i + 1}</span>${echapper(s.titre)}</b><p>${echapper(s.texte)}</p></figcaption></figure>`;
+    })
+    .join("\n");
+  const script = `<script>(function(){var c=document.querySelector('[data-carrousel]');if(!c)return;var p=c.querySelector('.piste'),d=[].slice.call(p.children),a=[].slice.call(c.querySelectorAll('.etapes-nav a')),pos=c.querySelector('[data-pos]'),cmd=c.querySelector('.commandes');cmd.hidden=false;
+function i(){return Math.round(p.scrollLeft/p.clientWidth);}
+function aller(k){k=Math.max(0,Math.min(d.length-1,k));p.scrollTo({left:k*p.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+function maj(){var k=i();a.forEach(function(x,j){if(j===k)x.setAttribute('aria-current','step');else x.removeAttribute('aria-current');});pos.textContent=(k+1)+' / '+d.length;c.querySelector('[data-prec]').disabled=k===0;c.querySelector('[data-suiv]').disabled=k===d.length-1;}
+a.forEach(function(x,j){x.addEventListener('click',function(e){e.preventDefault();aller(j);});});
+c.querySelector('[data-prec]').addEventListener('click',function(){aller(i()-1);});c.querySelector('[data-suiv]').addEventListener('click',function(){aller(i()+1);});
+p.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();aller(i()+1);}if(e.key==='ArrowLeft'){e.preventDefault();aller(i()-1);}});
+var t;p.addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(maj,80);});maj();})();</` + `script>`;
   return `<section class="bande alt" id="parcours">
   <div class="wrap">
     ${surtitre(l.libelles.surtitreParcours)}
     <h2>${echapper(produit.titreSequence)}</h2>
-    <ol class="sequence">
-${produit.sequence
-  .map(
-    (s, i) =>
-      `      <li><span class="n">${i + 1}</span><div><b>${echapper(s.titre)}</b><p>${echapper(s.texte)}</p></div></li>`
-  )
-  .join("\n")}
-    </ol>
+    <div class="carrousel" data-carrousel>
+      <ol class="etapes-nav" aria-label="${echapper(l.libelles.etapes)}">${nav}</ol>
+      <div class="piste" tabindex="0" role="group" aria-label="${echapper(l.libelles.etapes)}">
+${diapos}
+      </div>
+      <div class="commandes" hidden><button type="button" class="btn ghost" data-prec aria-label="${echapper(l.libelles.precedent)}">${echapper(l.libelles.precedentCourt)}</button><span data-pos aria-live="polite">1 / ${n}</span><button type="button" class="btn ghost" data-suiv aria-label="${echapper(l.libelles.suivant)}">${echapper(l.libelles.suivantCourt)}</button></div>
+    </div>
   </div>
-</section>`;
+</section>
+${script}`;
 }
 
 function blocContextes(l) {
@@ -417,19 +510,9 @@ ${j.map((x) => `      <div><b>${echapper(x.version)}</b><p>${echapper(x.texte)}<
 /* Rendu                                                               */
 /* ------------------------------------------------------------------ */
 
-function policeMarianne(theme) {
-  const face = (poids, fichier) => `    @font-face {
-      font-family: "${theme.police}";
-      src: url("${theme.policeBase}${fichier}") format("woff2");
-      font-weight: ${poids};
-      font-style: normal;
-      font-display: swap;
-    }`;
-  return [
-    face(400, "Marianne-Regular.woff2"),
-    face(500, "Marianne-Medium.woff2"),
-    face(700, "Marianne-Bold.woff2"),
-  ].join("\n");
+/** Les variables de couleur d'un mode, préfixées --v- comme dans le gabarit commun des vitrines. */
+function variables(couleurs) {
+  return ROLES.map((r) => `--v-${r.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}: ${echapper(couleurs[r])};`).join(" ");
 }
 
 export function rendreHtml(v, code, inv, maj) {
@@ -441,226 +524,154 @@ export function rendreHtml(v, code, inv, maj) {
   const depotCourt = v.depot.replace(/^https?:\/\//, "");
 
   return `<!DOCTYPE html>
-<html lang="${echapper(code)}">
+<html lang="${echapper(code)}" data-pack="${echapper(t.pack)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${echapper(l.titrePage)}</title>
-  <meta name="description" content="${echapper(l.pitch)}">
+  <meta name="description" content="${echapper(l.description)}">
 ${blocTete(v, code, l, inv)}
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="${code === "fr" ? "" : "../"}theme/maison.css">
   <style>
-${policeMarianne(t)}
-    :root {
-      --bleu: ${echapper(t.primaire)};
-      --rouge: ${echapper(t.secondaire)};
-      --surface: ${echapper(t.surface)};
-      --fond: ${echapper(t.fond)};
-      --encre: ${echapper(t.encre)};
-      --attenue: ${echapper(t.attenue)};
-      --bordure: ${echapper(t.bordure)};
-      --police: "${echapper(t.police)}", "Segoe UI", system-ui, sans-serif;
-    }
+    /* Design system maison : polices et forme par theme/maison.css (copie de la référence), couleurs de la vitrine
+       ci-dessous (clair, puis sombre selon le système). Aucune couleur hors de ces variables. */
+    :root { color-scheme: light dark; ${variables(t.clair)} }
+    @media (prefers-color-scheme: dark) { :root { ${variables(t.sombre)} } }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
+    section[id], .diapo { scroll-margin-top: 4.5rem; }
     body {
       margin: 0;
-      font-family: var(--police);
+      font-family: var(--ff-texte, "Atkinson Hyperlegible", system-ui, sans-serif);
       font-size: 1.0625rem;
       line-height: 1.6;
-      color: var(--encre);
-      background: var(--fond);
-      -webkit-font-smoothing: antialiased;
+      color: var(--v-encre);
+      background: var(--v-fond);
     }
-    a { color: var(--bleu); }
-    .wrap { width: min(1080px, calc(100% - 3rem)); margin: 0 auto; }
+    h1, h2, h3 { font-family: var(--ff-titre, Figtree, system-ui, sans-serif); text-wrap: balance; color: var(--v-encre); }
+    a { color: var(--v-accent-texte); }
+    :focus-visible { outline: 2px solid var(--v-encre); outline-offset: 2px; }
+    .wrap { width: min(72rem, calc(100% - 3rem)); margin: 0 auto; }
 
-    /* Le filet tricolore reprend le logo Grist de La Suite : bleu, blanc, rouge. */
-    .tricolore { display: flex; height: 4px; }
-    .tricolore i { flex: 1; }
-    .tricolore i:nth-child(1) { background: var(--bleu); }
-    .tricolore i:nth-child(2) { background: var(--fond); }
-    .tricolore i:nth-child(3) { background: var(--rouge); }
+    .entete { position: sticky; top: 0; z-index: 2; background: var(--v-surface); border-bottom: 1px solid var(--v-ligne); }
+    .barre { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; }
+    .marque { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; }
+    .marque .signature { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--v-encre); text-decoration: none; min-height: 2.75rem; }
+    .marque .signature:hover span { text-decoration: underline; }
+    .marque b { font-weight: 600; padding-left: 0.75rem; border-left: 1px solid var(--v-ligne); }
+    .barre a { color: var(--v-second); font-size: 0.9375rem; display: inline-flex; align-items: center; min-height: 2.75rem; }
+    .barre a:hover { color: var(--v-encre); }
 
-    .barre {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.9rem 0;
-      border-bottom: 1px solid var(--bordure);
-    }
-    .marque { display: flex; align-items: center; gap: 4px; font-size: 0.95rem; }
-    .marque b { color: ${echapper(t.marque.chevrons)}; font-weight: 700; letter-spacing: 0.01em; margin-left: 3px; }
-    .marque .point {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: ${echapper(t.marque.point)};
-      box-shadow: 0 0 0 2px ${echapper(t.marque.point)}2e;
-    }
-    .barre a { color: var(--attenue); text-decoration: none; font-size: 0.9rem; }
-    .barre a:hover { color: var(--bleu); }
-
-    header.hero { padding: clamp(3rem, 8vw, 5.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
-    .brand {
-      font-size: clamp(2.4rem, 6vw, 3.75rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.05;
-      margin: 0 0 1.1rem;
-      max-width: 20ch;
-    }
-    .pitch { font-size: clamp(1.05rem, 2vw, 1.3rem); max-width: 46rem; color: #3a3a3a; margin: 0 0 1.75rem; }
+    header.hero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(2.5rem, 6vw, 4rem); }
+    .hero-grille { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+    .hero-image { margin: 0; }
+    .hero-image img { width: 100%; height: auto; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); box-shadow: 0 12px 40px color-mix(in srgb, var(--v-encre) 14%, transparent); }
+    .hero-image figcaption { color: var(--v-second); font-size: 0.9375rem; margin-top: 0.6rem; }
+    @media (max-width: 900px) { .hero-grille { grid-template-columns: 1fr; } }
+    .brand { font-size: clamp(2.25rem, 5.5vw, 2.5rem); font-weight: 700; line-height: 1.1; margin: 0 0 1.1rem; max-width: 22ch; }
+    .pitch { font-size: 1.125rem; line-height: 1.5; max-width: 40rem; color: var(--v-second); margin: 0 0 1.75rem; }
     .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
-    .tag {
-      font-size: 0.75rem;
-      font-weight: 500;
-      letter-spacing: 0.02em;
-      padding: 0.3rem 0.7rem;
-      border-radius: 999px;
-      background: var(--surface);
-      color: var(--bleu);
-    }
+    .tag { font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--v-accent-fond); color: var(--v-accent-texte); }
     .cta { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-    .btn {
-      font-family: var(--police);
-      font-weight: 500;
-      text-decoration: none;
-      padding: 0.75rem 1.35rem;
-      border-radius: 4px;
-      display: inline-block;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .btn.primary { background: var(--bleu); color: #fff; }
-    .btn.primary:hover { background: #1b2f96; }
-    .btn.ghost { border: 1px solid var(--bleu); color: var(--bleu); }
-    .btn.ghost:hover { background: var(--surface); }
+    .btn { font-weight: 600; text-decoration: none; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 3px; display: inline-flex; align-items: center; }
+    .btn.primary { background: var(--v-accent); color: var(--v-sur-accent); }
+    .btn.primary:hover { background: var(--v-accent-texte); color: var(--v-fond); }
+    .btn.ghost { border: 1.5px solid var(--v-ligne); color: var(--v-encre); background: var(--v-surface); }
+    .btn.ghost:hover { border-color: var(--v-second); }
 
-    .bande { padding: clamp(2.75rem, 6vw, 4.5rem) 0; }
-    .bande.alt { background: var(--surface); }
-    .surtitre {
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--bleu);
-      margin: 0 0 0.6rem;
-    }
-    .surtitre.rouge { color: var(--rouge); }
-    h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 700; letter-spacing: -0.02em; margin: 0 0 1.6rem; }
-    h3 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.5rem; }
-    .accroche { font-size: 1.15rem; max-width: 46rem; color: #3a3a3a; margin: -0.6rem 0 2rem; }
+    .bande { padding: clamp(2.75rem, 6vw, 4.5rem) 0; border-top: 1px solid var(--v-ligne); }
+    .bande.alt { background: var(--v-douce); }
+    .surtitre { font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v-accent-texte); margin: 0 0 0.5rem; }
+    .surtitre.bleu { color: var(--v-bleu); }
+    h2 { font-size: clamp(1.5rem, 3vw, 1.75rem); font-weight: 700; line-height: 1.2; margin: 0 0 1.5rem; max-width: 30ch; }
+    h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.3; margin: 0 0 0.5rem; }
+    .accroche { font-size: 1.125rem; max-width: 40rem; color: var(--v-second); margin: -0.5rem 0 2rem; }
 
     .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
-    .chiffres div { padding: 1.2rem 1.3rem; background: var(--fond); border: 1px solid var(--bordure); border-top: 3px solid var(--bleu); border-radius: 4px; }
-    .bande:not(.alt) .chiffres div { background: var(--surface); border-color: transparent; }
-    .chiffres strong { font-size: 2.1rem; font-weight: 700; display: block; line-height: 1.1; color: var(--bleu); letter-spacing: -0.03em; }
-    .chiffres span { color: var(--attenue); font-size: 0.9rem; }
-    .note { color: var(--attenue); font-size: 0.9rem; margin: 1rem 0 0; max-width: 46rem; }
+    .chiffres div { padding: 1.2rem 1.3rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .chiffres strong { font-family: var(--ff-titre, inherit); font-size: 1.75rem; font-weight: 700; display: block; line-height: 1.1; color: var(--v-accent-texte); font-variant-numeric: tabular-nums; }
+    .chiffres span { color: var(--v-second); font-size: 0.9375rem; }
+    .note { color: var(--v-second); font-size: 0.9375rem; margin: 1rem 0 0; max-width: 46rem; }
 
-    .ident { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 2rem 0 0; font-size: 0.95rem; }
-    .ident dt { font-weight: 700; color: var(--attenue); }
+    .ident { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 2rem 0 0; font-size: 0.9375rem; }
+    .ident dt { font-weight: 700; color: var(--v-second); }
     .ident dd { margin: 0; }
-    code { font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.9em; }
+    code { font-family: var(--ff-code, "JetBrains Mono", ui-monospace, monospace); font-size: 0.875rem; }
     .clients { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.2rem; margin-top: 2rem; }
     .clients article { min-width: 0; }
-    .clients pre {
-      margin: 0;
-      padding: 1rem 1.1rem;
-      background: #1b1b35;
-      color: #f4f4fb;
-      border-radius: 4px;
-      overflow-x: auto;
-      font-size: 0.82rem;
-      line-height: 1.55;
-    }
+    .clients pre { margin: 0; padding: 1rem 1.1rem; background: var(--v-surface); color: var(--v-encre); border: 1px solid var(--v-ligne); border-radius: 3px; overflow-x: auto; font-size: 0.875rem; line-height: 1.55; }
 
     .points { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.4rem; }
-    .points li { display: grid; gap: 0.3rem; padding-left: 1.1rem; border-left: 3px solid var(--bleu); }
-    .points b { font-size: 1.05rem; }
-    .points span { color: #3a3a3a; }
+    .points li { display: grid; gap: 0.3rem; padding-left: 1.1rem; border-left: 3px solid var(--v-accent); }
+    .points b { font-size: 1.0625rem; }
+    .points span { color: var(--v-second); }
 
     .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
     .shots figure { margin: 0; }
-    .shots img { width: 100%; display: block; border: 1px solid var(--bordure); border-radius: 4px; background: var(--fond); }
-    .shots figcaption { color: var(--attenue); font-size: 0.88rem; margin-top: 0.6rem; }
+    .shots img { width: 100%; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); }
+    .shots figcaption { color: var(--v-second); font-size: 0.9375rem; margin-top: 0.6rem; }
 
     .feat-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .feat-list article {
-      padding: 1.4rem 1.5rem;
-      background: var(--surface);
-      border-radius: 4px;
-      border-top: 3px solid var(--bleu);
-    }
-    .bande.alt .feat-list article { background: var(--fond); }
-    .feat-list h3 { color: var(--bleu); }
-    .feat-list p { margin: 0; color: #3a3a3a; }
-    .pour-qui { margin-top: 0.8rem !important; font-size: 0.9rem; color: var(--attenue) !important; }
+    .feat-list article { padding: 1.4rem 1.5rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .feat-list p { margin: 0; color: var(--v-second); }
+    .pour-qui { margin-top: 0.8rem !important; font-size: 0.9375rem; }
 
-    .sequence { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem; counter-reset: etape; }
+    .carrousel { display: grid; gap: 1.25rem; }
+    .etapes-nav { list-style: none; padding: 0; margin: 0; display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: thin; }
+    .etapes-nav a { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem 0 0.375rem; border: 1px solid var(--v-ligne); border-radius: 999px; background: var(--v-surface); color: var(--v-encre); text-decoration: none; font-size: 0.9375rem; white-space: nowrap; }
+    .etapes-nav a[aria-current] { border-color: var(--v-accent-texte); background: var(--v-accent-fond); font-weight: 700; }
+    .etapes-nav .n, .diapo .n { width: 1.875rem; height: 1.875rem; flex: none; display: inline-grid; place-items: center; border-radius: 999px; background: var(--v-accent); color: var(--v-sur-accent); font-weight: 700; font-size: 0.9375rem; }
+    .piste { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; border-radius: 4px; }
+    .piste:focus-visible { outline: 2px solid var(--v-encre); outline-offset: 4px; }
+    .diapo { margin: 0; scroll-snap-align: start; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem; align-items: center; padding-right: 0.25rem; }
+    .diapo img { width: 100%; height: auto; display: block; border: 1px solid var(--v-ligne); border-radius: 4px; background: var(--v-surface); }
+    .diapo b { display: flex; align-items: center; gap: 0.625rem; font-family: var(--ff-titre, inherit); font-size: 1.375rem; line-height: 1.25; margin-bottom: 0.75rem; }
+    .diapo p { margin: 0; color: var(--v-second); font-size: 1.0625rem; }
+    .commandes { display: flex; align-items: center; gap: 1rem; }
+    .commandes [data-pos] { color: var(--v-second); font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: center; }
+    .commandes button:disabled { opacity: 0.5; cursor: default; }
+    @media (max-width: 760px) { .diapo { grid-template-columns: 1fr; } .etapes-nav .t { display: none; } .etapes-nav a { padding: 0 0.375rem; } .etapes-nav a[aria-current] .t { display: inline; } .etapes-nav a[aria-current] { padding-right: 0.875rem; } }
+    .sequence { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem; }
     .sequence li { display: grid; grid-template-columns: 2.6rem 1fr; gap: 1rem; align-items: start; }
-    .sequence .n {
-      width: 2.1rem;
-      height: 2.1rem;
-      display: grid;
-      place-items: center;
-      border-radius: 999px;
-      background: var(--bleu);
-      color: #fff;
-      font-weight: 700;
-      font-size: 0.95rem;
-    }
-    .sequence b { font-size: 1.05rem; }
-    .sequence p { margin: 0.15rem 0 0; color: #3a3a3a; }
+    .sequence .n { width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border-radius: 999px; background: var(--v-accent); color: var(--v-sur-accent); font-weight: 700; font-size: 0.9375rem; }
+    .sequence b { font-size: 1.0625rem; }
+    .sequence p { margin: 0.15rem 0 0; color: var(--v-second); }
 
-    .garde-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
-    .garde-grid article { padding: 1.3rem 1.4rem; background: var(--fond); border-radius: 4px; }
-    .garde-grid h3 { color: var(--bleu); font-size: 1.02rem; }
-    .garde-grid p { margin: 0; color: #3a3a3a; }
-    .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; }
-    .ctx-grid article { padding: 1.4rem 1.5rem; border: 1px solid var(--bordure); border-radius: 4px; }
-    .ctx-grid p { color: #3a3a3a; margin: 0; }
-    .pourquoi { color: var(--attenue) !important; font-size: 0.92rem; margin-top: 0.8rem !important; padding-top: 0.8rem; border-top: 1px solid var(--bordure); }
+    .garde-grid, .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; }
+    .garde-grid article, .ctx-grid article { padding: 1.3rem 1.4rem; background: var(--v-surface); border: 1px solid var(--v-ligne); border-radius: 4px; }
+    .garde-grid p, .ctx-grid p { margin: 0; color: var(--v-second); }
+    .pourquoi { font-size: 0.9375rem; margin-top: 0.8rem !important; padding-top: 0.8rem; border-top: 1px solid var(--v-ligne); }
 
-    .encart { padding: 1.8rem 2rem; background: var(--surface); border-left: 4px solid var(--bleu); border-radius: 4px; }
+    .encart { padding: 1.8rem 2rem; background: var(--v-attention-fond); border-left: 4px solid var(--v-attention); border-radius: 4px; }
     .encart h2 { margin-bottom: 0.8rem; }
-    .encart p { color: #3a3a3a; max-width: 52rem; }
+    .encart p { max-width: 52rem; }
     .cta-line { margin-bottom: 0; }
 
     .journal { display: grid; gap: 1.1rem; }
     .journal div { display: grid; grid-template-columns: 4rem 1fr; gap: 1rem; align-items: baseline; }
-    .journal b { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; color: var(--bleu); }
-    .journal p { margin: 0; color: #3a3a3a; }
+    .journal b { font-family: var(--ff-code, ui-monospace, monospace); font-size: 0.875rem; color: var(--v-accent-texte); }
+    .journal p { margin: 0; color: var(--v-second); }
 
-    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--bordure); color: var(--attenue); font-size: 0.9rem; }
+    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--v-ligne); background: var(--v-surface); color: var(--v-second); font-size: 0.9375rem; }
     footer p { margin: 0 0 0.4rem; }
 
     @media (max-width: 560px) {
       .ident { grid-template-columns: 1fr; gap: 0.1rem 0; }
       .ident dd { margin-bottom: 0.7rem; }
       .journal div { grid-template-columns: 1fr; gap: 0.1rem; }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .hero .brand, .hero .pitch, .hero .tags, .hero .cta { animation: rise 0.6s ease both; }
-      .hero .pitch { animation-delay: 0.06s; }
-      .hero .tags { animation-delay: 0.1s; }
-      .hero .cta { animation-delay: 0.14s; }
-      @keyframes rise {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: none; }
-      }
+      .marque .signature span { display: none; }
+      .marque b { padding-left: 0; border-left: 0; }
     }
   </style>
 </head>
 <body>
-  <div class="tricolore"><i></i><i></i><i></i></div>
-  <div class="wrap barre">
-    ${blocMarque(t)}
+  <div class="entete"><div class="wrap barre">
+    ${blocMarque(t, `${v.hub.url}${code === "fr" ? "" : `${code}/`}`, l.libelles.retourHub)}
     <a href="${echapper(urlAutre)}">${echapper(l.libelles.autreLangue)}</a>
-  </div>
+  </div></div>
   <header class="hero">
-    <div class="wrap">
+    <div class="wrap hero-grille">
+      <div>
       <h1 class="brand">${echapper(l.titreHero)}</h1>
       <p class="pitch">${echapper(l.pitch)}</p>
       <div class="tags">${tags}</div>
@@ -669,10 +680,11 @@ ${policeMarianne(t)}
         <a class="btn ghost" href="#sspcloud">${echapper(l.libelles.lienSspcloud)}</a>
         <a class="btn ghost" href="#mcp">${echapper(l.libelles.demarrer)}</a>
       </div>
+      </div>
+      ${blocImagePrincipale(v, code)}
     </div>
   </header>
   <main>
-    ${blocInventaire(v, l, inv)}
     <section class="bande alt" id="promesse">
       <div class="wrap">
         ${surtitre(l.libelles.surtitrePromesse)}
@@ -682,24 +694,150 @@ ${policeMarianne(t)}
       </div>
     </section>
     ${blocCaptures(v, code, l)}
-    ${blocFonctionnalites(l)}
-    ${blocSspcloud(v, l)}
-    ${blocSequence(l)}
     ${blocContextes(l)}
+    ${blocFonctionnalites(l)}
+    ${blocSequence(l, code)}
     ${blocSecurite(l)}
+    ${blocSspcloud(v, l)}
+    ${blocInventaire(v, l, inv)}
     ${blocEncart(l)}
     ${blocJournal(l)}
   </main>
   <footer>
     <div class="wrap">
-      <p>${echapper(l.nom)} — ${echapper(v.licence)} · <a href="${echapper(v.depot)}">${echapper(depotCourt)}</a>${maj ? ` · ${echapper(l.libelles.majLe)} ${echapper(maj)}` : ""}</p>
+      <p>${echapper(l.nom)} · ${echapper(v.licence)} · <a href="${echapper(v.depot)}">${echapper(depotCourt)}</a>${maj ? ` · ${echapper(l.libelles.majLe)} ${echapper(maj)}` : ""}</p>
       <p>${echapper(l.libelles.piedNote)}</p>
+      <p><a href="${code === "fr" ? "" : "../"}llms.txt">llms.txt</a> · <a href="${code === "fr" ? "" : "../"}SKILL.md">SKILL.md</a> · <a href="${code === "fr" ? "" : "../"}fiche-capacites.json">fiche-capacites.json</a> · <a href="${echapper(v.depot)}#readme">README</a></p>
+      <p><a href="${echapper(`${v.hub.url}${code === "fr" ? "" : `${code}/`}${v.hub.fiche}`)}">${echapper(l.libelles.ficheHub)}</a> · <a href="${echapper(`${v.hub.url}${code === "fr" ? "" : `${code}/`}${v.hub.famille.chemin}`)}">${echapper(v.hub.famille.nom)}</a> · <a href="${echapper(`${v.hub.url}${code === "fr" ? "" : `${code}/`}`)}">${echapper(l.libelles.tousProjets)}</a></p>
     </div>
   </footer>
 <script src="https://nic01asfr.github.io/reseau.js" data-projet="gristcoder" defer></script>
 </body>
 </html>
 `;
+}
+
+/**
+ * Les outils tels que le protocole les annonce aux clients : nom, intitulé, nature (lecture, écriture,
+ * peut supprimer), relus dans OUTILS_META. Même principe que l'inventaire : jamais recopiés à la main.
+ */
+export function outilsAnnonces(fichier = PROTOCOLE) {
+  const src = fs.readFileSync(fichier, "utf8");
+  const bloc = src.slice(src.indexOf("OUTILS_META = {"), src.indexOf("\n}", src.indexOf("OUTILS_META = {")));
+  const outils = [...bloc.matchAll(/^\s{4}"([a-z_]+)":\s*\("([^"]+)",\s*([^)]*)\)/gm)].map(([, nom, titre, hints]) => ({
+    nom, titre, nature: /_D\b/.test(hints) ? "suppression" : /_E\b/.test(hints) ? "ecriture" : "lecture",
+  }));
+  if (!outils.length) throw new Error("protocole.py : OUTILS_META introuvable ou vide");
+  return outils;
+}
+
+/** llms.txt : ce que la vitrine publie pour les agents, relu par le hub (même domaine). */
+export function rendreLlms(v, code, inv, outils) {
+  const l = v.langues[code];
+  const fr = code === "fr";
+  const nature = { lecture: fr ? "lecture" : "read", ecriture: fr ? "écriture" : "write", suppression: fr ? "peut écraser ou supprimer" : "may overwrite or delete" };
+  const page = `${ORIGINE}${v.base}${fr ? "" : `${code}/`}`;
+  return [
+    `# ${l.nom}`,
+    "",
+    `> ${l.pitch}`,
+    "",
+    fr
+      ? `Version ${inv.version}. ${inv.outils} outils MCP, ${inv.prompts} prompts, ${inv.ressources} ressources, comptés dans le code à chaque génération de la page.`
+      : `Version ${inv.version}. ${inv.outils} MCP tools, ${inv.prompts} prompts, ${inv.ressources} resources, counted in the code each time the page is generated.`,
+    "",
+    fr ? "## Comment l'appeler" : "## How to call it",
+    "",
+    fr
+      ? `- Serveur MCP (${v.mcp.transport}, protocole ${v.mcp.spec}) : point d'accès ${v.mcp.endpoint} du serveur déployé.`
+      : `- MCP server (${v.mcp.transport}, protocol ${v.mcp.spec}): endpoint ${v.mcp.endpoint} of the deployed server.`,
+    fr
+      ? "- Authentification : en-tête Authorization: Bearer <clé API Grist> et X-Grist-Site, ou OAuth 2.1."
+      : "- Authentication: Authorization: Bearer <Grist API key> header and X-Grist-Site, or OAuth 2.1.",
+    fr
+      ? `- Installation sur SSPCloud : ${v.distribution.installScript} ; image ${v.distribution.image} ; chart Helm ${v.distribution.helmRepo}.`
+      : `- Install on SSPCloud: ${v.distribution.installScript}; image ${v.distribution.image}; Helm chart ${v.distribution.helmRepo}.`,
+    fr ? "- Premier outil à appeler : `sessions_list`." : "- First tool to call: `sessions_list`.",
+    fr ? `- Consignes pour un client MCP : ${ORIGINE}${v.base}SKILL.md ; fiche de capacités : ${ORIGINE}${v.base}fiche-capacites.json.`
+      : `- Instructions for an MCP client: ${ORIGINE}${v.base}SKILL.md; capability sheet: ${ORIGINE}${v.base}fiche-capacites.json.`,
+    "",
+    fr ? "## Outils" : "## Tools",
+    "",
+    ...outils.map((o) => (fr ? `- \`${o.nom}\` (${nature[o.nature]}) : ${o.titre}` : `- \`${o.nom}\` (${nature[o.nature]})`)),
+    "",
+    fr ? "## Pages" : "## Pages",
+    "",
+    `- [${fr ? "Présentation" : "Presentation"}](${page})`,
+    `- [${fr ? "Code source" : "Source code"}](${v.depot})`,
+    `- [README](${v.depot}#readme)`,
+    "",
+  ].join("\n");
+}
+
+/** La fiche de capacités (contrat fiche-capacites-0.1, celui de mcp-server-grist et des widgets). */
+export function rendreFiche(v, inv) {
+  const c = v.capacites;
+  return JSON.stringify({
+    contrat: "fiche-capacites-0.1",
+    widget: "gristcoder",
+    version: inv.version,
+    presentation: { titre: v.langues.fr.nom, resume: v.langues.fr.pitch },
+    verbes: c.verbes,
+    non_couverts: c.non_couverts,
+    contrats: c.contrats,
+    prerequis: c.prerequis,
+    limites: c.limites,
+    exemples: c.exemples,
+    interfaces: c.interfaces,
+  }, null, 1) + "\n";
+}
+
+/** SKILL.md pour un client MCP : quoi appeler, dans quel ordre, ce que chaque outil écrit. Généré, jamais édité. */
+export function rendreSkill(v, inv, outils) {
+  const c = v.capacites;
+  const l = v.langues.fr;
+  const parNom = Object.fromEntries(outils.map((o) => [o.nom, o]));
+  const ecrit = { lecture: "n'écrit rien", ecriture: "écrit sans rien détruire", suppression: "peut écraser ou supprimer" };
+  const oui = (b) => (b ? "disponible" : "non disponible");
+  return [
+    "---",
+    "name: gristcoder",
+    `description: "${l.description.replace(/"/g, "'")}"`,
+    "---",
+    "",
+    `# ${l.nom}`,
+    "",
+    l.pitch,
+    "",
+    `Version ${inv.version}. Généré depuis \`site/vitrine.json\` et le code du serveur (OUTILS_META) : ne pas modifier à la main.`,
+    "",
+    "## Interfaces",
+    "",
+    `- ce skill : ${oui(c.interfaces.skill)}.`,
+    `- serveur MCP : ${oui(c.interfaces.mcp)} (${v.mcp.transport}, protocole ${v.mcp.spec}, point d'accès ${v.mcp.endpoint}).`,
+    `- ligne de commande : ${oui(c.interfaces.cli)}.`,
+    `- page WebMCP : ${oui(c.interfaces.webmcp)}.`,
+    `- page de présentation : ${oui(c.interfaces.vitrine)} (${ORIGINE}${v.base}).`,
+    "",
+    "## Consignes",
+    "",
+    ...c.consignes.map((x) => `- ${x}`),
+    "",
+    "## Limites",
+    "",
+    ...c.limites.map((x) => `- ${x}`),
+    "",
+    "## Outils",
+    "",
+    ...Object.entries(c.verbes).flatMap(([verbe, noms]) => [
+      `### ${verbe}`,
+      "",
+      ...noms.map((n) => `- \`${n}\` : ${parNom[n].titre} ; ${ecrit[parNom[n].nature]}.`),
+      "",
+    ]),
+    `Non couvert : ${c.non_couverts.join(", ")}.`,
+    "",
+  ].join("\n");
 }
 
 export function rendreSitemap(v, maj) {
@@ -720,6 +858,8 @@ ${urls
 export function generate({ vitrinePath = VITRINE, distDir = DIST, serveurPath = SERVEUR, racine = RACINE } = {}) {
   const v = chargerVitrine(vitrinePath);
   const inv = inventaire(serveurPath);
+  const outils = outilsAnnonces(path.join(racine, "gristcoder", "protocole.py"));
+  // Que chaque outil de TOOLS ait son entrée dans OUTILS_META, tests/test_protocole.py le vérifie.
   const maj = dateMaj(racine);
   const ecrits = [];
 
@@ -730,7 +870,29 @@ export function generate({ vitrinePath = VITRINE, distDir = DIST, serveurPath = 
     const out = path.join(dossier, "index.html");
     fs.writeFileSync(out, rendreHtml(v, code, inv, maj), "utf8");
     ecrits.push(out);
+    const llms = path.join(dossier, "llms.txt");
+    fs.writeFileSync(llms, rendreLlms(v, code, inv, outils), "utf8");
+    ecrits.push(llms);
   }
+
+  // La feuille du design system et ses polices, servies avec la page : la vitrine ne dépend d'aucun hôte externe.
+  const theme = path.join(distDir, "theme");
+  fs.mkdirSync(theme, { recursive: true });
+  for (const f of fs.readdirSync(path.join(racine, "theme")).sort()) {
+    if (f === "maison.css" || f.endsWith(".woff2") || f.startsWith("OFL-")) {
+      const out = path.join(theme, f);
+      fs.copyFileSync(path.join(racine, "theme", f), out);
+      ecrits.push(out);
+    }
+  }
+
+  // Pour les agents : la fiche de capacités et le skill du client MCP, à côté de llms.txt.
+  const fiche = path.join(distDir, "fiche-capacites.json");
+  fs.writeFileSync(fiche, rendreFiche(v, inv), "utf8");
+  ecrits.push(fiche);
+  const skill = path.join(distDir, "SKILL.md");
+  fs.writeFileSync(skill, rendreSkill(v, inv, outils), "utf8");
+  ecrits.push(skill);
 
   const sitemap = path.join(distDir, "sitemap.xml");
   fs.writeFileSync(sitemap, rendreSitemap(v, maj), "utf8");

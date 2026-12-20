@@ -9,13 +9,13 @@
       "lang": "fr",
       "fichier": "index.html",
       "chemin": "",
-      "description": "Un document Grist devient une application métier complète, construite par l’IA : tables, interfaces, logique, intégrations."
+      "description": "Grist Coder construit une application métier dans un document Grist : tables, écrans et logique, par un agent IA guidé. Serveur MCP libre, auto-hébergé."
     },
     {
       "lang": "en",
       "fichier": "en/index.html",
       "chemin": "en/",
-      "description": "A Grist document becomes a complete business application, built by AI: tables, interfaces, logic, integrations."
+      "description": "Grist Coder builds a business application inside a Grist document: tables, screens and logic, by a guided AI agent. Free, self-hosted MCP server."
     }
   ]
 }

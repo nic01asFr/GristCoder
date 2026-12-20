@@ -36,7 +36,7 @@
   };
 
   // Prefixes des familles d'outils conservees (garde-fou secondaire, informatif).
-  var ALLOWED_PREFIXES = ['canvas_', 'grist_', 'artefact_', 'session_', 'sessions_', 'subagent_'];
+  var ALLOWED_PREFIXES = ['canvas_', 'grist_', 'artefact_', 'session_', 'sessions_', 'subagent_', 'app_', 'savoir_'];
 
   // Cap de serialisation d'un resultat d'outil renvoye au LLM (evite de saturer
   // le contexte avec un gros dump JSON).
@@ -52,9 +52,15 @@
         'Carte BLOQUANTE. Formats de card selon le besoin :\n' +
         '  - choix : {"type":"choice","title":"...","choices":[{"id":"a","label":"Option A"},...]} -> reponse {selected:id}\n' +
         '  - confirmation : {"type":"confirm","title":"...","content":"markdown","actions":[{"id":"ok","label":"Valider"}]}\n' +
-        '  - formulaire : {"type":"form","title":"...","fields":[{"id":"nom","type":"text","label":"Nom"}]}\n' +
+        '  - formulaire : {"type":"form","title":"...","fields":[{"colId":"nom","widget":"text","label":"Nom","required":true}]}\n' +
+        '    widgets : text, textarea, number, integer, checkbox, date, select, radio, multiselect, email, url ;\n' +
+        '    select/radio/multiselect : "options":["A","B"] ; nombre : "min","max" ;\n' +
+        '    champ conditionnel : "condition":{"field":"autre","operator":"==","value":"A"}\n' +
+        '    (operateurs ==, !=, >, >=, <, <=, contains, in, notIn, truthy, empty, notEmpty ; {op:and|or|not, rules}).\n' +
+        '    Reponse typee : nombres en nombres, cases en booleens, multiselect en liste.\n' +
         '  - texte libre : {"type":"input","title":"...","placeholder":"..."} -> reponse {text}\n' +
-        'Pour un choix, TOUJOURS fournir choices en tableau d\'objets {id,label}.',
+        'Pour un choix, TOUJOURS fournir choices en tableau d\'objets {id,label}.\n' +
+        'La personne peut aussi repondre en ECRIVANT au lieu de cliquer : la reponse est alors {type:"chat", values:{text}} — lis ce texte comme sa reponse (un ajustement, une autre option, une precision).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -72,7 +78,12 @@
               },
               fields: {
                 type: 'array', description: 'form : champs',
-                items: { type: 'object', properties: { id: { type: 'string' }, type: { type: 'string' }, label: { type: 'string' } } }
+                items: { type: 'object', properties: {
+                  colId: { type: 'string' }, label: { type: 'string' },
+                  widget: { type: 'string', enum: ['text', 'textarea', 'number', 'integer', 'checkbox', 'date', 'select', 'radio', 'multiselect', 'email', 'url'] },
+                  required: { type: 'boolean' }, options: { type: 'array', items: { type: 'string' } },
+                  min: { type: 'number' }, max: { type: 'number' }, description: { type: 'string' },
+                  condition: { type: 'object' } } }
               },
               actions: {
                 type: 'array', description: 'confirm : boutons',
@@ -154,29 +165,12 @@
     var base = global.BASE || (global.location && global.location.origin) || '';
     if (!token) throw new Error('HarnessTools.load: widget non connecte (pas de _token)');
 
-    var resp;
-    try {
-      var _h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
-      if (window.__APP_TOKEN__) _h['X-App-Token'] = window.__APP_TOKEN__;
-      resp = await fetch(base + '/mcp', {
-        method: 'POST',
-        headers: _h,
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 'harness-tools-list',
-          method: 'tools/list',
-          params: {}
-        })
-      });
-    } catch (e) {
-      throw new Error('HarnessTools.load: echec reseau tools/list — ' + (e && e.message || e));
-    }
-
+    // Meme client MCP que le widget (mcpRequete, 2026-07-28 sans etat).
     var data;
     try {
-      data = await resp.json();
+      data = await global.mcpRequete('tools/list', {});
     } catch (e) {
-      throw new Error('HarnessTools.load: reponse tools/list non-JSON (HTTP ' + resp.status + ')');
+      throw new Error('HarnessTools.load: echec tools/list — ' + (e && e.message || e));
     }
     if (data && data.error) {
       throw new Error('HarnessTools.load: ' + (data.error.message || 'erreur tools/list'));
@@ -255,6 +249,15 @@
       var card = args.card || args; // tolere un appel a plat
       if (!card || typeof card !== 'object') {
         throw new Error('ask_user : argument "card" (objet) requis');
+      }
+      // Meme contrat que le serveur (wizard-contrat.js) : une carte fautive revient
+      // a l'agent avec ses fautes, au lieu de s'afficher de travers.
+      if (card.fields && global.WizardContrat) {
+        var ctl = global.WizardContrat.validerChamps(card.fields);
+        if (ctl.erreurs.length) {
+          throw new Error('ask_user : carte refusee — ' + ctl.erreurs.join(' ; '));
+        }
+        card.fields = ctl.champs;
       }
       var answer = await R.renderCard(card);
       // answer = { type, values }

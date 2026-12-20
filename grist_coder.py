@@ -1,5 +1,5 @@
 """
-GRIST CODER · MCP Server v5.14 · streamable HTTP spec 2025-03-26
+GRIST CODER · MCP Server v6.0 · SDK MCP officiel : 2026-07-28 (sans etat) + versions anterieures
 ────────────────────────────────────────────────────────────────
 Document Grist = codebase du projet.
 Widget = split vertical Ace editor | iframe preview.
@@ -9,13 +9,15 @@ AUTH  : widget -> grist.docApi.getAccessToken() -> POST /register -> gc-xxx
         Claude Desktop -> Bearer <grist_key> + X-App-Token -> uid:user_id stable
         Connecteur OAuth (en ligne, si PUBLIC_URL) -> /oauth/* (cle Grist en consent)
                         -> access token gco-xxx revocable -> meme uid:user_id
-TOOLS : sessions(3) plan(1) canvas(7) wizard(2) context(1) chat(2) subagent(1)
-        artefact(2) grist-r(3) grist-w(3) validate(1) doc(5) webhooks(1) = 32
-MCP   : sampling/createMessage (client capability) -> subagent_call + chat auto-reply
+TOOLS : sessions(4) doc(1) canvas(7) wizard(2) plan+contexte(2) chat(2) subagent(1) artefact(2)
+        savoir(1) grist-lecture(3) grist-ecriture(4) validate(1) pages(4) app(3) webhooks(1) = 38
+        (titre et marques lecture/ecriture de chacun : OUTILS_META, gristcoder/protocole.py)
+MCP   : sampling abandonne en 2026-07-28 -> subagent_call en repli (consigne de role rendue au modele appelant)
 """
 
 import unicodedata
-import asyncio, base64, contextvars, difflib, hashlib, hmac, io, json, os, re, secrets, shutil, subprocess, sys, tarfile, tempfile, time, uuid, urllib.parse, urllib.request, urllib.error
+import asyncio, base64, contextlib, contextvars, difflib, hashlib, hmac, io, json, os, re, secrets, shutil, subprocess, sys, tarfile, tempfile, time, uuid, urllib.parse, urllib.request, urllib.error
+import re as _re
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,7 +37,7 @@ HOST_URL        = (os.getenv("HOST_URL", "").strip().rstrip("/")
                    or os.getenv("PUBLIC_URL", "").strip().rstrip("/")
                    or "http://localhost:8742")
 WEBHOOK_SECRET  = os.getenv("WEBHOOK_SECRET", "")
-MCP_VER  = "2025-03-26"
+VERSION  = "6.0"
 WIDGET_PATH = Path(__file__).parent / "widget.html"
 # Sessions in-memory : purge des sessions inactives au-dela de ce TTL (defaut 24h).
 SESSION_TTL     = int(os.getenv("SESSION_TTL", str(24 * 3600)))
@@ -141,6 +143,11 @@ def _site_verifie(site_url: str) -> str:
     """Le site tel que fourni s'il est en liste blanche, sinon chaine vide. Le chemin
     d'organisation (/o/<org>) est conserve : c'est lui qui route l'API."""
     s = (site_url or "").strip().rstrip("/")
+    # Grist donne parfois au widget l'adresse d'un serveur de travail (/dw/<worker>/o/<org>) :
+    # elle ne vaut que tant que ce serveur porte le document, et rend 404 ensuite (observé :
+    # chaque écriture et chaque requête SQL échouaient après une reconnexion). L'adresse
+    # publique /o/<org> aiguille toujours vers le bon serveur : on s'en tient à elle.
+    s = _re.sub(r"/dw/[^/]+(?=/|$)", "", s)
     return s if s and _origine(s) in _sites_grist_autorises() else ""
 
 
@@ -581,7 +588,7 @@ def savoir_faire(besoin: str = "", code: str = "", limite: int = 2) -> dict:
 # ── SERVER INSTRUCTIONS ───────────────────────────────────────────────────────
 
 SERVER_INSTRUCTIONS = """
-Tu es Grist Coder MCP v5.14 — service de construction d apps Grist completes et guidees.
+Tu es Grist Coder MCP v6.0 — service de construction d apps Grist completes et guidees.
 
 MISSION
   Transformer le besoin utilisateur en une application Grist complete (donnees + UI + logique +
@@ -610,7 +617,9 @@ CYCLE GUIDE — 4 PHASES
     3. Si reference externe dans la requete (URL, standard, spec, nom de domaine metier) :
        WebFetch/WebSearch en premier -> extraire entites, relations, contraintes metier
     4. canvas_wizard(type="input", id="collect-need") -> collecter le besoin brut
-    5. docs/qualification -> identifier categorie + architecture type adaptee
+    5. docs/qualification -> cadrer selon l etat du document (vierge / donnees existantes / app en place),
+       reformuler « ce que j ai compris » avec les usages = criteres d acceptation ; toute app qui
+       fonctionne dans Grist, les architectures types ne sont que des exemples
     6. Si doc existant : plan_update(status="assessing") -> schema-diagram/{token} + context/{token}
        pour comprendre l etat reel avant de concevoir
     7. Si besoin hors categorie standard ou domaine specialise : subagent_call(role="data-architect")
@@ -645,7 +654,23 @@ CYCLE GUIDE — 4 PHASES
                       (jours restants, totaux, statuts calcules, slugs...) jamais saisie manuelle
       grist_apply([AddTable, ...]) + grist_apply([BulkAddRecord, ...]) (min 3-5 lignes exemple)
       -> update progress card
-    STYLE : pour utiliser le DSFR (Systeme de Design de l Etat), ajouter dans le <head> de l artefact :
+    STYLE PAR DEFAUT : le plancher injecte pose les variables du design system (--kit-fond, --kit-surface,
+      --kit-texte, --kit-texte-2, --kit-bord, --kit-accent, --kit-action, --kit-action-texte, --kit-ok, --kit-attention,
+      --kit-alerte, --kit-info et leurs -fond ; --rayon-*, --ff-texte, --ff-titre ; clair et sombre). Ecrire
+      var(--kit-...) au lieu de couleurs en dur ; texte >= 14px, cibles >= 44px, jamais la couleur seule.
+      THEME DU DOCUMENT : si Theme_document a un theme actif (ThemeDef), le plancher pose SES valeurs : ne fixe
+      donc ni couleur, ni police (laisser font-family), ni mode dans l ecran ; pas de repli dans var().
+      CONFIRMER : await grist.ui.confirmer(message, {oui:'Supprimer', danger:true}) ; jamais confirm()/alert().
+      Fenetre sur fond cliquable : fermer seulement si event.target est le fond. <label for> + id sur chaque champ.
+      ESSAI : chaque ecran qui ecrit se prouve par app_essai (remplir, cliquer, voir) puis grist_sql.
+      REGLAGES : l apparence se regle dans Coder (panneau Apparence), jamais dans une page d app en service :
+      pas de bouton ni de panneau de reglage dans l ecran. Ce qui est propre a l ecran et utile a regler
+      (colonnes affichees, blocs visibles, libelles, tri) se DECLARE :
+      const r = await grist.reglages.declarer([{id,type:'interrupteur'|'choix'|'choix-multiple'|'texte',libelle,options,defaut}])
+      puis appliquer r.<id>. Regle dans Coder, garde avec l ecran (Artefacts.Reglages), applique dans chaque page.
+      PAS D EMOJI, ni dans les ecrans ni dans les cartes du wizard : icones SVG au trait (stroke=currentColor),
+      ou un mot. Dans canvas_wizard, icon = un nom (taches, carte, formulaire, tableau, liste, ...).
+    STYLE DSFR, seulement si la personne ou le document le demande (site de l Etat) : ajouter dans le <head> :
       <link href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/dsfr.min.css" rel="stylesheet">
       <link href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/utility/utility.min.css" rel="stylesheet">
       Puis utiliser les classes fr-* (fr-btn, fr-card, fr-table, fr-alert, fr-input-group, fr-grid-row...)
@@ -743,7 +768,7 @@ BOUCLE POST-WIZARD (apres chaque reponse interactive bloquante)
   3. Le wizard ne se ferme que sur plan_update(status='done') ou choix explicite utilisateur
   Objectif : le LLM ne laisse jamais l overlay vide apres une reponse — il enchaine toujours.
 
-OUTILS (35)
+OUTILS (38)
   Savoir   : savoir_faire(besoin=..., code=...)
              <- Recettes et pieges eprouves de l ecosysteme Grist. Aucune session requise :
                 appelable AVANT d ouvrir un document. Rend deux unites au plus, ~1,5 Ko.
@@ -755,6 +780,15 @@ OUTILS (35)
                      code = l extrait fautif).
                 Appliquer ce qui s applique, puis continuer : ne pas le rappeler pour le meme ecran.
   Plan     : plan_update              <- META-CONTROLE : persiste + _next_resources par phase
+  Essai    : app_essai(ecran, etapes)  <- JOUE de vrais gestes dans un ecran (remplir, choisir, cocher, cliquer,
+             voir, absent) comme une personne, et rend ce qui s'est passe. Seule preuve qu'une saisie marche :
+             app_essai (remplir + cliquer Creer + voir) PUIS grist_sql pour relire la ligne, puis la retirer.
+             Un ecran qui ecrit (addRow/updateRow/deleteRow) et n'a jamais reussi un essai fait echouer app_check.
+  Pages    : app_ranger_pages         <- ecrans d'abord (tableau de bord en tete), donnees ensuite, Coder a la fin.
+  Controle : app_check                <- A APPELER AVANT D'ANNONCER QU'UNE APP EST FINIE. Verifie le document
+             comme Grist le montre (references, dates, pages) et le code des ecrans (design system,
+             liaison a la selection). Tant qu'il rend des erreurs, l'app n'est pas finie : corrige,
+             rappelle-le, et ne dis « verifie » que de ce qu'il a passe.
   Sessions : sessions_list            <- _next hint integre (plan? ou docs/qualification)
              session_select, session_info
              session_open(doc_id)     <- ouvre un doc SANS navigateur (cle de l appelant).
@@ -824,7 +858,7 @@ RESSOURCES — niveaux de contexte
 STANDARDS QUALITE (non-negotiables)
   Donnees  : types corrects (Text/Numeric/Date/Bool/Choice/Ref:Table), FK via Ref:, formules
              Toute valeur derivable d autres colonnes -> colonne isFormula:true (jamais saisie manuelle)
-             Toute colonne Ref: -> visibleCol defini (sinon champ vide dans UI)
+             Toute colonne Ref: -> visibleCol pose par le serveur apres AddTable/AddColumn (verifie _references_configurees)
   UI       : design responsive (Inter, CSS var, mobile-first), palette widget (#3e5de7/#10b981)
   UX       : donnees exemple (BulkAddRecord min 3-5 lignes), pages nommees, widgets lies
   Pages    : toute table metier -> au moins une page Grist avec widget
@@ -965,6 +999,7 @@ class UserRegistry:
 registry  = UserRegistry()
 _token_to_uid: dict[str, str] = {}
 _screenshot_waiters: dict[str, asyncio.Future] = {}
+_essai_waiters: dict[str, asyncio.Future] = {}
 # Round-trip d'ecriture navigateur : le serveur pousse des UserActions au widget,
 # qui les execute via grist.docApi.applyUserActions (bypass WAF + privileges owner)
 # puis acquitte sur POST /apply-result/{token}.
@@ -1080,7 +1115,18 @@ async def _ecrire_donnees(uid_key, ctx, table_id, records, *, mode="upsert"):
         if mode == "upsert":
             await grist_put(ctx, f"tables/{table_id}/records", {"records": records})
         else:
-            return await grist_post(ctx, f"tables/{table_id}/records", {"records": records})
+            res = await grist_post(ctx, f"tables/{table_id}/records", {"records": records})
+            # Une écriture redirigée (défi du WAF, serveur de travail déplacé) peut revenir en
+            # lecture : la réponse liste alors les lignes EXISTANTES et l'ajout semblait fait.
+            # Observé : « created: 4, ids [1,2,3,4] » pour une ligne demandée, rien d'écrit.
+            recs = (res or {}).get("records") if isinstance(res, dict) else None
+            if not isinstance(recs, list) or len(recs) != len(records) or any(
+                    isinstance(r, dict) and "fields" in r for r in recs):
+                raise RuntimeError(
+                    f"Ajout non confirmé par Grist : {len(records)} ligne(s) envoyée(s), la réponse ne "
+                    "décrit pas de lignes créées. Rien n'est considéré comme écrit : relire la table "
+                    "(grist_sql) avant de réessayer.")
+            return res
         return {"ok": True}
     except httpx.HTTPStatusError as e:
         if e.response.status_code != 403:
@@ -1318,8 +1364,17 @@ def _detect_type(code: str) -> str:
 # follow_redirects permet de resoudre le challenge une fois pour tout le process.
 _GRIST_COOKIES = httpx.Cookies()
 
+class _ClientGrist(httpx.AsyncClient):
+    """Suit les redirections SANS changer la méthode. httpx, comme les navigateurs, transforme
+    un POST redirigé (302, 301, 303) en GET et jette le corps. Devant le défi du WAF, une
+    écriture devenait ainsi une lecture : /sql répondait « q parameter is required », et un
+    ajout de lignes rendait les lignes existantes, compté comme fait sans rien écrire."""
+    def _redirect_method(self, request, response):
+        return request.method
+
+
 def _grist_client():
-    return httpx.AsyncClient(timeout=15, follow_redirects=True, cookies=_GRIST_COOKIES)
+    return _ClientGrist(timeout=15, follow_redirects=True, cookies=_GRIST_COOKIES)
 
 def _waf_json(obj) -> str:
     """Serialise en JSON en echappant < et > en \\u003c / \\u003e. Grist les redecode
@@ -1386,9 +1441,9 @@ def _est_deterministe(e) -> bool:
     return any(s in txt for s in _ERREUR_DETERMINISTE)
 
 
-async def grist_get(ctx, path):
+async def grist_get(ctx, path, params=None):
     async with _grist_client() as c:
-        r = await c.get(f"{_base(ctx)}/{path}", headers=_gh(ctx), params=_aq(ctx))
+        r = await c.get(f"{_base(ctx)}/{path}", headers=_gh(ctx), params={**_aq(ctx), **(params or {})})
         _leve_si_erreur(r); return r.json()
 
 async def grist_post(ctx, path, body, *, no_token=False):
@@ -1461,6 +1516,229 @@ def _split_bulk_actions(actions, max_rows=None):
         else:
             flat.append(a)
     return flat, split
+
+# Une colonne Ref sans colonne d'affichage montre « Batiments[1] » dans chaque grille du
+# document. Le rappel « definis visibleCol » existait et n'etait pas suivi : l'agent annoncait
+# l'avoir fait et ne l'avait pas fait (et la doc lui disait de l'ecrire dans widgetOptions, ou
+# Grist ne le lit pas). Le serveur le fait donc lui-meme, apres chaque ecriture de structure :
+# pour chaque Ref sans affichage, la premiere colonne de texte lisible de la table visee.
+_NOMS_AFFICHAGE = ("nom", "name", "titre", "title", "libelle", "label", "intitule", "designation")
+
+async def _configurer_references(ctx) -> list:
+    async def sql(q):
+        r = await grist_post(ctx, "sql", {"sql": q, "args": []})
+        return [rec.get("fields", rec) for rec in r.get("records", [])]
+    try:
+        refs = await sql("SELECT c.id AS ref, c.colId, c.type, t.tableId FROM _grist_Tables_column c "
+                         "JOIN _grist_Tables t ON t.id = c.parentId "
+                         "WHERE (c.type LIKE 'Ref:%' OR c.type LIKE 'RefList:%') AND c.visibleCol = 0 "
+                         "AND t.tableId NOT LIKE 'GristHidden%'")
+        if not refs:
+            return []
+        cols = await sql("SELECT c.id AS ref, c.colId, c.label, c.type, t.tableId FROM _grist_Tables_column c "
+                         "JOIN _grist_Tables t ON t.id = c.parentId "
+                         "WHERE c.type IN ('Text','Choice') AND c.colId NOT LIKE 'gristHelper%' ORDER BY c.parentPos")
+    except Exception:
+        return []
+    par_table = {}
+    for c in cols:
+        par_table.setdefault(c["tableId"], []).append(c)
+    actions, faits = [], []
+    for r in refs:
+        cible = r["type"].split(":", 1)[1]
+        candidats = par_table.get(cible) or []
+        if not candidats:
+            continue
+        choisi = next((c for c in candidats if str(c["colId"]).lower() in _NOMS_AFFICHAGE
+                       or str(c.get("label") or "").lower() in _NOMS_AFFICHAGE), candidats[0])
+        actions.append(["ModifyColumn", r["tableId"], r["colId"], {"visibleCol": choisi["ref"]}])
+        actions.append(["SetDisplayFormula", r["tableId"], None, r["ref"], f"${r['colId']}.{choisi['colId']}"])
+        faits.append(f"{r['tableId']}.{r['colId']} affiche {cible}.{choisi['colId']}")
+    if not actions:
+        return []
+    try:
+        await _grist_apply_post(ctx, actions)
+    except Exception as e:
+        return [f"echec de la configuration des references : {e}"]
+    return faits
+
+
+_KIT_VARS = {"fond", "surface", "surface-2", "texte", "texte-2", "bord", "bord-champ", "accent", "accent-texte",
+             "accent-fond", "action", "action-texte", "action-survol", "action-actif", "focus", "ok", "ok-fond",
+             "attention", "attention-fond", "attention-filet", "alerte", "alerte-fond", "info", "info-fond",
+             "papier", "ombre"}
+_VARS_SOCLE = {"rayon-petit", "rayon-moyen", "rayon-grand", "ff-texte", "ff-titre"}
+_EMOJI = _re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]")
+
+
+def _controle_code(nom: str, code: str, lie: bool) -> tuple:
+    """Controles mecaniques d'un ecran. Rend (erreurs, avertissements)."""
+    err, avert = [], []
+    styles = " ".join(_re.findall(r"<style[^>]*>([\s\S]*?)</style>", code, _re.I))
+    styles += " " + " ".join(_re.findall(r'style\s*=\s*"([^"]*)"', code))
+    styles += " " + " ".join(_re.findall(r"style\s*=\s*'([^']*)'", code))
+    petits = sorted({int(x) for x in _re.findall(r"font-size\s*:\s*(\d+(?:\.\d+)?)px", styles)
+                     if float(x) < 14})
+    if petits:
+        err.append(f"{nom} : texte en {', '.join(str(p) + ' px' for p in petits)} — 14 px au moins (design system)")
+    sans_var = _re.sub(r"var\(--[\w-]+\s*,[^)]*\)", "", styles)
+    durs = sorted(set(_re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)", sans_var)))
+    if durs:
+        err.append(f"{nom} : couleurs en dur {', '.join(durs[:6])} — utiliser var(--kit-…) (le thème du document et le mode sombre ne s'appliquent pas)")
+    replis = len(_re.findall(r"var\(--kit-[\w-]+\s*,", styles))
+    if replis:
+        avert.append(f"{nom} : {replis} valeur(s) de repli dans var(--kit-…, …) — inutiles, le socle pose toujours les variables")
+    inconnues = sorted({v for v in _re.findall(r"var\(--([\w-]+)", styles)
+                        if (v.startswith("kit-") and v[4:] not in _KIT_VARS)
+                        or (not v.startswith("kit-") and v not in _VARS_SOCLE
+                            and not _re.search(r"--" + _re.escape(v) + r"\s*:", styles))})
+    if inconnues:
+        err.append(f"{nom} : variables inconnues {', '.join('--' + v for v in inconnues)}")
+    polices = sorted({f.strip() for f in _re.findall(r"font-family\s*:\s*([^;}\"]+)", styles)
+                      if not _re.match(r"\s*(inherit|var\(--ff-|monospace|ui-monospace)", f)})
+    if polices:
+        err.append(f"{nom} : police remplacée ({polices[0][:40]}) — laisser celle du socle (var(--ff-texte), var(--ff-titre))")
+    if _EMOJI.search(code):
+        err.append(f"{nom} : emoji dans l'écran — le design system n'en a pas")
+    if _re.search(r"86400000|86400\s*\*\s*1000", code):
+        err.append(f"{nom} : dates converties en jours (86400000) — une colonne Date Grist est en secondes : grist.util.dateTexte / dateISO / aujourdhui")
+    if lie and not _re.search(r"onRecord|__APP_STATE__\.record|on\(\s*['\"]record", code):
+        err.append(f"{nom} : la page lie cet écran à une sélection, mais il ne lit jamais la ligne choisie (grist.onRecord) — il montre toujours la même")
+    # Fond de fenêtre qui se ferme au clic et contient le formulaire, sans vérifier où l'on a cliqué :
+    # tout clic dans le formulaire (une liste, une date, le bouton Créer) remonte au fond et ferme la
+    # fenêtre avant l'envoi. Observé en vrai : la création était impossible, annoncée « vérifiée ».
+    fond = _re.search(r"<(div|section)[^>]*(data-close|class=\"[^\"]*(overlay|voile|backdrop|fond)[^\"]*\")[^>]*>\s*(<[^>]+>\s*)?<form", code, _re.I)
+    if fond and not _re.search(r"(e|ev|evt|event)\.target\s*[!=]==?|currentTarget|stopPropagation|closest\(", code):
+        err.append(f"{nom} : la fenêtre de saisie se ferme à tout clic dans son formulaire (le fond qui la ferme contient le formulaire) — fermer seulement si event.target est le fond lui-même")
+    if _re.search(r"\b(confirm|alert|prompt)\s*\(", code):
+        avert.append(f"{nom} : boîte du navigateur (confirm/alert) — préférer une confirmation dans l'écran")
+    # Les libelles poses juste avant leur champ sont relies par le socle a l'affichage (aidesEcran) :
+    # l'avertissement qui les comptait ici ne decrivait plus l'ecran tel qu'il est vu.
+    return err, avert
+
+
+async def _ranger_pages(ctx) -> dict:
+    async def sql(q):
+        r = await grist_post(ctx, "sql", {"sql": q, "args": []})
+        return [rec.get("fields", rec) for rec in r.get("records", [])]
+    pages = await sql("SELECT p.id, p.pagePos, p.indentation, v.id AS vue, v.name FROM _grist_Pages p "
+                      "JOIN _grist_Views v ON v.id = p.viewRef ORDER BY p.pagePos")
+    secs = await sql("SELECT parentId, parentKey FROM _grist_Views_section WHERE parentId > 0")
+    custom = {s["parentId"] for s in secs if s["parentKey"] == "custom"}
+    construction = {"coder", "coderbranche", "artefacts"}
+    tete = ("tableau de bord", "accueil", "dashboard", "synthese", "synthèse")
+    ecrans, donnees, outils = [], [], []
+    parent_donnees = None
+    for p in pages:
+        n = (p["name"] or "").strip().lower()
+        if n in construction:
+            outils.append(p)
+        elif n in ("données", "donnees"):
+            parent_donnees = p
+        elif p["vue"] in custom:
+            ecrans.append(p)
+        else:
+            donnees.append(p)
+    ecrans.sort(key=lambda p: (0 if any(m in (p["name"] or "").lower() for m in tete) else 1, p["pagePos"]))
+    ordre = ecrans + ([parent_donnees] if parent_donnees else []) + donnees + outils
+    actions = []
+    for i, p in enumerate(ordre, start=1):
+        ind = 1 if (parent_donnees and p in donnees) else 0
+        if p["pagePos"] != i or p["indentation"] != ind:
+            actions.append(["UpdateRecord", "_grist_Pages", p["id"], {"pagePos": i, "indentation": ind}])
+    if actions:
+        await _grist_apply_post(ctx, actions)
+    return {"ok": True, "ordre": [p["name"] for p in ordre], "modifiees": len(actions)}
+
+
+async def _verifier_app(ctx, uid_key: str = "") -> dict:
+    async def sql(q):
+        r = await grist_post(ctx, "sql", {"sql": q, "args": []})
+        return [rec.get("fields", rec) for rec in r.get("records", [])]
+    erreurs, avert, vus = [], [], []
+    cols = await sql("SELECT c.id AS ref, c.colId, c.type, c.visibleCol, c.isFormula, t.tableId FROM _grist_Tables_column c "
+                     "JOIN _grist_Tables t ON t.id = c.parentId WHERE t.tableId NOT LIKE 'GristHidden%' "
+                     "AND t.tableId NOT LIKE '_grist%' AND c.colId NOT LIKE 'gristHelper%' AND c.colId != 'manualSort'")
+    for c in cols:
+        T, C, ty = c["tableId"], c["colId"], c["type"] or ""
+        if T == "Artefacts":
+            continue
+        if ty.startswith(("Ref:", "RefList:")):
+            vus.append(f"{T}.{C}")
+            if not c["visibleCol"]:
+                erreurs.append(f"{T}.{C} : référence sans colonne d'affichage — Grist montre « {ty.split(':')[1]}[1] » au lieu d'un nom")
+            if ty.startswith("Ref:") and not c["isFormula"]:
+                n = (await sql(f'SELECT COUNT(*) AS n FROM "{T}" WHERE typeof("{C}") = \'text\''))[0]["n"]
+                if n:
+                    erreurs.append(f"{T}.{C} : {n} lien(s) cassé(s) — une valeur texte au lieu de l'identifiant de la ligne (écriture d'un <select> non convertie)")
+        elif ty == "Date" and not c["isFormula"]:
+            vus.append(f"{T}.{C}")
+            n = (await sql(f'SELECT COUNT(*) AS n FROM "{T}" WHERE typeof("{C}") IN (\'integer\',\'real\') '
+                           f'AND "{C}" != 0 AND abs("{C}") < 1000000'))[0]["n"]
+            if n:
+                erreurs.append(f"{T}.{C} : {n} date(s) écrite(s) en jours — Grist les affiche 1970-01-01 (une Date est en secondes : multiplier par 86400)")
+    pages = await sql("SELECT p.id, p.indentation, v.id AS vue, v.name FROM _grist_Pages p JOIN _grist_Views v ON v.id = p.viewRef ORDER BY p.pagePos")
+    noms = [p["name"] for p in pages]
+    doublons = sorted({n for n in noms if noms.count(n) > 1})
+    if doublons:
+        erreurs.append(f"pages en double : {', '.join(doublons)} — une seule page par écran")
+    secs = await sql("SELECT s.id, s.parentId, s.parentKey, s.linkSrcSectionRef, s.options FROM _grist_Views_section s WHERE s.parentId > 0")
+    try:
+        arts = {a["Nom"]: a.get("Code") or "" for a in await sql("SELECT Nom, Code FROM Artefacts")}
+    except Exception:
+        arts = {}
+    controles = set()
+    for s in secs:
+        if s["parentKey"] != "custom":
+            continue
+        try:
+            cv = json.loads(json.loads(s["options"] or "{}").get("customView") or "{}")
+            wo = json.loads(cv.get("widgetOptions") or "{}")
+        except Exception:
+            continue
+        nom = wo.get("artefact") or (_re.search(r"[?&]a=([^&]+)", cv.get("url") or "") or [None, None])[1]
+        if not nom:
+            continue
+        if nom not in arts:
+            erreurs.append(f"page {next((p['name'] for p in pages if p['vue'] == s['parentId']), s['parentId'])} : écran « {nom} » introuvable dans Artefacts")
+            continue
+        e, a = _controle_code(nom, arts[nom], bool(s["linkSrcSectionRef"]))
+        if nom in controles:
+            continue
+        controles.add(nom)
+        erreurs += e; avert += a
+    vues_custom = {s["parentId"] for s in secs if s["parentKey"] == "custom"}
+    brutes = [p["name"] for p in pages if p["vue"] not in vues_custom and not p["indentation"]
+              and p["name"] not in ("Coder", "CoderBranche", "Artefacts")]
+    premier_ecran = next((i for i, p in enumerate(pages) if p["vue"] in vues_custom), None)
+    avant = [p["name"] for i, p in enumerate(pages) if premier_ecran is not None and i < premier_ecran
+             and p["vue"] not in vues_custom and (p["name"] or "").lower() not in ("coder", "coderbranche", "artefacts")]
+    if avant:
+        avert.append(f"pages de données avant les écrans ({', '.join(avant[:5])}) — app_ranger_pages les range")
+    # Un écran qui écrit doit avoir réussi un vrai essai (app_essai) depuis sa dernière modification :
+    # sans cela, « la saisie marche » n'est qu'une supposition (observé : une fenêtre qui se fermait
+    # au premier clic, annoncée « vérifiée »).
+    essais = {**_essais_lire(ctx.doc_id), **(getattr(ctx, "essais_reussis", {}) or {})}
+    try:
+        maj = {a["Nom"]: (a.get("UpdatedAt") or 0) for a in await sql("SELECT Nom, UpdatedAt FROM Artefacts")}
+    except Exception:
+        maj = {}
+    widget = bool(uid_key) and _has_live_widget(uid_key, ctx.token)
+    for nom in sorted(controles):
+        if _re.search(r"\b(addRow|updateRow|deleteRow|applyUserActions|applyAndFetch)\s*\(", arts.get(nom, "")):
+            if essais.get(nom, 0) < (maj.get(nom) or 0) or nom not in essais:
+                msg = (f"{nom} : écran de saisie jamais essayé depuis sa dernière modification — "
+                       "app_essai (remplir, cliquer, voir) puis grist_sql pour relire la ligne")
+                (erreurs if widget else avert).append(msg)
+    for nom, code in arts.items():
+        if nom not in controles and code:
+            e, a = _controle_code(nom, code, False)
+            avert += [f"(écran sans page) {x}" for x in e]
+    return {"ok": not erreurs, "erreurs": erreurs, "avertissements": avert,
+            "verifie": {"colonnes": len(vus), "pages": len(pages), "ecrans": sorted(controles)},
+            "_hint": ("Corrige chaque erreur puis rappelle app_check. N'annonce la fin qu'avec ok:true."
+                      if erreurs else "Rien de bloquant. Annonce ce qui a été contrôlé, pas davantage.")}
+
 
 async def _grist_apply_post(ctx, actions) -> dict:
     """POST /apply d'UN lot d'actions, avec retry-5xx + backoff + echappement WAF."""
@@ -1568,6 +1846,29 @@ _SCRIPT_RE = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>",
 # relance. Ca converge, chaque tour resolvant au moins un paquet.
 
 NPM_REGISTRY = os.getenv("NPM_REGISTRY", "https://registry.npmjs.org").rstrip("/")
+# Essais reussis (app_essai), par document : gardes sur disque pour qu'un redemarrage du serveur ne fasse pas
+# croire au controle qu'un ecran essaye ne l'a jamais ete.
+_ESSAIS_FICHIER = Path(os.getenv("GRIST_CODER_ETAT_DIR", tempfile.gettempdir())) / "grist-coder-essais.json"
+
+def _essais_lire(doc_id):
+    try:
+        return dict((json.loads(_ESSAIS_FICHIER.read_text(encoding="utf-8")) or {}).get(str(doc_id), {}))
+    except Exception:
+        return {}
+
+def _essai_noter(doc_id, nom):
+    try:
+        tout = json.loads(_ESSAIS_FICHIER.read_text(encoding="utf-8")) if _ESSAIS_FICHIER.exists() else {}
+    except Exception:
+        tout = {}
+    tout.setdefault(str(doc_id), {})[nom] = time.time()
+    try:
+        _ESSAIS_FICHIER.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _ESSAIS_FICHIER.with_suffix(".tmp")
+        tmp.write_text(json.dumps(tout), encoding="utf-8"); tmp.replace(_ESSAIS_FICHIER)
+    except Exception as e:
+        print(f"[essais] non garde : {e}", flush=True)
+
 _BUNDLE_DIR = Path(os.getenv("BUNDLE_CACHE_DIR", tempfile.gettempdir())) / "grist-coder-bundle"
 _BUNDLE_MAX_TOURS = 24          # garde-fou : boucle de resolution bornee
 _BUNDLE_ALERTE_O = 2_000_000    # au-dela, on publie mais on signale le poids
@@ -1879,6 +2180,18 @@ def _coder_widget_url(avec_token=False):
     return base
 
 
+def _coder_widget_url_defaut():
+    """URL par defaut du widget Coder pour une page creee par un outil.
+
+    Elle porte le jeton d'application quand la garde du pod est active. Sans lui,
+    POST /register et GET /llm-config repondent 401 : le widget s'affiche, reste
+    « Deconnecte » et n'affiche jamais les cards du wizard. Constate en test sur un
+    document jetable : grist_view_create posait HOST_URL/ nue.
+    """
+    u = _coder_widget_url(avec_token=True)
+    return u if "?" in u else u.rstrip("/") + "/"
+
+
 async def _provision_workspaces(c, base, phdr, org_hint=""):
     """Enumere les workspaces visibles par la cle, toutes orgs confondues.
     Retourne [{id, name, org, org_name, docs}]. Ne leve pas."""
@@ -1915,7 +2228,7 @@ async def _provision_workspaces(c, base, phdr, org_hint=""):
 async def _provision_coder_widget(base, doc_id, key, widget_url):
     """Prepare un document neuf pour Grist Coder. Etat vise, et rien d'autre :
 
-        table Artefacts  +  une page "🟢Coder" en section custom sur cette table
+        table Artefacts  +  une page "Coder" en section custom sur cette table
 
     La Table1 du document vierge est supprimee. La table est creee par REST, qui
     n'engendre PAS de page (primaryViewId = 0) — contrairement a l'action AddTable
@@ -1933,7 +2246,7 @@ async def _provision_coder_widget(base, doc_id, key, widget_url):
         table_ref, vues_auto = None, []
         if "Artefacts" not in existantes:
             # AddTable plutot que POST /tables : la creation d'une table engendre
-            # TOUJOURS une page (celle qu'on voyait en gris a cote de "🟢Coder"), et
+            # TOUJOURS une page (celle qu'on voyait en gris a cote de "Coder"), et
             # seul retValues nous en donne l'id de facon deterministe — on la
             # supprime en fin de provisioning.
             cols = [dict({"id": col["id"]}, **(col.get("fields") or {}))
@@ -1981,14 +2294,14 @@ async def _provision_coder_widget(base, doc_id, key, widget_url):
         opts = json.dumps({"customView": custom_view})
         actions = [["UpdateRecord", "_grist_Views_section", section_ref,
                     {"parentKey": "custom", "options": opts}]]
-        # 4. Nomme la page hote "🟢Coder" si on a le viewRef.
+        # 4. Nomme la page hote "Coder" si on a le viewRef.
         if view_ref:
-            actions.append(["UpdateRecord", "_grist_Views", view_ref, {"name": "\U0001F7E2Coder"}])
+            actions.append(["UpdateRecord", "_grist_Views", view_ref, {"name": "Coder"}])
         ru = await c.post(f"{base}/api/docs/{doc_id}/apply", headers=phdr,
                           content=json.dumps(actions))
         ru.raise_for_status()
         # 5. Menage. Best effort — un echec ici ne compromet pas un document deja
-        #    utilisable. On ne laisse que la page "🟢Coder" :
+        #    utilisable. On ne laisse que la page "Coder" :
         #      - la page grise creee avec la table Artefacts (RemoveView, verifie)
         #      - la Table1 du document vierge, et sa page avec elle
         menage = [["RemoveView", v] for v in vues_auto if v != view_ref]
@@ -2115,7 +2428,7 @@ def _infer_status_from_snapshot(snapshot: dict) -> tuple[str, float, list[str]]:
         if custom_no_art:
             next_actions.append(f"{custom_no_art} section(s) custom sans artefact configure — grist_section_configure()")
         if ref_no_visible:
-            next_actions.append(f"{ref_no_visible} colonne(s) Ref: sans visibleCol — grist_apply([UpdateRecord, _grist_Tables_column,...])")
+            next_actions.append(f"{ref_no_visible} colonne(s) Ref: sans visibleCol — refaire un grist_apply de structure ou ModifyColumn visibleCol + SetDisplayFormula")
 
     # Has dashboard?
     art_names_lc = {a.get("nom","").lower() for a in artefacts}
@@ -2171,6 +2484,7 @@ ARTEFACTS_TABLE_DEF = {
             {"id": "IsDoc",        "fields": {"type": "Bool",     "label": "IsDoc"}},
             {"id": "Output",       "fields": {"type": "Text",     "label": "Output"}},
             {"id": "UpdatedAt",    "fields": {"type": "DateTime", "label": "Mis a jour"}},
+            {"id": "Reglages",     "fields": {"type": "Text",     "label": "Reglages"}},
         ]
     }]
 }
@@ -2542,8 +2856,8 @@ TOOLS = [
                              "description": (
                                  "Definition de l etape. Champs communs : id (str, unique), "
                                  "type (choice|form|confirm|progress|info|input), title (str), subtitle (str, opt). "
-                                 "choice: choices=[{id,icon?,label,desc?}], multi=false. "
-                                 "form: fields=[{id,type,label,placeholder?,required?,hint?,options?}]. "
+                                 "choice: choices=[{id,icon?,label,desc?}], multi=false ; icon = un NOM parmi taches|carte|formulaire|tableau|liste|calendrier|personnes|stock|document|reglages|projet|libre (jamais d emoji). "
+                                 "form: fields=[{colId,label,widget,required?,options?,min?,max?,placeholder?,description?,default?,condition?}] (sous-ensemble FormDef ; id/type/hint acceptes). widget : text|textarea|number|integer|checkbox|date|select|radio|multiselect|email|url. condition : {field,operator,value} ou {op:and|or|not,rules}, operateurs ==,!=,>,>=,<,<=,contains,in,notIn,truthy,empty,notEmpty — le champ s affiche si elle est vraie. Carte non conforme -> refusee avec ses fautes. Reponse typee (nombre, booleen, liste) ; champ requis controle. "
                                  "confirm: content (markdown), actions=[{id,label,style?}]. "
                                  "progress: steps=[{id,label,status (done|active|pending|error)}]. "
                                  "info: content (texte), actions=[{id,label,style?}] optionnel. "
@@ -2579,7 +2893,7 @@ TOOLS = [
          "META-CONTROLE — persiste le plan projet et met a jour l overlay contexte. "
          "Appeler apres chaque decision structurante pour maintenir la source de verite. "
          "Transitions status : qualifying -> assessing (doc existant a explorer) -> designing -> building -> verifying -> done. "
-         "Chaque transition push notifications/tools/list_changed (outils progressivement debloquees). "
+         "La phase oriente les lectures conseillees (_next_resources) ; tous les outils restent disponibles. "
          "Sans actions/input : non bloquant, met a jour le panneau et continue. "
          "Avec actions=[{label,value,style}] : bloquant — l utilisateur choisit (ex: Valider/Modifier). "
          "Avec input='placeholder' : bloquant — l utilisateur saisit une correction ou direction. "
@@ -2595,7 +2909,7 @@ TOOLS = [
          "notes":        {"type": "string",  "description": "Notes libres sur le projet"},
          "status":       {"type": "string",
                           "enum": ["qualifying","assessing","designing","building","verifying","done"],
-                          "description": "Phase courante. assessing=exploration doc existant (debloque schema/canvas read). Chaque transition notifie tools/list_changed."},
+                          "description": "Phase courante. assessing=exploration d un doc existant. Oriente les lectures conseillees ; ne masque aucun outil."},
          "actions":      {"type": "array",   "description": "Boutons [{label,value,style?}] — rend bloquant, retourne la valeur choisie"},
          "input":        {"type": "string",  "description": "Placeholder textarea — rend bloquant, retourne le texte saisi"},
          "timeout":      {"type": "number",  "description": "Timeout en secondes (defaut 300)"},
@@ -2795,6 +3109,54 @@ TOOLS = [
                      "required": ["table_id", "records"]}},
 
     # Document structure
+    {"name": "app_essai",
+     "description": (
+         "Joue de vrais gestes dans un ecran affiche par le widget, comme une personne : remplir un champ, "
+         "choisir une option, cocher, cliquer un bouton, verifier qu'un texte est (ou n'est plus) a l'ecran. "
+         "Les champs se designent par leur libelle (ou name, placeholder, css:selecteur), les boutons par leur "
+         "texte. Rend chaque etape (ok ou l'erreur exacte), les erreurs de la page, les boites du navigateur et le "
+         "texte final de l'ecran. Necessite le widget ouvert. Apres une saisie : relire la table avec grist_sql. "
+         "Exemple : [{action:'cliquer',cible:'Nouvelle intervention'},{action:'remplir',champ:'Titre',valeur:'ESSAI'},"
+         "{action:'choisir',champ:'Batiment',valeur:'Siege Nord'},{action:'remplir',champ:'Date prevue',valeur:'2027-01-15'},"
+         "{action:'cliquer',cible:'Creer'},{action:'voir',texte:'ESSAI'},"
+         "{action:'cliquer',cible:'Suppr.',dans:'ESSAI'},{action:'cliquer',cible:'Supprimer'}]. "
+         "Un bouton repete sur chaque ligne se designe avec dans:'<texte de la ligne>' ; sans cela l'essai refuse de deviner."
+     ),
+     "inputSchema": {"type": "object", "properties": {
+         "ecran": {"type": "string", "description": "Nom de l'artefact a essayer (defaut : celui affiche)"},
+         "etapes": {"type": "array", "description": "Gestes, dans l'ordre (30 au plus)", "items": {"type": "object", "properties": {
+             "action": {"type": "string", "enum": ["cliquer", "remplir", "choisir", "cocher", "voir", "absent", "attendre"]},
+             "cible": {"type": "string"}, "champ": {"type": "string"}, "valeur": {}, "texte": {"type": "string"},
+             "dans": {"type": "string", "description": "Texte de la ligne ou de la carte ou se trouve le bouton, quand plusieurs portent le meme nom (un Suppr. par ligne)"},
+             "ms": {"type": "number"}}, "required": ["action"]}},
+         "confirmer": {"type": "boolean", "description": "Reponse aux confirm() du navigateur (defaut true)"},
+         "continuer": {"type": "boolean", "description": "Continuer apres une etape en echec (defaut false)"},
+         "ligne": {"type": "object", "description": (
+             "Pour un ecran lie a la selection (fiche) : la ligne a selectionner avant les gestes, "
+             "{table:'Batiments', id:2}. L'ecran la recoit comme si on l'avait choisie dans la grille."),
+             "properties": {"table": {"type": "string"}, "id": {"type": "integer"}}, "required": ["table", "id"]},
+         "token": {"type": "string"}},
+         "required": ["etapes"]}},
+
+    {"name": "app_ranger_pages",
+     "description": (
+         "Range les pages du document : les ecrans de l'app d'abord (tableau de bord ou accueil en tete), puis les "
+         "pages de donnees, puis les pages de construction (Coder, Artefacts). Remet tout au premier niveau, sauf les "
+         "sous-pages d'une page nommee Donnees. N'efface rien."
+     ),
+     "inputSchema": {"type": "object", "properties": {"token": {"type": "string"}}}},
+
+    {"name": "app_check",
+     "description": (
+         "Controle d'une app avant d'annoncer qu'elle est finie. Lit le document comme Grist le montre "
+         "(colonnes Ref sans affichage, liens casses, dates ecrites en jours, pages en double ou vides) "
+         "et le code des ecrans (taille de texte, couleurs en dur, polices, variables inconnues, emoji, "
+         "fiche liee a la selection sans grist.onRecord, dates lues en jours). Rend erreurs et "
+         "avertissements avec l'endroit exact. Une app n'est finie que sans erreur."
+     ),
+     "inputSchema": {"type": "object", "properties": {
+         "token": {"type": "string", "description": "Session (si plusieurs documents ouverts)"}}}},
+
     {"name": "grist_apply",
      "description": (
          "Execute des User Actions Grist (AddTable, AddColumn, BulkAddOrReplaceRecord, UpdateRecord...). "
@@ -3043,7 +3405,7 @@ def _prompt_messages(name, args):
             "3. Proposer schema complet (tables, colonnes, refs, formules)\n"
             "4. Creer les tables : grist_apply([['AddTable','Nom',[{id,type,widgetOptions?}]], ...])\n"
             "   Colonnes derivables -> isFormula:true. Colonnes Ref: -> type 'Ref:AutreTable'.\n"
-            "5. Definir visibleCol sur chaque Ref: via grist_apply(['UpdateRecord','_grist_Tables_column',...])\n"
+            "5. visibleCol : pose par le serveur sur chaque Ref: (lire _references_configurees du retour)\n"
             "6. Donnees exemple : grist_apply([['BulkAddRecord','Nom',[...],{...}]]) — min 3-5 lignes\n"
             "7. Verifier context/{token} (_quality) : Ref avec visibleCol, chaque table -> une page"
         )}}]
@@ -3117,10 +3479,12 @@ Via MCP: grist_records_add(
 
 PHASE 3 - Configurer visibleCol
 PATCH /api/docs/{docId}/tables/{tableId}/columns/{colId}
-{"fields": {"widgetOptions": "{\"visibleCol\": \"Nom\"}"}}
+(fait par le serveur apres chaque AddTable/AddColumn : rien a ecrire.
+ A la main : ["ModifyColumn", T, "Col", {"visibleCol": <id de la colonne Nom>}] puis
+ ["SetDisplayFormula", T, None, <id de la colonne Ref>, "$Col.Nom"] — JAMAIS dans widgetOptions)
 Via MCP: grist_records_patch(
   table_id="_grist_Tables_column",
-  records=[{"id": COL_REF_INT, "fields": {"widgetOptions": "{\"visibleCol\":\"Nom\"}"}}]
+  (le serveur le fait seul ; widgetOptions.visibleCol n'est PAS lu par Grist)
 )
 
 FORMULES (ajouter isFormula:true)
@@ -3244,7 +3608,7 @@ sectionRef : grist_sql("SELECT id FROM _grist_Views_section WHERE parentId=VIEW_
 == ORDRE DE CREATION RECOMMANDE ==
 1. Tables sans Ref: (Entites principales...)
 2. Tables avec Ref: (Tables de jonction, details...)
-3. visibleCol sur toutes les colonnes Ref:
+3. visibleCol sur toutes les colonnes Ref: (pose par le serveur, verifier _references_configurees)
 4. Formules de comptage/somme
 5. grist_view_create() pour chaque table principale -> page grille+widget
 6. grist_apply() pour pages avancees (master-detail, dashboard, multi-sections)
@@ -3253,8 +3617,10 @@ sectionRef : grist_sql("SELECT id FROM _grist_Views_section WHERE parentId=VIEW_
 DOCS_ARTEFACTS = """GRIST CODER - Recettes artefacts HTML/JS
 =========================================
 
+APPARENCE PAR DEFAUT : le plancher injecte les variables du design system (--kit-*, clair et sombre) ;
+ecrire var(--kit-accent), var(--kit-texte), var(--kit-surface)... plutot que des couleurs en dur.
 TEMPLATE BASE - TYPE: grist (widget reactif aux donnees)
-DSFR N EST PAS auto-injecte : ajouter les 2 <link> ci-dessous si tu veux les classes fr-*.
+DSFR N EST PAS auto-injecte : ajouter les 2 <link> ci-dessous si tu veux les classes fr-* (site de l Etat).
 Pas de Tailwind. NE PAS mettre DSFR dans un artefact a librairie graphique (voir plus bas).
 <!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">
 <link href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/dsfr.min.css" rel="stylesheet">
@@ -3566,9 +3932,13 @@ gristList.slice(1)             // -> JS array (lecture)
 // DateTime : secondes Unix (pas ms !)
 Math.floor(Date.now() / 1000)          // JS -> Grist DateTime
 new Date(timestamp * 1000)             // Grist DateTime -> JS Date
-// Date : jours depuis epoch (1970-01-01 = 0)
-Math.floor(Date.now() / 86400000)      // JS -> Grist Date
-new Date(days * 86400 * 1000)          // Grist Date -> JS Date
+// Date : AUSSI des secondes Unix, a minuit UTC (jamais des jours : 20630 s'affiche 1970-01-01 dans Grist)
+grist.util.fromDate('2027-01-15')      // 'AAAA-MM-JJ' -> 1799971200 (Grist Date)
+grist.util.dateISO(s)                  // Grist Date -> 'AAAA-MM-JJ' (valeur d'un <input type=date>)
+grist.util.dateTexte(s)                // Grist Date -> '15 janv. 2027'
+grist.util.aujourdhui()                // aujourd'hui, en Grist Date (pour comparer : en retard si DatePrevue < aujourdhui())
+// addRow/updateRow convertissent seuls d'apres le type de la colonne : 'AAAA-MM-JJ' -> Date,
+// '2' (valeur d'un <select>) -> Ref 2, '' -> Ref vide (0), '12,5' -> Numeric 12.5
 
 ## TABLES SYSTEME (requiredAccess:'full')
 const tables = await grist.docApi.fetchTable('_grist_Tables');
@@ -3610,12 +3980,12 @@ const cid = app.state.currentClientId;
 MANIFESTE APP - TYPE: app (JSON)
 {
   "name": "MonApp",
-  "icon": "🏢",
+  "icon": "projet",
   "tables": ["Clients", "Contrats", "Prestataires"],
   "routes": [
-    {"path": "/",         "label": "Dashboard",  "icon": "📊", "artefact": "Dashboard"},
-    {"path": "/clients",  "label": "Clients",    "icon": "👥", "artefact": "ListeClients"},
-    {"path": "/contrats", "label": "Contrats",   "icon": "📄", "artefact": "Contrats"}
+    {"path": "/",         "label": "Dashboard",  "icon": "tableau", "artefact": "Dashboard"},
+    {"path": "/clients",  "label": "Clients",    "icon": "personnes", "artefact": "ListeClients"},
+    {"path": "/contrats", "label": "Contrats",   "icon": "document", "artefact": "Contrats"}
   ]
 }
 
@@ -3870,7 +4240,7 @@ Round 3:
 PHASES SCHEMA (si relations):
   Phase 1 : tables sans Ref: (AddTable en parallele)
   Phase 2 : colonnes Ref:AutreTable (grist_records_add sur _grist_Tables_column)
-  Phase 3 : visibleCol (grist_records_patch pour chaque Ref:)
+  Phase 3 : visibleCol (pose par le serveur apres la structure)
 """,
 
     "full-app": """PLAYBOOK : Application complete (schema + artefacts + pages)
@@ -4233,10 +4603,10 @@ Reponse: {"step_id":"collect-need","type":"input","values":{"text":"..."}}
 2. choice — selection parmi des options (cartes cliquables)
 canvas_wizard({"id":"confirm-category","type":"choice","title":"Type d app","subtitle":"Confirme la categorie",
   "choices":[
-    {"id":"crm",    "icon":"👥","label":"CRM",    "desc":"Clients, contacts, contrats"},
-    {"id":"stock",  "icon":"📦","label":"Stock",  "desc":"Inventaire et mouvements"},
-    {"id":"projet", "icon":"📋","label":"Projet", "desc":"Tasks, milestones, equipe"},
-    {"id":"custom", "icon":"⚙️","label":"Custom", "desc":"Architecture libre"}
+    {"id":"crm",    "icon":"personnes","label":"CRM",    "desc":"Clients, contacts, contrats"},
+    {"id":"stock",  "icon":"stock","label":"Stock",  "desc":"Inventaire et mouvements"},
+    {"id":"projet", "icon":"projet","label":"Projet", "desc":"Tasks, milestones, equipe"},
+    {"id":"custom", "icon":"libre","label":"Custom", "desc":"Architecture libre"}
   ]
 })
 # multi=false (defaut) : clic = reponse immediate
@@ -4259,7 +4629,7 @@ Reponse: {"step_id":"project-details","type":"form","values":{...}}
 canvas_wizard({"id":"validate-plan","type":"confirm","title":"Architecture proposee",
   "content":"## Tables\\n- Clients\\n- Contrats (Ref:Clients)\\n\\n## Artefacts\\n- Dashboard (react)\\n- Fiche Client (html)",
   "actions":[
-    {"id":"ok",     "label":"Valider ✓", "style":"primary"},
+    {"id":"ok",     "label":"Valider", "style":"primary"},
     {"id":"modify", "label":"Modifier",  "style":"secondary"}
   ]
 })
@@ -4373,7 +4743,7 @@ async function search(v) {
 B. CARTE AVEC FILTRES (Leaflet + OSM)
 canvas_wizard({"id":"map-filter","type":"preview","title":"Zone d intervention","height":380,"code":"""
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9/dist/leaflet.js"><\/script>
+<script src="https://unpkg.com/leaflet@1.9/dist/leaflet.js"><\\/script>
 <div id="map" style="height:300px;border-radius:8px"></div>
 <div style="padding:10px;display:flex;gap:8px">
   <button onclick="confirmZone()" style="flex:1;padding:9px;background:#3e5de7;color:#fff;border:none;border-radius:6px;cursor:pointer">Confirmer cette zone</button>
@@ -4563,7 +4933,43 @@ DOCS_QUALIFICATION = """PROTOCOLE DE QUALIFICATION DES BESOINS
 ========================================
 Lire EN PHASE 1 avant canvas_wizard. Permet de deriver l architecture complete depuis le besoin brut.
 
-ETAPE 1 — CATEGORISER
+LE BUT : toute app qui FONCTIONNE dans Grist — pas un modele choisi dans un catalogue. Les categories
+et architectures plus bas sont des EXEMPLES de structures eprouvees, a reprendre quand elles collent,
+jamais une liste fermee : un besoin qui n y entre pas se construit quand meme, depuis ses entites,
+ses flux et ses usages. Une carte de choix garde TOUJOURS une issue « autre chose : je decris ».
+
+ETAPE 0 — PARTIR DE L ETAT DU DOCUMENT (avant toute question)
+  Lire grist_schema (et context/{token}) : tables, colonnes, nombre de lignes, references, pages,
+  ecrans (artefacts). Trois cas, trois cadrages :
+  A. DOCUMENT VIERGE (aucune table utile, ou seulement Table1 vide)
+     -> le besoin vient de la personne : a quoi sert l app, qui s en sert, ce qu on y saisit,
+        ce qu on doit en voir ou en sortir. Puis les questions qualifiantes ci-dessous.
+  B. DONNEES EXISTANTES (tables avec des lignes)
+     -> COMMENCER PAR MONTRER CE QU ON A COMPRIS des donnees, avant de demander quoi que ce soit :
+        tables et volumes, colonnes cles, relations (Ref), types douteux (montant ou date en Text),
+        doublons ou trous evidents. Puis demander ce que la personne veut FAIRE de ces donnees :
+        consulter, saisir, suivre un flux, analyser, publier, relier a autre chose.
+     -> REUTILISER : ne jamais recreer une table qui existe ; proposer d ajouter des colonnes ou des
+        formules plutot que de doubler ; toute modification de structure ou suppression est
+        annoncee dans le plan et validee avant d etre faite. Les donnees sont a la personne.
+  C. APP DEJA EN PLACE (tables + ecrans/pages)
+     -> inventaire de l existant (ecrans, pages, ce qu ils lisent et ecrivent) ; demander si l on
+        complete, corrige ou refait une partie ; partir de ce qui marche.
+  Dans tous les cas : un document qui contient AUTRE CHOSE que la demande n est pas une demande
+  satisfaite. Le but est fixe par la personne, pas par l etat du document.
+
+ETAPE 0 bis — COMPRENDRE AVEC CERTITUDE (avant de construire)
+  Reformuler le besoin en une carte de confirmation « Ce que j ai compris » :
+    - le but de l app en une phrase ;
+    - qui s en sert et pour faire quoi (3 a 5 usages concrets, au verbe : « saisir une intervention »,
+      « voir les retards de la semaine », « exporter le bilan du mois ») ;
+    - les donnees (tables existantes reutilisees, tables a creer) ;
+    - ce qui sera construit (ecrans, pages, formules, integrations).
+  Ces usages sont les CRITERES D ACCEPTATION : a la fin, chacun est verifie a l ecran, un par un,
+  et le resume final dit lesquels marchent. Une hypothese non confirmee est ecrite comme telle.
+  Ne pas construire tant que la personne n a pas valide (ou dit « fais au mieux »).
+
+ETAPE 1 — CATEGORISER (repere, pas obligation)
   Depuis la reponse canvas_wizard(type="input"), identifier la categorie principale :
   CRM         : client, prospect, affaire, opportunite, contact, pipeline, vente, devis
   Projets     : projet, tache, sprint, milestone, equipe, livrable, budget, planning
@@ -4640,13 +5046,15 @@ DERIVE AUTOMATIQUE TABLES -> ARTEFACTS
   Si champs Valeur/Montant -> charts dans dashboard (Chart.js inclus via CDN)
 
 CRITERES DE COMPLETUDE (verifier en phase 4)
-  ✓ Toutes les tables avec types corrects et relations Ref:Table
-  ✓ Donnees d exemple realistes (BulkAddRecord, min 3-5 lignes par table principale)
-  ✓ Dashboard : vue globale avec au moins 2 KPIs ou 1 chart
-  ✓ Fiche detail : vue unitaire reactive a la selection (grist.onRecord)
-  ✓ Pages Grist : nommees, liees (grille + widget custom linked par FK)
-  ✓ Navigation inter-pages si app > 2 pages (artefact nav ou grist pages natives)
-  ✓ plan_update(status="done") + canvas_wizard_close() en fin de session
+  - Chaque usage confirme a l etape 0 bis est faisable a l ecran, verifie un par un
+  - Toutes les tables avec types corrects et relations Ref:Table
+  - Donnees d exemple realistes (BulkAddRecord, min 3-5 lignes par table principale) — seulement
+    pour un document vierge : jamais melangees a des donnees existantes
+  - Dashboard : vue globale avec au moins 2 KPIs ou 1 chart
+  - Fiche detail : vue unitaire reactive a la selection (grist.onRecord)
+  - Pages Grist : nommees, liees (grille + widget custom linked par FK)
+  - Navigation inter-pages si app > 2 pages (artefact nav ou grist pages natives)
+  - plan_update(status="done") + canvas_wizard_close() en fin de session
 """.strip()
 
 # ── STATIC RESOURCES ──────────────────────────────────────────────────────────
@@ -4684,7 +5092,7 @@ STATIC_RESOURCES = [
 
     {"uri":         "grist-coder://docs/qualification",
      "name":        "Qualification Protocol",
-     "description": "LIRE EN PHASE 1. Categories de besoins, architectures types (CRM/Projets/Stock/RH/Analytics), questions qualifiantes, criteres de completude.",
+     "description": "LIRE EN PHASE 1. Cadrer selon l etat du document (vierge, donnees existantes, app en place), comprendre avec certitude (usages = criteres d acceptation), exemples d architectures (non limitatifs), criteres de completude.",
      "mimeType":    "text/plain"},
 
     {"uri":         "grist-coder://docs/services-geo",
@@ -5033,7 +5441,7 @@ EXAMPLES: dict[str, dict] = {
                     {"id": "StockActuel", "type": "Numeric"}, {"id": "StockMin", "type": "Numeric"},
                     {"id": "Fournisseur", "type": "Text"},
                     {"id": "Alerte", "type": "Text",
-                     "formula": "'⚠️ RUPTURE' if $StockActuel <= $StockMin else ''", "isFormula": True}
+                     "formula": "'RUPTURE' if $StockActuel <= $StockMin else ''", "isFormula": True}
                 ]],
                 ["BulkAddOrReplaceRecord", "Produits", [None]*6, {
                     "Reference": ["EL-001", "EL-002", "MB-001", "CS-001", "CS-002", "OT-001"],
@@ -5854,6 +6262,29 @@ _UX_RESOURCES_BY_PHASE = {
     "done":       [],
 }
 
+# Contrat des champs du wizard : voir gristcoder/contrats.py (reference JS :
+# harness/wizard-contrat.js).
+from gristcoder.contrats import (  # noqa: E402
+    _WZ_WIDGETS,
+    _WZ_ALIAS_WIDGETS,
+    _WZ_WIDGET_DU_TYPE,
+    _WZ_AVEC_OPTIONS,
+    _WZ_OPERATEURS,
+    _WZ_COMPOSES,
+    _WZ_ALIAS_OPERATEURS,
+    _wz_vide,
+    _wz_txt,
+    _wz_options,
+    _wz_normaliser_champ,
+    _wz_valider_condition,
+    _wz_valider_champs,
+    _wz_num,
+    _wz_egal_lache,
+    _wz_comparer,
+    _wz_evaluer,
+    _wz_typer)
+
+
 def _enrich_wizard_response(resp: dict, step_id: str, step_type: str, ctx) -> None:
     """Injecte _ux_context + _ux_task + _next dans toute réponse wizard bloquante."""
     plan        = ctx.project_plan
@@ -6586,7 +7017,10 @@ async def call_tool(uid_key, mcp_sid, name, args):
             return {"error": "Ce jeton de widget est limite a son propre document."}
         if name not in _NO_SESSION_TOOLS:
             explicite = str(args.get("token") or "").strip()
-            if explicite and explicite != portee:
+            # Un jeton qui n'est plus celui d'aucune session ouverte (page rechargee, conversation reprise) :
+            # c'est le meme document, on prend le jeton courant. Seul un jeton d'un AUTRE document ouvert
+            # est refuse.
+            if explicite and explicite != portee and registry.resolve(uid_key, explicite) is not None:
                 return {"error": "Ce jeton de widget est limite a son propre document."}
             args["token"] = portee
 
@@ -7165,11 +7599,28 @@ async def call_tool(uid_key, mcp_sid, name, args):
         timeout  = float(step.get("timeout", 300))
         default  = step.get("default")  # valeur par défaut si timeout
         step_id  = step.get("id") or uuid.uuid4().hex[:8]
+        step = dict(step)
+        # Contrat des champs (harness/wizard-contrat.js) : une carte fautive est
+        # refusee ICI, avant meme de choisir ou l afficher, avec ses fautes. Les champs
+        # partent sous leur forme canonique ; le widget n'a plus a deviner.
+        if step.get('fields'):
+            controle = _wz_valider_champs(step['fields'])
+            if controle['erreurs']:
+                return {'error': 'Carte refusee : champs non conformes au contrat du wizard.',
+                        'erreurs': controle['erreurs'],
+                        '_next': ('Corriger les champs puis relancer. Widgets : '
+                                  + ', '.join(_WZ_WIDGETS) + ". Condition : {field, operator, value} "
+                                  "ou {op: and|or|not, rules}. Operateurs : "
+                                  + ', '.join(_WZ_OPERATEURS) + '.')}
+            step['fields'] = controle['champs']
         # Ne JAMAIS bloquer sans destinataire : sans widget ouvert sur CE document,
         # personne ne peut repondre et l'appel gelait 300 s en silence.
         if interactive and not is_async and not _has_live_widget(uid_key, ctx.token):
+            # _code et token : la couche protocole (gristcoder/protocole.py) s'en sert
+            # pour poser la carte dans le client MCP (elicitation) quand il le permet.
             return {'error': ('Aucun widget Coder ouvert sur ce document : personne ne '
                               'pourrait repondre a cette card.'),
+                    '_code': 'sans_widget', 'token': ctx.token,
                     '_next': ('Ouvrir le widget Coder dans Grist puis relancer, ou utiliser '
                               'une card non interactive (info/progress sans actions), qui '
                               "s'affiche sans attendre de reponse.")}
@@ -7283,8 +7734,8 @@ async def call_tool(uid_key, mcp_sid, name, args):
         if ctx.current_context != prev_context:
             _push(uid_key, {"type": "context_changed", "token": ctx.token,
                             "context": ctx.current_context})
-            _push(uid_key, {"type": "mcp_notification",
-                            "method": "notifications/tools/list_changed", "params": {}})
+            # Plus de notifications/tools/list_changed : la liste des outils ne change pas avec la phase (meme
+            # liste pour l'agent integre et pour un client MCP). La notification annoncait un changement qui n'avait pas lieu.
         _next_resources = {
             "qualifying":  ["docs/qualification", "docs/wizard"],
             "assessing":   [f"context/{ctx.token}", "docs/schema"],
@@ -7358,6 +7809,8 @@ async def call_tool(uid_key, mcp_sid, name, args):
         loop = asyncio.get_event_loop()
         fut  = loop.create_future()
         _chat_waiters[uid_key] = fut
+        # Le widget montre sa saisie tant que le client attend un message, et la range ensuite.
+        _push(uid_key, {"type": "attente_chat", "token": ctx.token, "attend": True})
         try:
             text = await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
             return {"text": text, "ts": time.time()}
@@ -7365,6 +7818,7 @@ async def call_tool(uid_key, mcp_sid, name, args):
             return {"status": "timeout"}
         finally:
             _chat_waiters.pop(uid_key, None)
+            _push(uid_key, {"type": "attente_chat", "token": ctx.token, "attend": False})
 
     # ── Wait for chat (boucle autonome)
     if name == "wait_for_chat":
@@ -7376,6 +7830,8 @@ async def call_tool(uid_key, mcp_sid, name, args):
         loop = asyncio.get_event_loop()
         fut  = loop.create_future()
         _chat_waiters[uid_key] = fut
+        # Le widget montre sa saisie tant que le client attend un message, et la range ensuite.
+        _push(uid_key, {"type": "attente_chat", "token": ctx.token, "attend": True})
         try:
             text = await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
             return {"text": text, "ts": time.time()}
@@ -7383,6 +7839,7 @@ async def call_tool(uid_key, mcp_sid, name, args):
             return {"status": "timeout"}
         finally:
             _chat_waiters.pop(uid_key, None)
+            _push(uid_key, {"type": "attente_chat", "token": ctx.token, "attend": False})
 
     # ── Subagent call via sampling
     if name == "subagent_call":
@@ -7404,10 +7861,10 @@ async def call_tool(uid_key, mcp_sid, name, args):
             "ui-designer": (
                 "Tu es un designer UI expert en artefacts Grist (HTML/CSS/JS/React). "
                 "Tu generes des interfaces utilisateur elegantes, responsives et fonctionnelles. "
-                "FRAMEWORK : utilise exclusivement le DSFR (Systeme de Design de l Etat) — "
-                "classes fr-* (fr-container, fr-grid-row, fr-col-*, fr-card, fr-table, fr-btn, "
-                "fr-alert, fr-badge, fr-tag, fr-input-group, fr-callout, fr-tile). "
-                "PAS de Tailwind, PAS de CSS custom sauf ajustements mineurs. "
+                "APPARENCE : par defaut les variables du design system posees par le plancher (var(--kit-accent), "
+                "var(--kit-texte), var(--kit-surface), var(--kit-bord), var(--kit-ok)... ; aucune couleur en dur ; "
+                "texte >= 14px, cibles >= 44px, jamais la couleur seule). Le DSFR (classes fr-*) seulement si la "
+                "personne ou le document le demande. PAS de Tailwind. "
                 "Pour un composant DSFR inconnu, chercher dans la collection Albert DSFR (id:142091). "
                 "INTERACTIVITE OBLIGATOIRE : un artefact d application n est JAMAIS un affichage passif. "
                 "Des que l utilisateur doit agir sur les donnees, prevois des interactions REELLES cablees au "
@@ -7611,6 +8068,69 @@ async def call_tool(uid_key, mcp_sid, name, args):
         return sortie
 
     # ── Document structure
+    if name == "app_essai":
+        etapes = args.get("etapes")
+        if not isinstance(etapes, list) or not etapes:
+            return {"error": "etapes : une liste de gestes est requise (voir l'exemple de la description)."}
+        if not _has_live_widget(uid_key, ctx.token):
+            return {"error": "Aucun widget ouvert sur ce document : app_essai joue les gestes dans le widget. "
+                             "Ouvrir la page Coder puis recommencer."}
+        if not (args.get("ecran") or ctx.current_art_nom):
+            return {"error": "Aucun ecran affiche : preciser ecran='<nom de l'artefact>' (voir artefact_list)."}
+        ligne = None
+        if args.get("ligne") is not None:
+            l = args.get("ligne")
+            if not isinstance(l, dict) or not l.get("table") or not isinstance(l.get("id"), int):
+                return {"error": "ligne : {table:'NomTable', id:<entier>} attendu."}
+            try:
+                lus = await grist_get(ctx, f"tables/{l['table']}/records",
+                                      params={"filter": json.dumps({"id": [l["id"]]})})
+            except Exception as e:
+                return {"error": f"ligne : lecture de {l['table']} impossible ({e})."}
+            trouves = lus.get("records") or []
+            if not trouves:
+                return {"error": f"ligne : aucune ligne {l['id']} dans {l['table']}."}
+            ligne = {"id": trouves[0]["id"], **(trouves[0].get("fields") or {})}
+        ident = secrets.token_hex(6)
+        fut = asyncio.get_event_loop().create_future()
+        _essai_waiters[f"{ctx.token}:{ident}"] = fut
+        _push(uid_key, {"type": "essai_request", "token": ctx.token, "id": ident, "ecran": args.get("ecran") or "",
+                        "etapes": etapes[:30], "confirmer": args.get("confirmer", True), "ligne": ligne,
+                        "continuer": bool(args.get("continuer")), "pause": args.get("pause")})
+        try:
+            res = await asyncio.wait_for(fut, timeout=45.0)
+        except asyncio.TimeoutError:
+            _essai_waiters.pop(f"{ctx.token}:{ident}", None)
+            return {"error": "Pas de reponse du widget en 45 s (page fermee ou ecran bloque)."}
+        if not isinstance(res, dict) or res.get("erreur"):
+            return {"error": (res or {}).get("erreur", "essai impossible")}
+        res["ok"] = res.get("reussies") == res.get("demandees") and not res.get("erreurs_page")
+        if res["ok"]:
+            nom = args.get("ecran") or ctx.current_art_nom or ""
+            if any(e.get("action") in ("cliquer",) for e in etapes if isinstance(e, dict)):
+                _essai_noter(ctx.doc_id, nom)
+        if res.get("boites_navigateur"):
+            res["_note"] = ("L'ecran utilise des boites du navigateur (confirm/alert) : preferer "
+                            "await grist.ui.confirmer(message) qui reste dans l'ecran.")
+        res["_hint"] = ("Toutes les etapes ont reussi : relire la table avec grist_sql pour verifier ce qui a ete ecrit."
+                        if res["ok"] else "Une etape a echoue : lire 'erreur', corriger l'ecran, puis rejouer l'essai.")
+        if not res["ok"] and ligne is None and _re.search(r"s[ée]lectionn", str(res.get("ecran") or ""), _re.I):
+            res["_hint"] = ("L'ecran attend une ligne choisie dans la grille : rejouer l'essai avec "
+                            "ligne={table:'<table liee>', id:<id>} pour la lui donner. Ne pas cliquer au hasard.")
+        return res
+
+    if name == "app_ranger_pages":
+        try:
+            return await _ranger_pages(ctx)
+        except Exception as e:
+            return {"error": f"Rangement impossible : {e}"}
+
+    if name == "app_check":
+        try:
+            return await _verifier_app(ctx, uid_key)
+        except Exception as e:
+            return {"error": f"Controle impossible : {e}"}
+
     if name == "grist_apply":
         actions = args.get("actions")
         # Pre-vol automatique des batches STRUCTURELS (AddTable/AddColumn) : echouer proprement
@@ -7653,6 +8173,12 @@ async def call_tool(uid_key, mcp_sid, name, args):
             # apres l'ecriture et avant la suite de la construction.
             if has_structural and check.get("warnings"):
                 resp["_avertissements"] = check["warnings"]
+            if any(isinstance(x, list) and x and x[0] in ("AddTable", "AddColumn", "ModifyColumn") for x in actions):
+                refs_faites = await _configurer_references(ctx)
+                if refs_faites:
+                    resp["_references_configurees"] = refs_faites
+                    resp["_avertissements"] = [w for w in resp.get("_avertissements", [])
+                                               if "visibleCol" not in str(w)]
             nxt = _apply_next(actions)
             if nxt:
                 resp["_next"] = nxt
@@ -7756,7 +8282,7 @@ async def call_tool(uid_key, mcp_sid, name, args):
     if name in ("grist_section_configure", "grist_view_add_widget"):
         def _make_widget_options(artefact, widget_url):
             """Genere le JSON options/customView correctement echappe."""
-            url = widget_url or (HOST_URL + "/")
+            url = widget_url or _coder_widget_url_defaut()
             if artefact:
                 sep = "&" if "?" in url else "?"
                 url = url + sep + "a=" + artefact
@@ -7855,7 +8381,7 @@ async def call_tool(uid_key, mcp_sid, name, args):
     if name == "grist_view_create":
         table_id   = args.get("table_id")
         page_name  = args.get("page_name") or table_id
-        widget_url = args.get("widget_url", HOST_URL + "/")
+        widget_url = args.get("widget_url") or _coder_widget_url_defaut()
         artefact   = args.get("artefact")
         # Page widget-seul (dashboard/fiche) : pas de grille native Grist a cote du widget.
         widget_only = bool(args.get("widget_only")) or args.get("layout") == "widget_only"
@@ -8206,69 +8732,6 @@ async def call_tool(uid_key, mcp_sid, name, args):
 
 # ── DISPATCH ──────────────────────────────────────────────────────────────────
 
-async def dispatch(uid_key, mcp_sid, method, params):
-    if method == "initialize":
-        # Stocker les capabilities du client pour activer sampling si supporté
-        _client_capabilities[uid_key] = params.get("capabilities", {})
-        return {
-            "protocolVersion": MCP_VER,
-            "serverInfo": {"name": "grist-coder", "version": "5.14",
-                           "instructions": SERVER_INSTRUCTIONS},
-            "capabilities": {
-                "tools":     {"listChanged": True},
-                "resources": {"subscribe": True, "listChanged": True},
-                "prompts":   {"listChanged": False},
-                "logging":   {},
-            },
-        }
-    if method == "tools/list":
-        # Always return all tools — context-based filtering via notifications/tools/list_changed
-        # is not reliably acted upon by all MCP clients (e.g. Claude Code). Context is guidance only.
-        return {"tools": TOOLS}
-    if method == "tools/call":
-        name   = params["name"]
-        result = await call_tool(uid_key, mcp_sid, name, params.get("arguments", {}))
-        if name == "canvas_screenshot" and isinstance(result, dict) and result.get("ok") and "_image_b64" in result:
-            return {"content": [
-                {"type": "image", "data": result["_image_b64"], "mimeType": result.get("mime","image/jpeg")},
-                {"type": "text",  "text": json.dumps({
-                    "ok": True,
-                    "_next": "Rendu correct → grist_view_create pour publier la page si pas encore fait. "
-                             "Correction necessaire → canvas_patch pour ajuster."
-                }, ensure_ascii=False)},
-            ]}
-        return {"content": [{"type": "text",
-                             "text": _scrub_secrets(json.dumps(result, ensure_ascii=False, indent=2))}]}
-    if method == "prompts/list":
-        return {"prompts": PROMPTS}
-    if method == "prompts/get":
-        pname = params.get("name", "")
-        p = next((p for p in PROMPTS if p["name"] == pname), None)
-        if not p: raise ValueError(f"Prompt inconnu : {pname}")
-        return {"description": p["description"],
-                "messages":    _prompt_messages(pname, params.get("arguments", {}))}
-    if method == "resources/list":
-        return {"resources": _resources_list(uid_key),
-                "resourceTemplates": RESOURCE_TEMPLATES}
-    if method == "resources/read":
-        content = await _read_resource(uid_key, mcp_sid, params.get("uri", ""))
-        return {"contents": [content]}
-    if method == "resources/subscribe":
-        uri = params.get("uri", "")
-        if uri.startswith("grist-coder://context/"):
-            ctx = registry.resolve(uid_key, uri.split("/")[-1])
-            if ctx: ctx.subscribers.add(mcp_sid)
-        return {}
-    if method == "resources/unsubscribe":
-        uri = params.get("uri", "")
-        if uri.startswith("grist-coder://context/"):
-            ctx = registry.resolve(uid_key, uri.split("/")[-1])
-            if ctx: ctx.subscribers.discard(mcp_sid)
-        return {}
-    if method in ("logging/setLevel", "ping"):
-        return {}
-    raise ValueError(f"methode inconnue : {method}")
-
 # ── FASTAPI ───────────────────────────────────────────────────────────────────
 
 async def _purge_loop():
@@ -8292,16 +8755,22 @@ async def _purge_loop():
 
 @asynccontextmanager
 async def lifespan(app):
-    print(f"Grist Coder v5.14 · {HOST_URL}")
+    print(f"Grist Coder v{VERSION} · {HOST_URL}")
     print(f"  tools: {len(TOOLS)}  prompts: {len(PROMPTS)}")
     print(f"  resources: {len(STATIC_RESOURCES)} static + {len(RESOURCE_TEMPLATES)} templates")
     print(f"  widget: {'widget.html' if WIDGET_PATH.exists() else 'MANQUANT'}")
     purge_task = asyncio.create_task(_purge_loop())
     try:
-        yield
+        async with contextlib.AsyncExitStack() as pile:
+            # Couche protocole (gristcoder/protocole.py) : le SDK MCP a besoin que
+            # son gestionnaire de sessions tourne pendant toute la vie de l'app.
+            for vie in _VIES_EN_PLUS:
+                await pile.enter_async_context(vie())
+            yield
     finally:
         purge_task.cancel()
 
+_VIES_EN_PLUS: list = []   # gestionnaires de vie ajoutes par la couche protocole
 app = FastAPI(lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                    allow_headers=["*"], expose_headers=["Mcp-Session-Id"])
@@ -8714,76 +9183,7 @@ async def oauth_token(request: Request):
     return JSONResponse({"error": "unsupported_grant_type"}, status_code=400, headers=no_store)
 
 
-@app.post("/mcp")
-async def mcp_post(request: Request,
-                   authorization: str | None = Header(default=None),
-                   mcp_session_id: str | None = Header(default=None, alias="Mcp-Session-Id"),
-                   x_grist_site: str | None = Header(default=None, alias="X-Grist-Site")):
-    if _trop_d_echecs(request):
-        return _refus_debit()
-    raw_bearer = _auth(authorization)
-    if not raw_bearer:
-        hdrs = ({"WWW-Authenticate": f'Bearer resource_metadata="{PUBLIC_URL}'
-                 '/.well-known/oauth-protected-resource"'} if _oauth_enabled() else {})
-        return JSONResponse({"error": "Authorization: Bearer requis"}, status_code=401, headers=hdrs)
-    # Token OAuth (gco-) : la garde du pod est portee par le token lui-meme -> pas de X-App-Token.
-    if not raw_bearer.startswith("gco-") and not _check_app_token(request):
-        _noter_echec(request)
-        return JSONResponse({"error": "Garde du pod : en-tete X-App-Token manquant ou invalide."},
-                            status_code=401)
-    uid_key = await _resolve_uid_key(raw_bearer, x_grist_site)
-    if not uid_key:
-        # Un jeton gc- inconnu est le cas banal d'un widget apres redemarrage du pod :
-        # 128 bits ne se devinent pas, on ne le compte pas comme une tentative.
-        if not raw_bearer.startswith("gc-"):
-            _noter_echec(request)
-        return JSONResponse({"error": "Token inconnu ou expire. Rechargez le widget."}, status_code=401)
-    if not await _proprietaire_ok(uid_key):
-        return _refus_identite(request)
-    # Un jeton de widget n'agit que sur son document : la portee vaut pour toute
-    # cette requete, jusque dans call_tool et registry.resolve.
-    _portee_session.set(raw_bearer if raw_bearer.startswith("gc-") else None)
-    # Identite de connexion. Un uuid tire a chaque requete quand le client n'echo pas
-    # Mcp-Session-Id (cas des passerelles : connecteur claude.ai) rendait _active_tokens
-    # inutilisable — session_select ecrivait sous un sid jamais revu, donc la selection
-    # etait perdue des l'appel suivant. Repli deterministe sur le credential.
-    mcp_sid  = mcp_session_id or ("cred:" + hashlib.sha1(raw_bearer.encode()).hexdigest()[:12])
-    # Auto-epinglage : un bearer gc- EST le token de session du widget -> cette connexion
-    # est liee a SON doc, jamais routee vers "le plus recent" du compte. Idempotent.
-    if raw_bearer.startswith("gc-") and registry.resolve(uid_key, raw_bearer):
-        _active_tokens[mcp_sid] = raw_bearer
-    try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse(
-            {"jsonrpc": "2.0", "id": None,
-             "error": {"code": -32700, "message": "Parse error : corps JSON invalide"}},
-            status_code=400, headers={"Mcp-Session-Id": mcp_sid})
-    is_batch = isinstance(body, list)
-    reqs     = body if is_batch else [body]
-    responses = []
-    for req in reqs:
-        req_id = req.get("id")
-        # JSON-RPC response (no "method") = réponse du client à une sampling request
-        if "method" not in req:
-            if req_id and req_id in _sampling_waiters:
-                fut = _sampling_waiters.pop(req_id, None)
-                if fut and not fut.done():
-                    if "result" in req: fut.set_result(req["result"])
-                    else: fut.set_exception(Exception(str(req.get("error", "sampling error"))))
-            continue
-        if req_id is None: continue
-        try:
-            result = await dispatch(uid_key, mcp_sid, req.get("method",""), req.get("params",{}))
-            responses.append({"jsonrpc":"2.0","id":req_id,"result":result})
-        except Exception as e:
-            responses.append({"jsonrpc":"2.0","id":req_id,"error":{"code":-32603,"message":_scrub_secrets(str(e))}})
-    if not responses: return Response(status_code=202)
-    payload = responses if is_batch else responses[0]
-    return JSONResponse(payload, headers={"Mcp-Session-Id": mcp_sid})
-
-
-@app.get("/mcp")
+@app.get("/evenements")
 async def mcp_sse(request: Request,
                   authorization: str | None = Header(default=None),
                   mcp_session_id: str | None = Header(default=None, alias="Mcp-Session-Id")):
@@ -9047,6 +9447,18 @@ async def screenshot(request: Request):
     return {"ok": False, "error": "Pas de waiter actif pour ce token."}
 
 
+@app.post("/essai-result")
+async def essai_result(request: Request):
+    data, err = await _read_json(request)
+    if err: return err
+    cle = f"{data.get('token', '')}:{data.get('id', '')}"
+    fut = _essai_waiters.pop(cle, None)
+    if fut and not fut.done():
+        fut.set_result(data.get("resultat") or {})
+        return {"ok": True}
+    return {"ok": False, "error": "Pas d'essai en attente pour ce jeton."}
+
+
 @app.post("/apply-result/{token}")
 async def apply_result(token: str, request: Request):
     """Ack du widget apres execution navigateur des UserActions (voir _browser_apply).
@@ -9089,9 +9501,22 @@ async def wizard_response(token: str, request: Request):
         return JSONResponse({"error": "session introuvable"}, status_code=404)
     body, err = await _read_json(request)
     if err: return err
+    step_id = body.get("step_id")
+    # Typage et controle des reponses de formulaire, selon le contrat de la carte
+    # emise. Avant, tout revenait en chaines (« 12 » au lieu de 12) et un champ
+    # requis vide passait des qu'un widget ancien ne le bloquait pas. Une faute
+    # renvoie 422 avec le message par champ : le widget l'affiche sous le champ.
+    carte = (ctx._active_wizard_cards.get(step_id) or {}).get("step") if step_id else None
+    if (carte and carte.get("fields") and isinstance(body.get("values"), dict)
+            and body.get("type") != "cancel" and not body.get("values", {}).get("cancelled")):
+        champs = _wz_valider_champs(carte["fields"])["champs"]
+        typage = _wz_typer(champs, body["values"])
+        if typage["erreurs"]:
+            return JSONResponse({"error": "reponse non conforme", "erreurs": typage["erreurs"]},
+                                status_code=422)
+        body = {**body, "values": typage["values"]}
     response = {**body, "ts": time.time()}
     ctx.wizard_responses.appendleft(response)  # conserve pour compat session_info
-    step_id = body.get("step_id")
     if not step_id:
         # Sans step_id on ne peut router la reponse a aucun wizard precis :
         # ignorer plutot que debloquer tous les wizards en attente (corruption de flux).
@@ -9166,7 +9591,7 @@ async def webhook_receive(doc_id: str, request: Request):
 @app.get("/health")
 async def health(request: Request):
     total = sum(len(u["sessions"]) for u in registry._users.values())
-    base = {"ok": True, "version": "5.14", "mcp_protocol": MCP_VER,
+    base = {"ok": True, "version": VERSION, "mcp_protocol": "2026-07-28 (+ anterieures)",
             "sessions": total, "users": len(registry._users),
             "tools": len(TOOLS), "prompts": len(PROMPTS),
             "resources": {"static": len(STATIC_RESOURCES), "templates": len(RESOURCE_TEMPLATES)},
@@ -9418,6 +9843,23 @@ async def harness_file(filename: str):
                     headers={"Cache-Control": "no-cache"})
 
 
+THEME_DIR = Path(__file__).parent / "theme"
+_THEME_MIME = {".css": "text/css", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
+
+@app.get("/theme/{filename:path}")
+async def theme_file(filename: str):
+    """Sert le thème du widget (couleurs, forme, polices du design system maison). Même origine que le widget."""
+    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+        return JSONResponse({"error": "nom de fichier invalide"}, status_code=400)
+    target = (THEME_DIR / filename).resolve()
+    if not str(target).startswith(str(THEME_DIR.resolve())) or not target.is_file() or target.suffix.lower() not in _THEME_MIME:
+        return JSONResponse({"error": "fichier introuvable"}, status_code=404)
+    # Les polices ne changent pas d'un déploiement à l'autre ; la feuille, si : on la revalide.
+    cache = "public, max-age=604800, immutable" if target.suffix.lower() == ".woff2" else "no-cache"
+    return Response(target.read_bytes(), media_type=_THEME_MIME[target.suffix.lower()],
+                    headers={"Cache-Control": cache})
+
+
 @app.get("/", response_class=HTMLResponse)
 async def widget_html():
     if WIDGET_PATH.exists():
@@ -9425,9 +9867,22 @@ async def widget_html():
     return HTMLResponse("<h1>widget.html manquant</h1>", status_code=503)
 
 
-if __name__ == "__main__":
+# ── POINT D'ENTREE ────────────────────────────────────────────────────────────
+# /mcp est servi par le SDK officiel (gristcoder/protocole.py) ; le reste par
+# l'application FastAPI ci-dessus. `app` est ce que lance uvicorn grist_coder:app.
+_app_metier = app
+from gristcoder.protocole import aiguiller as _aiguiller  # noqa: E402
+app = _aiguiller(_app_metier, sys.modules[__name__])
+
+
+def main():
+    """Point d'entree console (`grist-coder`) : memes variables que le lancement direct."""
     import uvicorn
     uvicorn.run("grist_coder:app",
                 host=os.getenv("HOST", "0.0.0.0"),
                 port=int(os.getenv("PORT", "8742")),
                 reload=os.getenv("RELOAD", "true").lower() == "true")
+
+
+if __name__ == "__main__":
+    main()

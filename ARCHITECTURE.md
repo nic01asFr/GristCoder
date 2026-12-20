@@ -210,7 +210,7 @@ The AI doesn't work blind. At each phase, it reads **contextual resources** that
 | **Wizard overlay** | Beta | Functional but UI is rough — needs styling polish, better animations, mobile layout. Card stacking can feel cramped. |
 | **Phase transitions** | Beta | Sometimes the AI needs a tool not yet available in the current phase. The transition prompts could be smoother. |
 | **Chat** | Beta | Basic — no message persistence (lost on refresh), no message history across sessions. |
-| **Sub-agents** | Beta | Work well with Claude Desktop (sampling support). Fallback mode (Claude Code, other clients) works but is less reliable — the LLM must manually adopt the sub-agent role. |
+| **Sub-agents** | Beta | Fallback mode only: the calling model adopts the sub-agent role. Sampling is deprecated in MCP 2026-07-28. |
 | **Data-import wizard card** | Beta | Works for simple APIs but error handling is minimal. Malformed API responses can break the import. |
 | **canvas_patch** | Beta | The string matching (`old_str`) is fragile — whitespace differences cause "Fragment not found" errors. Should be improved with fuzzy matching or line-based patching. |
 | **`canvas_exec`** | Beta | Executes arbitrary Python in a subprocess (10s timeout). No sandboxing beyond timeout — should not be exposed publicly. |
@@ -281,9 +281,9 @@ Architecture:
 │  ← MCP protocol (Streamable HTTP, JSON-RPC) →       │
 ├─────────────────────────────────────────────────────┤
 │  GristCoderMCP Server (Python, FastAPI, port 8742)   │
-│  ├── 34 tools (contextual, phase-filtered)           │
+│  ├── 38 tools (all visible; phase guides reading)    │
 │  ├── 8 prompts (explore, build, patch, debug...)     │
-│  ├── 17 resources (docs + live context + examples)   │
+│  ├── 18 resources (11 docs + 7 live templates)       │
 │  ├── 7 sub-agent roles (architect, designer, ...)    │
 │  ├── Wizard engine (8 card types, multi-card)        │
 │  ├── SSE streaming (real-time widget sync)           │
@@ -303,7 +303,7 @@ Architecture:
 └─────────────────────────────────────────────────────┘
 ```
 
-**Single file server**: `grist_coder.py` (~8200 lines) — intentional, keeps deployment simple.
+**Server layout**: `grist_coder.py` is the business layer (~9300 lines); `gristcoder/` holds the MCP protocol on the official SDK, the wizard contract and elicitation.
 
 **No database**: all persistent state lives in Grist. Server sessions are in-memory (lost on restart).
 

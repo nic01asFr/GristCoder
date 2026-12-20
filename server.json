@@ -3,7 +3,7 @@
   "name": "io.github.nic01asFr/gristcoder",
   "title": "Grist Coder",
   "description": "Turns a Grist document into a complete business application: tables and formulas, HTML/React artefacts served as custom widgets, SQL and UserActions, and outbound webhooks. Self-hosted; published artefacts keep working once the server is gone.",
-  "version": "5.14",
+  "version": "6.0",
   "websiteUrl": "https://nic01asfr.github.io/GristCoder/",
   "repository": {
     "url": "https://github.com/nic01asFr/GristCoder",
@@ -14,7 +14,7 @@
       "registryType": "oci",
       "registryBaseUrl": "https://ghcr.io",
       "identifier": "ghcr.io/nic01asfr/grist-coder",
-      "version": "5.14",
+      "version": "6.0",
       "transport": {
         "type": "streamable-http",
         "url": "http://localhost:8742/mcp",

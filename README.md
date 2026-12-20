@@ -10,16 +10,17 @@
 ![Status: Exploratory](https://img.shields.io/badge/Status-Exploratory-orange)
 
 **[Product page](https://nic01asfr.github.io/GristCoder/en/)** · [en français](https://nic01asfr.github.io/GristCoder/) — what it does and who it is for, without the implementation details.
+For AI agents: [llms.txt](https://nic01asfr.github.io/GristCoder/en/llms.txt) · [SKILL.md](https://nic01asfr.github.io/GristCoder/SKILL.md) (instructions for an MCP client) · [fiche-capacites.json](https://nic01asfr.github.io/GristCoder/fiche-capacites.json).
 
 <!-- Identite MCP : ces valeurs sont celles de server.json, verifiees par site/generate.test.mjs. -->
 
 | MCP server | |
 |---|---|
 | Name | `io.github.nic01asFr/gristcoder` |
-| Transport | `streamable-http` on `/mcp` (spec 2025-03-26) |
+| Transport | `streamable-http` on `/mcp` — official MCP SDK, spec 2026-07-28 (stateless) and earlier versions |
 | Manifest | [`server.json`](server.json) |
 | Image | `ghcr.io/nic01asfr/grist-coder` |
-| Exposes | 35 tools · 8 prompts · 18 resources |
+| Exposes | 38 tools · 8 prompts · 18 resources |
 
 > **Project status**: This is an experimental, work-in-progress project. It works reliably for a single user on localhost, but several features (wizard, sub-agents, chat) are in beta. We publish it to share the approach, gather feedback from the Grist community, and invite contributions toward a complete Grist Coder.
 
@@ -58,31 +59,18 @@ Layer          Built with                       What it is
 4. Integration grist_webhooks → external APIs   What the document triggers outside
 ```
 
-### Contextual navigation — progressive tool disclosure
+### Contextual navigation — phases guide the reading, never hide tools
 
-The server does **not** expose all 35 tools at once. Instead, it tracks a **session context** that evolves through 6 phases:
+Every tool is always available — the same list for the built-in agent and for any MCP client. The server
+tracks a **session context** through 6 phases:
 
 ```
 qualifying → assessing → designing → building → verifying → done
 ```
 
-At each phase, only the relevant tools are visible to the LLM client:
-
-| Phase | Tools available | Purpose |
-|-------|----------------|---------|
-| **qualifying** (15 tools) | sessions, wizard, plan, grist read, subagent, chat | Understand what the user needs |
-| **assessing** (19 tools) | + canvas_read, screenshot, views_list | Audit the existing document |
-| **designing** (22 tools) | + canvas_write, canvas_patch, canvas_type | Prototype the UI |
-| **building** (35 tools) | All tools | Full construction |
-| **verifying** (35 tools) | All tools | Quality check |
-| **done** (17 tools) | = qualifying | Delivered, ready for next project |
-
-Phase transitions are triggered by `plan_update(status=...)` which:
-1. Updates the session context
-2. Pushes a `notifications/tools/list_changed` MCP notification to the client
-3. The client re-fetches the tool list and sees the new set
-
-This prevents the LLM from jumping ahead (e.g., writing code before understanding the schema) and reduces token waste from unused tool descriptions.
+`plan_update(status=...)` moves between phases. The phase decides what the agent is advised to read next
+(`_next_resources`, below), not what it is allowed to call. Hiding tools by phase was tried and dropped: it
+broke the built-in agent, which must see what an external client sees.
 
 ### Contextual MCP resources
 
@@ -174,7 +162,7 @@ Multiple cards coexist in the overlay — a non-blocking progress card can stay 
 - Card layout on mobile/small viewports is not optimized
 - The `data-import` card type works but error handling is minimal
 - Chat integration (`chat_reply` / `wait_for_chat`) is basic — no message history persistence
-- Sub-agent delegation (`subagent_call`) depends on MCP client sampling support; fallback mode works but is less reliable
+- Sub-agent delegation (`subagent_call`) runs in fallback mode (sampling is deprecated in MCP 2026-07-28)
 
 ---
 
@@ -211,7 +199,7 @@ docker compose up -d
 
 ```bash
 curl http://localhost:8742/health
-# → {"ok": true, "version": "5.14", "tools": 35, ...}
+# → {"ok": true, "version": "6.0", "tools": 38, ...}
 ```
 
 ---
@@ -277,7 +265,7 @@ The server is not localhost-only. **One pod per user** on [SSPCloud](https://dat
 curl -sL https://raw.githubusercontent.com/nic01asFr/GristCoder/master/charts/grist-coder/scripts/install.sh | bash
 ```
 
-The install script is served from **GitHub**; the container image is **`ghcr.io/nic01asfr/grist-coder`**; the Helm chart is pulled from the **CI registry** (anonymous, handled by the script). Full French walkthrough: [product page — SSPCloud section](https://nic01asfr.github.io/GristCoder/#sspcloud) · [charts/grist-coder/README.md](charts/grist-coder/README.md).
+The install script is served from **GitHub**; the container image is **`ghcr.io/nic01asfr/grist-coder`**; the Helm chart is served from **GitHub Pages** (`https://nic01asfr.github.io/GristCoder/helm`), with fallbacks handled by the script. Full French walkthrough: [product page — SSPCloud section](https://nic01asfr.github.io/GristCoder/#sspcloud) · [charts/grist-coder/README.md](charts/grist-coder/README.md).
 
 Online, the pod exposes the same MCP surface, with guards that do not depend on the client behaving:
 
@@ -300,7 +288,7 @@ Online, the pod exposes the same MCP surface, with guards that do not depend on 
 
 ---
 
-## MCP Tools (35)
+## MCP Tools (38)
 
 ### Sessions
 | Tool | Description |
@@ -347,6 +335,13 @@ Online, the pod exposes the same MCP surface, with guards that do not depend on 
 | `artefact_init` | Create the `Artefacts` table if missing (idempotent) |
 | `artefact_publish` | Freeze a finished HTML artefact as a **fully standalone widget stored inside the doc** (gallery "Custom widget builder") — no MCP server needed at runtime. Bundles npm imports automatically (esbuild), and refuses any artefact that would depend on the pod. `mode="app"` publishes a shell that lazily mounts the `app/…` rows as screens of a multi-screen application |
 
+### App — prove and finish
+| Tool | Description |
+|------|-------------|
+| `app_essai` | Plays **real gestures** on a screen shown by the widget — fill, choose, tick, click, see — and returns each step's result. A button repeated on every row is targeted with `dans` (the row's text); a record card linked to the selection gets its row with `ligne`. Deleting clicks need the person's consent |
+| `app_check` | Checks an app before it is announced as finished: Ref columns without display, dates written in days, duplicate pages, screen code (text size, hard-coded colours, unknown variables, emoji, unlinked record cards), screens that write and were never tried. An app is finished only with `ok: true` |
+| `app_ranger_pages` | Orders the document's pages: app screens first (dashboard on top), then data pages, then building pages (Coder, Artefacts). Deletes nothing |
+
 ### Grist — Read
 | Tool | Description |
 |------|-------------|
@@ -384,11 +379,12 @@ Online, the pod exposes the same MCP surface, with guards that do not depend on 
 | Method | Route | Purpose |
 |--------|-------|---------|
 | `POST` | `/mcp` | MCP JSON-RPC (tools, resources, prompts) |
-| `GET` | `/mcp` | SSE stream — live canvas updates to widget |
+| `GET` | `/evenements` | Event stream from the server to the open widget (canvas updates, cards, essais) |
 | `DELETE` | `/mcp` | Close an SSE session |
 | `POST` | `/register` | Widget auto-registration |
 | `POST` | `/wizard/{token}` | Wizard form response from widget |
 | `POST` | `/chat/{token}` | Chat reply from widget, unblocks `wait_for_chat` |
+| `POST` | `/essai-result` | Result of an `app_essai` played in the widget |
 | `POST` | `/apply-result/{token}` | Result of a browser-side `applyUserActions` round-trip (WAF bypass) |
 | `POST` | `/art-diag/{token}` | Render diagnostics from the artefact iframe (exceptions, failed resources) |
 | `GET` | `/llm-config` | What the pod knows about the LLM (base, model, *whether* it holds a key — never the key itself) |
@@ -776,7 +772,7 @@ uses only that.
 - **Render diagnostics**: exceptions, rejections and failed resources come back reliably. The "rendered nothing without throwing" heuristic is cruder — it flags a body with almost no elements and no text, which can produce a false positive on a deliberately minimal artefact.
 - **Wizard system**: multi-card overlay works, but UI polish is lacking. Transitions between phases can feel abrupt. The `data-import` card type is useful but fragile with malformed API responses.
 - **Chat integration**: `chat_reply` and `wait_for_chat` work. History is kept server-side (a 200-message ring per session) and replayed on SSE reconnect, so refreshing the widget no longer loses it — but a pod restart does, sessions being in memory.
-- **Sub-agents**: `subagent_call` works when the MCP client supports `sampling/createMessage` (Claude Desktop). Fallback mode (for Claude Code and other clients) works but the LLM must manually adopt the sub-agent role, which is less reliable.
+- **Sub-agents**: `subagent_call` runs in fallback mode — the calling model adopts the sub-agent role. Sampling is deprecated in MCP 2026-07-28 and is no longer used.
 - **Contextual tool filtering**: the phase-based tool disclosure works correctly, but the phase transitions could be smoother — sometimes the LLM needs a tool that's not yet available in the current phase.
 
 ### Experimental / incomplete
@@ -789,7 +785,7 @@ uses only that.
 - **The documentation this server carries does not reach the agent it embeds.** Eleven `docs/*` resources and eight example domains are served as MCP *resources* — reachable by Claude Desktop or Claude Code, invisible to the browser-side harness, which speaks only `tools/list` and `tools/call`. It reads exactly one resource, `context/{token}`, to drive the plan banner. Measured consequence on a real build: the agent rewrote its own `toDate` although `grist.util.toDate` is injected into every artefact, used `grist.util` nowhere at all, produced no styling, and hardcoded the current user as row 1. It was not disobeying — it had the system prompt, the tool descriptions and the document schema, nothing else.
 - **A second corpus is not here at all.** `Widgets Grist/skills/` holds ~2200 lines of proven widget patterns — base template, modals, toasts, filters, CSS theme variables, status mappings — referenced only from a code comment.
 - **No access control.** Nothing in this server knows Grist access rules exist: no tool, no resource, no prompt line. An app built here can present per-role screens while enforcing nothing, and an artefact has no way to learn who is looking at it — hence the hardcoded row 1 above. Both halves need work: `grist.user` in the bridge (display), and access rules on the data (enforcement).
-- Single file architecture (`grist_coder.py`, ~8200 lines) — intentional for deployment simplicity, but makes contribution harder
+- The business layer is still one large file (`grist_coder.py`, ~9300 lines); protocol and contracts have moved to `gristcoder/`
 - In-memory sessions — no horizontal scaling, no persistence across restarts
 - The widget is vanilla JS (~2000 lines) — no framework, no build step, which keeps it simple but limits maintainability
 - `canvas_exec` and `/run` execute arbitrary Python — this is a feature for trusted environments, a risk for public ones
@@ -803,7 +799,8 @@ uses only that.
 
 ```
 gristcoder_mcp/
-├── grist_coder.py       # MCP server (single file, ~8200 lines)
+├── grist_coder.py       # business layer (~9300 lines)
+├── gristcoder/          # MCP protocol (official SDK), wizard contract, elicitation
 ├── widget.html           # Grist custom widget (IDE + preview + wizard)
 ├── harness/              # Browser-side LLM agent (see below) — 7 modules
 │   ├── boot.js           #   entry point, called once the widget is registered
@@ -841,7 +838,7 @@ Any Grist instance exposing the standard REST API should work.
 ## Tech stack
 
 - **Python 3.11+** · FastAPI · uvicorn · httpx
-- **MCP transport**: Streamable HTTP (spec 2025-03-26)
+- **MCP transport**: Streamable HTTP through the official SDK (spec 2026-07-28, earlier versions still served)
 - **Widget**: Vanilla JS + [Ace Editor](https://ace.c9.io/) + Grist Plugin API
 - **No database**: sessions are in-memory, all persistent state lives in Grist
 
@@ -874,7 +871,7 @@ This project is exploratory and we welcome contributions — whether it's bug re
 
 ### Code conventions
 
-- `grist_coder.py` is a single file by design — do not split it
+- Protocol and contracts live in `gristcoder/`; the business layer in `grist_coder.py` (see `CLAUDE.md`)
 - New tools: add to `TOOLS[]` list + handle in `call_tool()`
 - New prompts: add to `PROMPTS[]` + handle in `_prompt_messages()`
 - New resources: add to `STATIC_RESOURCES[]` + handle in `_read_resource()`

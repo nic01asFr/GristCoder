@@ -67,18 +67,10 @@ test("chargerVitrine refuse un JSON incomplet plutôt que de trouer la page", ()
   assert.throws(() => chargerVitrine(f), /champ requis/);
 });
 
-const THEME_MINIMAL = {
-  primaire: "#000091",
-  secondaire: "#C9191E",
-  surface: "#EEE",
-  fond: "#FFF",
-  encre: "#161616",
-  attenue: "#666",
-  bordure: "#DDD",
-  police: "Marianne",
-  policeBase: "https://exemple.invalid/",
-  marque: { chevrons: "#3E5DE7", point: "#10B981", libelle: "Coder" },
-};
+const MODE_MINIMAL = { fond: "#FFFFFF", surface: "#FFFFFF", douce: "#EEEEEE", ligne: "#DDDDDD", encre: "#161616",
+  second: "#555555", accent: "#1DA46F", surAccent: "#0A0F0C", accentTexte: "#047C51", accentFond: "#D8F7E6",
+  bleu: "#3E5DE7", attention: "#84590C", attentionFond: "#FEEDD7" };
+const THEME_MINIMAL = { pack: "maison", clair: MODE_MINIMAL, sombre: MODE_MINIMAL, marque: { signature: "s", libelle: "Coder" } };
 
 test("chargerVitrine exige le français, page par défaut", () => {
   const f = path.join(tmp("gc-vit-"), "sansfr.json");
@@ -90,6 +82,7 @@ test("chargerVitrine exige le français, page par défaut", () => {
       depot: "u",
       mcp: {},
       distribution: { installScript: "u", image: "i", helmRepo: "h" },
+      hub: { url: "u", nom: "n", famille: { nom: "f", chemin: "c/" }, fiche: "p/" },
       langues: { en: { sspcloud: { etapes: [{ titre: "a", texte: "b" }] } } },
     })
   );
@@ -98,7 +91,7 @@ test("chargerVitrine exige le français, page par défaut", () => {
 
 test("chargerVitrine refuse une charte incomplète", () => {
   const f = path.join(tmp("gc-vit-"), "sanstheme.json");
-  const { police, ...ampute } = THEME_MINIMAL;
+  const { marque, ...ampute } = THEME_MINIMAL;
   fs.writeFileSync(
     f,
     JSON.stringify({
@@ -107,10 +100,11 @@ test("chargerVitrine refuse une charte incomplète", () => {
       depot: "u",
       mcp: {},
       distribution: { installScript: "u", image: "i", helmRepo: "h" },
+      hub: { url: "u", nom: "n", famille: { nom: "f", chemin: "c/" }, fiche: "p/" },
       langues: { fr: { sspcloud: { etapes: [{ titre: "a", texte: "b" }] } } },
     })
   );
-  assert.throws(() => chargerVitrine(f), /theme\.police/);
+  assert.throws(() => chargerVitrine(f), /theme\.marque/);
 });
 
 /**
@@ -121,10 +115,47 @@ test("chargerVitrine refuse une charte incomplète", () => {
 test("aucune couleur n'est codée en dur dans le générateur", () => {
   const src = fs.readFileSync(path.join(ROOT, "generate.mjs"), "utf8");
   const sansCommentaires = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  const enDur = sansCommentaires.match(/#[0-9a-fA-F]{3,8}\b/g) || [];
-  // Les gris neutres de mise en page restent tolérés ; une couleur de marque, non.
-  const marque = enDur.filter((c) => !/^#(1b1b35|f4f4fb|3a3a3a|1b2f96|fff)$/i.test(c));
-  assert.deepEqual(marque, [], `couleurs de marque en dur : ${marque.join(", ")}`);
+  assert.deepEqual(sansCommentaires.match(/#[0-9a-fA-F]{3,8}\b/g) || [], []);
+});
+
+/** Contraste WCAG entre deux couleurs #RRGGBB. */
+function contraste(a, b) {
+  const lum = (h) => {
+    const [r, g, bl] = h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+test("les couleurs de la vitrine tiennent les planchers du design system, en clair et en sombre", () => {
+  const t = chargerVitrine(VITRINE).theme;
+  const paires = [["encre", "fond", 4.5], ["encre", "douce", 4.5], ["second", "fond", 4.5], ["second", "douce", 4.5],
+    ["second", "surface", 4.5], ["accentTexte", "fond", 4.5], ["accentTexte", "douce", 4.5], ["accentTexte", "accentFond", 4.5],
+    ["surAccent", "accent", 4.5], ["bleu", "fond", 4.5], ["encre", "attentionFond", 4.5], ["attention", "attentionFond", 4.5],
+    ["ligne", "fond", 1.1], ["fond", "accentTexte", 4.5], ["encre", "surface", 4.5]];
+  for (const mode of ["clair", "sombre"]) for (const [a, b, s] of paires) {
+    const c = contraste(t[mode][a], t[mode][b]);
+    assert.ok(c >= s, `${mode} : ${a} sur ${b} = ${c.toFixed(2)} < ${s}`);
+  }
+});
+
+test("la page suit le design system : thème maison servi avec elle, aucun texte sous 14 px", () => {
+  const dist = tmp("gc-dist-");
+  generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  for (const [page, prefixe] of [["index.html", ""], ["en/index.html", "../"]]) {
+    const html = fs.readFileSync(path.join(dist, page), "utf8");
+    assert.match(html, /data-pack="maison"/);
+    assert.ok(html.includes(`<link rel="stylesheet" href="${prefixe}theme/maison.css">`), page);
+    assert.doesNotMatch(html, /Marianne|cdn\.jsdelivr/);
+    // Règle éditoriale de la maison : pas de tiret cadratin dans les pages.
+    assert.ok(!html.slice(html.indexOf("<body")).includes("\u2014"), `${page} : tiret cadratin`);
+    for (const [, v, u] of html.matchAll(/font-size:\s*([\d.]+)(px|rem)/g)) {
+      assert.ok(parseFloat(v) * (u === "rem" ? 16 : 1) >= 14, `${page} : font-size:${v}${u}`);
+    }
+  }
+  const css = fs.readFileSync(path.join(dist, "theme", "maison.css"), "utf8");
+  for (const [, f] of css.matchAll(/url\(([^)]+\.woff2)\)/g)) assert.ok(fs.existsSync(path.join(dist, "theme", f)), f);
 });
 
 test("compterEntrees casse si la liste attendue a disparu du source", () => {
@@ -158,7 +189,7 @@ test("la page française porte ses sections et ses métadonnées de partage", ()
   const dist = tmp("gc-dist-");
   generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
   const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
-  assert.match(html, /<html lang="fr">/);
+  assert.match(html, /<html lang="fr"[ >]/);
   assert.match(html, /id="mcp"/);
   assert.match(html, /id="parcours"/);
   assert.match(html, /id="fonctionnalites"/);
@@ -173,7 +204,7 @@ test("la page anglaise existe et ne laisse pas fuir le français", () => {
   const dist = tmp("gc-dist-");
   generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
   const html = fs.readFileSync(path.join(dist, "en", "index.html"), "utf8");
-  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<html lang="en"[ >]/);
   assert.match(html, /MCP tools/);
   assert.doesNotMatch(html, /Ce que tu peux faire/);
   assert.doesNotMatch(html, /outils MCP/);
@@ -230,10 +261,75 @@ test("la page ne dépend d'aucun hôte externe pour ses images", () => {
   generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
   const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
   assert.doesNotMatch(html, /<img[^>]+src="https?:\/\//);
-  assert.match(html, /<img src="screenshot-widget-home\.png"/);
+  const premiere = chargerVitrine(VITRINE).captures[0].fichier.replace(/\./g, "\\.");
+  assert.match(html, new RegExp(`<img src="${premiere}"`));
   assert.match(html, /id="sspcloud"/);
   const en = fs.readFileSync(path.join(dist, "en", "index.html"), "utf8");
-  assert.match(en, /<img src="\.\.\/screenshot-widget-home\.png"/);
+  assert.match(en, new RegExp(`<img src="\\.\\./${premiere}"`));
+});
+
+test("la vitrine publie un llms.txt par langue, avec chaque outil annoncé par le protocole", () => {
+  const dist = tmp("gc-dist-");
+  const r = generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  for (const [f, page] of [["llms.txt", "index.html"], ["en/llms.txt", "en/index.html"]]) {
+    const txt = fs.readFileSync(path.join(dist, f), "utf8");
+    assert.equal((txt.match(/^- `[a-z_]+`/gm) || []).length, r.inventaire.outils, f);
+    assert.match(txt, /`sessions_list`/);
+    assert.match(fs.readFileSync(path.join(dist, page), "utf8"), /<link rel="alternate" type="text\/plain" href="llms.txt"/);
+  }
+});
+
+test("l'image principale est la première capture, et la galerie ne la répète pas", () => {
+  const dist = tmp("gc-dist-");
+  generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+  const premiere = chargerVitrine(VITRINE).captures[0].fichier;
+  assert.equal(html.split(`src="${premiere}"`).length - 1, 1);
+  assert.match(html.slice(html.indexOf('<header class="hero">'), html.indexOf("</header>")), new RegExp(premiere.replace(/\./g, "\\.")));
+});
+
+test("la page est rattachée au hub : lien visible, fil d'Ariane et appartenance au site", () => {
+  const dist = tmp("gc-dist-");
+  generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  for (const [page, hub] of [["index.html", "https://nic01asfr.github.io/"], ["en/index.html", "https://nic01asfr.github.io/en/"]]) {
+    const html = fs.readFileSync(path.join(dist, page), "utf8");
+    assert.ok(html.includes(`class="signature" href="${hub}"`), page);
+    assert.ok(html.includes(`href="${hub}projets/gristcoder/"`), page);
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\//)[1]);
+    const types = ld["@graph"].map((x) => x["@type"]);
+    assert.deepEqual(types, ["SoftwareApplication", "BreadcrumbList"]);
+    assert.equal(ld["@graph"][0].isPartOf.url, "https://nic01asfr.github.io/");
+    assert.equal(ld["@graph"][1].itemListElement[0].item, hub);
+    const desc = html.match(/<meta name="description" content="([^"]*)"/)[1];
+    assert.ok(desc.length >= 70 && desc.length <= 160, `${page} : description de ${desc.length} signes`);
+    const titre = html.match(/<title>([^<]*)<\/title>/)[1];
+    assert.ok(titre.length <= 70, `${page} : titre de ${titre.length} signes`);
+    assert.equal((html.match(/<h1[ >]/g) || []).length, 1, page);
+    assert.doesNotMatch(html, /<img(?![^>]*\balt=")[^>]*>/, `${page} : image sans alt`);
+  }
+});
+
+test("chaque outil a un verbe, un seul, et le skill comme la fiche les citent tous", async () => {
+  const { outilsAnnonces } = await import("./generate.mjs");
+  const v = chargerVitrine(VITRINE);
+  const noms = outilsAnnonces(path.join(RACINE, "gristcoder", "protocole.py")).map((o) => o.nom).sort();
+  const classes = Object.values(v.capacites.verbes).flat();
+  assert.deepEqual([...classes].sort(), noms);
+  assert.equal(new Set(classes).size, classes.length);
+  const dist = tmp("gc-dist-");
+  generate({ vitrinePath: VITRINE, distDir: dist, racine: RACINE });
+  const skill = fs.readFileSync(path.join(dist, "SKILL.md"), "utf8");
+  assert.match(skill, /^---\nname: gristcoder\ndescription: /);
+  for (const n of noms) assert.ok(skill.includes(`\`${n}\``), n);
+  const fiche = JSON.parse(fs.readFileSync(path.join(dist, "fiche-capacites.json"), "utf8"));
+  assert.equal(fiche.contrat, "fiche-capacites-0.1");
+  assert.deepEqual(Object.values(fiche.verbes).flat().sort(), noms);
+});
+
+test("le référencement commun reprend la description de la vitrine", () => {
+  const v = chargerVitrine(VITRINE);
+  const seo = JSON.parse(fs.readFileSync(path.join(ROOT, "seo.json"), "utf8"));
+  for (const p of seo.pages) assert.equal(p.description, v.langues[p.lang].description, p.lang);
 });
 
 test("le marqueur .nojekyll est posé", () => {

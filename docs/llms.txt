@@ -1,12 +1,60 @@
 # Grist Coder
 
-> Un document Grist devient une application métier complète, construite par l’IA : tables, interfaces, logique, intégrations.
-> A Grist document becomes a complete business application, built by AI: tables, interfaces, logic, integrations.
+> Un document Grist devient une application métier complète (tables, interfaces, logique, intégrations), construite par l'IA, et qui continue de tourner quand le serveur s'arrête.
 
-- Dépôt / Repository: https://github.com/nic01asFr/GristCoder
-- Vitrine (fr): https://nic01asfr.github.io/GristCoder/
-- Vitrine (en): https://nic01asfr.github.io/GristCoder/en/
-- Licence: MIT
-- Hub: https://nic01asfr.github.io/ · https://nic01asfr.github.io/api/reseau.json
+Version 6.0. 38 outils MCP, 8 prompts, 18 ressources, comptés dans le code à chaque génération de la page.
 
-La documentation technique est dans le README du dépôt. / The technical documentation is in the repository README.
+## Comment l'appeler
+
+- Serveur MCP (streamable-http, protocole 2026-07-28) : point d'accès /mcp du serveur déployé.
+- Authentification : en-tête Authorization: Bearer <clé API Grist> et X-Grist-Site, ou OAuth 2.1.
+- Installation sur SSPCloud : https://nic01asfr.github.io/GristCoder/install-grist-coder.sh ; image ghcr.io/nic01asfr/grist-coder ; chart Helm https://nic01asfr.github.io/GristCoder/helm.
+- Premier outil à appeler : `sessions_list`.
+- Consignes pour un client MCP : https://nic01asfr.github.io/GristCoder/SKILL.md ; fiche de capacités : https://nic01asfr.github.io/GristCoder/fiche-capacites.json.
+
+## Outils
+
+- `sessions_list` (lecture) : Lister les documents ouverts
+- `session_open` (lecture) : Ouvrir une session sur un document
+- `session_select` (lecture) : Choisir la session courante
+- `grist_doc_create` (écriture) : Créer un document Grist
+- `session_info` (lecture) : Résumer la session
+- `canvas_select` (lecture) : Choisir l'écran
+- `canvas_read` (lecture) : Lire le code de l'écran
+- `canvas_write` (peut écraser ou supprimer) : Écrire l'écran
+- `canvas_patch` (peut écraser ou supprimer) : Modifier un fragment de l'écran
+- `canvas_exec` (écriture) : Exécuter le code Python de l'écran
+- `canvas_screenshot` (lecture) : Capturer l'écran
+- `canvas_type` (écriture) : Changer le type de l'écran
+- `canvas_wizard` (lecture) : Poser une carte de cadrage
+- `canvas_wizard_close` (lecture) : Fermer une carte
+- `plan_update` (écriture) : Mettre à jour le plan du projet
+- `canvas_context_update` (écriture) : Afficher une carte de contexte
+- `chat_reply` (écriture) : Répondre dans le chat du widget
+- `wait_for_chat` (lecture) : Attendre un message de la personne
+- `subagent_call` (lecture) : Consulter un spécialiste
+- `artefact_init` (écriture) : Préparer la table des écrans
+- `artefact_publish` (écriture) : Publier l'écran dans le document
+- `savoir_faire` (lecture) : Consulter le savoir-faire
+- `grist_schema` (lecture) : Lire la structure du document
+- `grist_records` (lecture) : Lire des lignes
+- `grist_sql` (lecture) : Interroger les données (SQL)
+- `grist_records_add` (écriture) : Ajouter des lignes
+- `grist_records_patch` (peut écraser ou supprimer) : Modifier des lignes
+- `grist_upsert` (peut écraser ou supprimer) : Écrire des lignes par clé
+- `app_essai` (peut écraser ou supprimer) : Essayer l'écran par de vrais gestes
+- `app_ranger_pages` (écriture) : Ranger les pages
+- `app_check` (lecture) : Contrôler l'app
+- `grist_apply` (peut écraser ou supprimer) : Appliquer des actions Grist
+- `grist_validate` (lecture) : Vérifier des actions avant écriture
+- `grist_views_list` (lecture) : Lister les pages
+- `grist_section_configure` (écriture) : Configurer une vue
+- `grist_view_add_widget` (écriture) : Ajouter un widget à une page
+- `grist_view_create` (écriture) : Créer une page
+- `grist_webhooks` (peut écraser ou supprimer) : Gérer les webhooks
+
+## Pages
+
+- [Présentation](https://nic01asfr.github.io/GristCoder/)
+- [Code source](https://github.com/nic01asFr/GristCoder)
+- [README](https://github.com/nic01asFr/GristCoder#readme)
