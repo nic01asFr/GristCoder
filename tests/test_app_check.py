@@ -203,3 +203,11 @@ def test_l_apparence_se_regle_dans_coder_et_suit_l_ecran():
     assert 'id="apBtn"' not in w and ".ap-btn" not in w          # aucun bouton dans une page d'app en service
     assert "'UpdateRecord', 'Artefacts', art.id, { Reglages:" in w  # réglages gardés avec l'écran
     assert "{id:'Reglages'," in w and '"id": "Reglages"' in Path("grist_coder.py").read_text(encoding="utf-8")
+
+
+def test_un_bouton_repete_ne_se_devine_pas():
+    w = Path("widget.html").read_text(encoding="utf-8")
+    assert "préciser dans:" in w and "function dansBloc" in w
+    outil = next(t for t in g.TOOLS if t["name"] == "app_essai")
+    assert "dans" in outil["inputSchema"]["properties"]["etapes"]["items"]["properties"]
+    assert "sur la ligne" in Path("harness/agent-loop.js").read_text(encoding="utf-8")

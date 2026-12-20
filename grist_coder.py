@@ -3119,13 +3119,16 @@ TOOLS = [
          "texte final de l'ecran. Necessite le widget ouvert. Apres une saisie : relire la table avec grist_sql. "
          "Exemple : [{action:'cliquer',cible:'Nouvelle intervention'},{action:'remplir',champ:'Titre',valeur:'ESSAI'},"
          "{action:'choisir',champ:'Batiment',valeur:'Siege Nord'},{action:'remplir',champ:'Date prevue',valeur:'2027-01-15'},"
-         "{action:'cliquer',cible:'Creer'},{action:'voir',texte:'ESSAI'}]"
+         "{action:'cliquer',cible:'Creer'},{action:'voir',texte:'ESSAI'},"
+         "{action:'cliquer',cible:'Suppr.',dans:'ESSAI'},{action:'cliquer',cible:'Supprimer'}]. "
+         "Un bouton repete sur chaque ligne se designe avec dans:'<texte de la ligne>' ; sans cela l'essai refuse de deviner."
      ),
      "inputSchema": {"type": "object", "properties": {
          "ecran": {"type": "string", "description": "Nom de l'artefact a essayer (defaut : celui affiche)"},
          "etapes": {"type": "array", "description": "Gestes, dans l'ordre (30 au plus)", "items": {"type": "object", "properties": {
              "action": {"type": "string", "enum": ["cliquer", "remplir", "choisir", "cocher", "voir", "absent", "attendre"]},
              "cible": {"type": "string"}, "champ": {"type": "string"}, "valeur": {}, "texte": {"type": "string"},
+             "dans": {"type": "string", "description": "Texte de la ligne ou de la carte ou se trouve le bouton, quand plusieurs portent le meme nom (un Suppr. par ligne)"},
              "ms": {"type": "number"}}, "required": ["action"]}},
          "confirmer": {"type": "boolean", "description": "Reponse aux confirm() du navigateur (defaut true)"},
          "continuer": {"type": "boolean", "description": "Continuer apres une etape en echec (defaut false)"},

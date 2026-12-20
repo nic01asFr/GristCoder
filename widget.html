@@ -1079,14 +1079,37 @@ function essaiEcran() {
   }
   function texteDe(el) { return norm(el.innerText || el.value || el.getAttribute('aria-label') || el.title || ''); }
   function parSelecteur(cible) { return /^css:/.test(cible) ? document.querySelector(cible.slice(4)) : null; }
-  function cliquable(cible) {
+  // La fenêtre ouverte par-dessus, s'il y en a une : ses boutons passent avant ceux de la page.
+  function fenetre() {
+    var f = [].slice.call(document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]')).filter(visible);
+    return f.length ? f[f.length - 1] : null;
+  }
+  // Le plus petit bloc autour de l'élément qui contient aussi le texte donné (sa ligne, sa carte).
+  function dansBloc(el, t) {
+    var n = el, k = 0;
+    while (n && n !== document.body && k++ < 8) { if (norm(n.innerText).indexOf(t) !== -1) return n; n = n.parentElement; }
+    return null;
+  }
+  // Plusieurs boutons du même nom (un « Suppr. » par ligne) : on ne devine jamais. Choisir le dernier
+  // supprimait une vraie ligne au lieu de la ligne d'essai. Sans « dans », c'est une erreur.
+  function cliquable(cible, dans) {
     var el = parSelecteur(cible); if (el) return el;
     var c = norm(cible);
     var l = [].slice.call(document.querySelectorAll('button,a,[role=button],input[type=submit],input[type=button],summary,[role=tab],[role=menuitem],[onclick]')).filter(visible);
+    var f = fenetre();
+    if (f) { var lf = l.filter(function (e) { return f.contains(e); }); if (lf.length) l = lf; }
     var ex = l.filter(function (e) { return texteDe(e) === c; });
-    if (ex.length) return ex[ex.length - 1];                    // le dernier : celui d'une fenêtre ouverte par-dessus
-    var pa = l.filter(function (e) { return texteDe(e).indexOf(c) !== -1; });
-    return pa.length ? pa[pa.length - 1] : null;
+    var cand = ex.length ? ex : l.filter(function (e) { return texteDe(e).indexOf(c) !== -1; });
+    if (dans) {
+      var t = norm(dans);
+      var avec = cand.map(function (e) { var b = dansBloc(e, t); return b ? { e: e, n: norm(b.innerText).length } : null; })
+                     .filter(Boolean).sort(function (a, b) { return a.n - b.n; });
+      if (!avec.length) throw new Error('aucun « ' + cible + ' » à côté de « ' + dans + ' »');
+      if (avec.length > 1 && avec[0].n === avec[1].n) throw new Error('plusieurs « ' + cible + ' » à côté de « ' + dans + ' » : préciser');
+      return avec[0].e;
+    }
+    if (cand.length > 1) throw new Error(cand.length + ' éléments « ' + cible + ' » à l\'écran : préciser dans:\'<texte de la ligne>\'');
+    return cand[0] || null;
   }
   function nomsDe(e) {
     var n = [e.getAttribute('aria-label'), e.name, e.placeholder, e.id];
@@ -1152,7 +1175,7 @@ function essaiEcran() {
       var s = etapes[i] || {}, a = s.action, el;
       try {
         if (a === 'cliquer') {
-          el = cliquable(String(s.cible || ''));
+          el = cliquable(String(s.cible || ''), s.dans ? String(s.dans) : '');
           if (!el) throw new Error('rien à cliquer qui s\'appelle « ' + s.cible + ' »');
           appuyer(el);
         } else if (a === 'remplir' || a === 'choisir' || a === 'cocher') {
