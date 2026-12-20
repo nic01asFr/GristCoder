@@ -190,3 +190,9 @@ def test_un_jeton_perime_du_meme_document_est_remplace(monkeypatch):
         assert "limite a son propre document" in r["error"]
     finally:
         g._portee_session.reset(jeton)
+
+
+def test_un_essai_reussi_survit_au_redemarrage(tmp_path, monkeypatch):
+    monkeypatch.setattr(g, "_ESSAIS_FICHIER", tmp_path / "essais.json")
+    g._essai_noter("docA", "EcranX")
+    assert "EcranX" in g._essais_lire("docA") and g._essais_lire("docB") == {}

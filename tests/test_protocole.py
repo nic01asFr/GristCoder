@@ -254,3 +254,16 @@ def test_le_signal_de_pilote_part_du_vrai_serveur(serveur, monkeypatch, mode):
                 await cl.call_tool("savoir_faire", {"besoin": "carte"})
         _executer(go())
     assert any(ev.get("type") == "pilote" for ev in pousses), pousses
+
+
+def test_une_faute_d_outil_revient_lisible(serveur, monkeypatch):
+    async def casse(*a, **k):
+        raise RuntimeError("Grist a repondu 400 : SQLITE_ERROR: no such column: Date_prevue")
+    monkeypatch.setattr(g, "call_tool", casse)
+
+    async def f():
+        hc, c = _client(serveur, "auto")
+        async with hc, c:
+            return await c.call_tool("grist_sql", {"sql": "SELECT Date_prevue FROM Interventions"})
+    r = _executer(f())
+    assert r.is_error and "no such column: Date_prevue" in r.content[0].text

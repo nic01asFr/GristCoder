@@ -1718,7 +1718,7 @@ async def _verifier_app(ctx, uid_key: str = "") -> dict:
     # Un écran qui écrit doit avoir réussi un vrai essai (app_essai) depuis sa dernière modification :
     # sans cela, « la saisie marche » n'est qu'une supposition (observé : une fenêtre qui se fermait
     # au premier clic, annoncée « vérifiée »).
-    essais = getattr(ctx, "essais_reussis", {}) or {}
+    essais = {**_essais_lire(ctx.doc_id), **(getattr(ctx, "essais_reussis", {}) or {})}
     try:
         maj = {a["Nom"]: (a.get("UpdatedAt") or 0) for a in await sql("SELECT Nom, UpdatedAt FROM Artefacts")}
     except Exception:
@@ -1846,6 +1846,29 @@ _SCRIPT_RE = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>",
 # relance. Ca converge, chaque tour resolvant au moins un paquet.
 
 NPM_REGISTRY = os.getenv("NPM_REGISTRY", "https://registry.npmjs.org").rstrip("/")
+# Essais reussis (app_essai), par document : gardes sur disque pour qu'un redemarrage du serveur ne fasse pas
+# croire au controle qu'un ecran essaye ne l'a jamais ete.
+_ESSAIS_FICHIER = Path(os.getenv("GRIST_CODER_ETAT_DIR", tempfile.gettempdir())) / "grist-coder-essais.json"
+
+def _essais_lire(doc_id):
+    try:
+        return dict((json.loads(_ESSAIS_FICHIER.read_text(encoding="utf-8")) or {}).get(str(doc_id), {}))
+    except Exception:
+        return {}
+
+def _essai_noter(doc_id, nom):
+    try:
+        tout = json.loads(_ESSAIS_FICHIER.read_text(encoding="utf-8")) if _ESSAIS_FICHIER.exists() else {}
+    except Exception:
+        tout = {}
+    tout.setdefault(str(doc_id), {})[nom] = time.time()
+    try:
+        _ESSAIS_FICHIER.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _ESSAIS_FICHIER.with_suffix(".tmp")
+        tmp.write_text(json.dumps(tout), encoding="utf-8"); tmp.replace(_ESSAIS_FICHIER)
+    except Exception as e:
+        print(f"[essais] non garde : {e}", flush=True)
+
 _BUNDLE_DIR = Path(os.getenv("BUNDLE_CACHE_DIR", tempfile.gettempdir())) / "grist-coder-bundle"
 _BUNDLE_MAX_TOURS = 24          # garde-fou : boucle de resolution bornee
 _BUNDLE_ALERTE_O = 2_000_000    # au-dela, on publie mais on signale le poids
@@ -8080,11 +8103,8 @@ async def call_tool(uid_key, mcp_sid, name, args):
         res["ok"] = res.get("reussies") == res.get("demandees") and not res.get("erreurs_page")
         if res["ok"]:
             nom = args.get("ecran") or ctx.current_art_nom or ""
-            essais = getattr(ctx, "essais_reussis", None)
-            if essais is None:
-                essais = ctx.essais_reussis = {}
             if any(e.get("action") in ("cliquer",) for e in etapes if isinstance(e, dict)):
-                essais[nom] = time.time()
+                _essai_noter(ctx.doc_id, nom)
         if res.get("boites_navigateur"):
             res["_note"] = ("L'ecran utilise des boites du navigateur (confirm/alert) : preferer "
                             "await grist.ui.confirmer(message) qui reste dans l'ecran.")

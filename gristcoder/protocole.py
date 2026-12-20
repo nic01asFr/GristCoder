@@ -282,7 +282,12 @@ def construire(m) -> Server:
             etat = json.loads(params.request_state) if params.request_state else {}
             if champs is not None:
                 return _eliciter_moderne(m, ctx, params, gc["uid"], etat.get("token", ""), step, champs)
-        res = await m.call_tool(gc["uid"], gc["sid"], name, args)
+        try:
+            res = await m.call_tool(gc["uid"], gc["sid"], name, args)
+        except Exception as e:  # noqa: BLE001 — une faute d'outil se rend au client, pas en erreur interne
+            # Avant, une requete SQL fautive (colonne inconnue) remontait en « Internal server error » :
+            # l'agent ne voyait pas la phrase de Grist qui lui disait quoi corriger.
+            res = {"error": str(e) or e.__class__.__name__}
         if (name == "canvas_wizard" and isinstance(res, dict) and res.get("_code") == "sans_widget"
                 and _peut_eliciter(ctx)):
             step = _carte(args)
