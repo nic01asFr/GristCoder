@@ -211,7 +211,7 @@
     // localStorage de chaque navigateur.
     if ((!cfg.apiKey || !String(cfg.apiKey).trim()) && !SERVEUR.cle_serveur) {
       return { ok: false, field: 'apiKey',
-               error: 'Cle LLM requise : ce pod n en fournit pas (ni LLM_API_KEY, ni Secret datalab).' };
+               error: 'Il faut une clé pour ce fournisseur : ce serveur n\'en fournit pas. Colle la tienne ci-dessus.' };
     }
     var mt = parseInt(cfg.maxTokens, 10);
     if (!isFinite(mt) || mt <= 0) {
@@ -242,7 +242,10 @@
     '.hc-x:hover{background:var(--bg3);color:var(--text)}',
     '.hc-aide{margin:0 0 12px;color:var(--text2);line-height:1.45}',
     '.hc-avance{margin-top:12px;border-top:1px solid var(--border);padding-top:8px}',
-    '.hc-avance summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center;color:var(--text)}',
+    '.hc-avance summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center;gap:6px;color:var(--text);list-style:none}',
+    '.hc-avance summary::-webkit-details-marker{display:none}',
+    '.hc-avance summary::before{content:"▸";transition:transform .15s}',
+    '.hc-avance[open] summary::before{transform:rotate(90deg)}',
     '#hcPanel label{display:block;font-size:14px;font-weight:700;color:var(--text2);margin:10px 0 4px}',
     '#hcPanel input,#hcPanel select{width:100%;box-sizing:border-box;min-height:36px;padding:6px 8px;',
     '  border:1.5px solid var(--kit-bord-champ,var(--border));border-radius:var(--rayon-petit,2px);background:var(--bg);',
@@ -416,8 +419,8 @@
     var k = _q('hcKey');
     if (!k) return;
     k.placeholder = SERVEUR.cle_serveur
-      ? 'Fournie par le pod — laisser vide'
-      : 'Cle LLM (ce pod n en fournit pas)';
+      ? 'Fournie par le serveur — laisser vide'
+      : 'Colle ta clé (le serveur n\'en fournit pas)';
   }
 
   function openPanel() {
