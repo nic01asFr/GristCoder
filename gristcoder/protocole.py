@@ -26,6 +26,7 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any
 
+import anyio
 import mcp_types as types
 from mcp.server.lowlevel import Server
 from mcp.server.request_state import RequestStateBoundary, RequestStateSecurity
@@ -354,7 +355,7 @@ def construire(m) -> Server:
             return _resultat(m, name, {"error": f"Argument requis manquant : {', '.join(manque)}.",
                                        "_hint": detail})
         try:
-            res = await m.call_tool(gc["uid"], gc["sid"], name, args)
+            res = await _avec_battement(ctx, m.call_tool(gc["uid"], gc["sid"], name, args), moderne)
         except KeyError as e:
             cle = e.args[0] if e.args else ""
             props = ((next((x for x in m.TOOLS if x["name"] == name), {}).get("inputSchema") or {})
@@ -410,6 +411,50 @@ def construire(m) -> Server:
                 else RequestStateSecurity(keys=[os.urandom(32)], bind_principal=_principal))
     srv.middleware.append(RequestStateBoundary(securite, default_audience="grist-coder"))
     return srv
+
+
+BATTEMENT_S = float(os.getenv("GRIST_CODER_BATTEMENT_S", "15"))
+
+
+async def _battre(ctx):
+    """Un signe de vie sur le flux de la requete, toutes les BATTEMENT_S secondes.
+
+    Un appel long (carte du wizard en attente de reponse, wait_for_chat) ne fait passer aucun octet :
+    un proxy ou un ingress qui coupe les connexions muettes ferme alors le flux, et le client rend
+    « MCP error -32000: Connection closed ». Le protocole 2026-07-28 a son propre ping (SDK) ; les
+    clients plus anciens n'en ont pas. On envoie une progression si le client a fourni un jeton de
+    progression (certains clients relancent alors leur delai d'attente), sinon un message de journal."""
+    import warnings
+    n = 0
+    while True:
+        await anyio.sleep(BATTEMENT_S)
+        n += 1
+        meta = ctx.meta or {}
+        jeton = (meta.get("progress_token", meta.get("progressToken")) if isinstance(meta, dict)
+                 else getattr(meta, "progress_token", None))
+        try:
+            if jeton is not None:
+                await ctx.session.send_progress_notification(jeton, n, None, "en cours",
+                                                             related_request_id=ctx.request_id)
+            else:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    await ctx.session.send_log_message(level="debug", data="en cours", logger="grist-coder",
+                                                       related_request_id=ctx.request_id)
+        except Exception:  # noqa: BLE001 — flux deja ferme : rien a garder en vie
+            return
+
+
+async def _avec_battement(ctx, appel, moderne):
+    """Execute l'appel ; pour un client d'avant 2026-07-28, garde le flux en vie pendant qu'il dure."""
+    if moderne or ctx.session is None or ctx.request_id is None:
+        return await appel
+    resultat = {}
+    async with anyio.create_task_group() as tg:
+        tg.start_soon(_battre, ctx)
+        resultat["v"] = await appel
+        tg.cancel_scope.cancel()
+    return resultat["v"]
 
 
 def _carte(args: dict) -> dict:

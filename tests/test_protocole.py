@@ -290,3 +290,34 @@ def test_un_argument_requis_manquant_est_dit_clairement(serveur):
             return await c.call_tool("grist_records", {})
     r = _executer(f())
     assert r.is_error and "Argument requis manquant : table_id" in r.content[0].text
+
+
+def test_un_appel_long_garde_le_flux_en_vie_pour_un_ancien_client(serveur, monkeypatch):
+    """Vecu (12/2026) : « MCP error -32000: Connection closed » pendant les cartes du wizard.
+    Un appel qui attend ne fait passer aucun octet ; un proxy coupe le flux muet. Un client
+    d'avant 2026-07-28 doit recevoir un signe de vie regulier avant le resultat."""
+    from gristcoder import protocole as p
+    monkeypatch.setattr(p, "BATTEMENT_S", 0.3)
+
+    async def lent(uid, sid, name, args):
+        await asyncio.sleep(1.2)
+        return {"ok": True}
+    monkeypatch.setattr(g, "call_tool", lent)
+    h = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json",
+         "Authorization": f"Bearer {serveur['ctx'].token}", "X-App-Token": JETON_APP}
+    r = httpx.post(serveur["url"], headers=h, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "ancien", "version": "1"}}})
+    h = {**h, "Mcp-Session-Id": r.headers["mcp-session-id"], "MCP-Protocol-Version": "2025-11-25"}
+    httpx.post(serveur["url"], headers=h, json={"jsonrpc": "2.0", "method": "notifications/initialized"})
+    corps = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+             "params": {"name": "session_info", "arguments": {}, "_meta": {"progressToken": "p1"}}}
+    evenements = []
+    with httpx.stream("POST", serveur["url"], headers=h, json=corps, timeout=10) as rep:
+        for ligne in rep.iter_lines():
+            if ligne.startswith("data:"):
+                evenements.append(ligne[5:].strip())
+    import json as _json
+    messages = [_json.loads(e) for e in evenements if e]
+    progressions = [x for x in messages if x.get("method") == "notifications/progress"]
+    assert len(progressions) >= 2, messages
+    assert messages[-1].get("id") == 2 and "result" in messages[-1]
