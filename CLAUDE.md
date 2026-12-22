@@ -119,6 +119,11 @@ variable set in the middleware: the SDK may run handlers in another task.
   it) → `sans_widget` error. On 2026-07-28 a card is an `input_required` result, the
   client calls the tool again with answers and the sealed state; older clients get a
   direct `elicitation/create`. Validate the card BEFORE choosing the surface.
+- **A long call must keep its stream alive.** A wizard card waiting for an answer or `wait_for_chat`
+  sends no byte for minutes; a proxy or ingress that cuts silent connections closes the stream and the
+  client reports `MCP error -32000: Connection closed`. The SDK pings 2026-07-28 streams by itself;
+  for older clients `protocole._avec_battement` sends a progress notification (or a debug log when no
+  progress token) every `GRIST_CODER_BATTEMENT_S` seconds (15). `tests/test_protocole.py` checks it.
 - **Sampling is deprecated in 2026-07-28.** `subagent_call` runs in fallback mode
   (role prompt returned to the calling model); do not build on sampling.
 - **`requestState` key:** set `GRIST_CODER_STATE_KEY` (≥ 32 chars) when several
